@@ -4,6 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <title>Suelos La Giralda — Mi Asistente IA</title>
+
+<!-- PWA: permite instalar el panel como app (sin barra de direcciones) -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#C0932E">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Giralda Panel">
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
 
@@ -6738,6 +6747,17 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     }
     evaluarAcceso();
   })();
+</script>
+
+<script>
+  // Registro del service worker — necesario para que Chrome permita instalar el panel como app
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('service-worker.js').catch(err => {
+        console.warn('No se pudo registrar el service worker:', err);
+      });
+    });
+  }
 </script>
 
 </body>
