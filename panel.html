@@ -615,6 +615,7 @@
     cursor:pointer;
   }
   .lead-simulacion-ia-btn:disabled{ opacity:0.6; }
+  .lead-simulacion-pasos{ font-family:'Work Sans',sans-serif; font-size:0.76rem; line-height:1.4; color:var(--walnut-soft); margin:2px 0 0; }
   .lead-simulacion-separador{
     text-align:center; font-size:0.72rem; color:var(--walnut-soft);
     text-transform:uppercase; letter-spacing:0.05em; margin:2px 0 10px;
@@ -2655,9 +2656,9 @@
           <option value="tarima de madera maciza">Tarima de madera maciza</option>
           <option value="tarima exterior WPC">Tarima exterior WPC</option>
         </select>
-        <button type="button" class="lead-simulacion-ia-btn" data-lead-id="${idLead}" data-foto-url="${escapeHtml(l.foto_url)}">🪄 Generar simulación con IA</button>
+        <button type="button" class="lead-simulacion-ia-btn" data-lead-id="${idLead}">📋 Copiar instrucción y abrir Gemini</button>
+        <p class="lead-simulacion-pasos">1. Descarga la foto del cliente · 2. En Gemini, adjúntala y pega la instrucción · 3. Sube aquí el resultado.<br>Elige un material que sirva para esa estancia: nada de laminado en baños, cocinas o zonas con agua.</p>
       </div>
-      <div class="lead-simulacion-separador">o súbela tú mismo</div>
     ` : '';
     return `
       <div class="lead-simulacion">
@@ -2682,19 +2683,9 @@
     return codigo;
   }
 
-  async function generarSimulacionConIA(fotoUrl, material){
-    const token = await tokenVigente();
-    const res = await fetch(FUNCIONES_URL + '/simulacion-giralda', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + (token || '') },
-      body: JSON.stringify({ fotoUrl, material })
-    });
-    if(!res.ok){
-      let mensaje = 'No se pudo generar la simulación.';
-      try{ const data = await res.json(); if(data && data.error) mensaje = data.error; } catch(e){}
-      throw new Error(mensaje);
-    }
-    return await res.json(); // { fotoResultadoUrl, token }
+  // Simulación manual: Carlos la hace él mismo en Gemini (sin coste y con trato directo con el cliente).
+  function instruccionGemini(material){
+    return `Reemplaza únicamente el suelo de esta fotografía por ${material}, manteniendo exactamente iguales las paredes, los muebles, la iluminación, la perspectiva y todo lo demás de la habitación. El resultado debe ser fotorrealista. El suelo nuevo debe llenar por completo el área visible de suelo, sin bordes, marcos ni márgenes en blanco.`;
   }
 
   async function subirFotoSimulada(leadId, archivo){
@@ -2999,31 +2990,18 @@
           }).catch(()=>{});
         });
       }
-      const btnGenerarIa = card.querySelector('.lead-simulacion-ia-btn');
-      if(btnGenerarIa){
-        btnGenerarIa.addEventListener('click', async ()=>{
-          const leadId = btnGenerarIa.dataset.leadId;
-          const fotoUrl = btnGenerarIa.dataset.fotoUrl;
-          const selectMaterial = document.getElementById('materialIa' + leadId);
+      const btnGemini = card.querySelector('.lead-simulacion-ia-btn');
+      if(btnGemini){
+        btnGemini.addEventListener('click', async ()=>{
+          const selectMaterial = document.getElementById('materialIa' + btnGemini.dataset.leadId);
           const material = selectMaterial ? selectMaterial.value : 'tarima laminada';
-          const textoOriginal = btnGenerarIa.textContent;
-          btnGenerarIa.disabled = true;
-          btnGenerarIa.textContent = 'Generando… (puede tardar 10-20 seg)';
           try{
-            const resultado = await generarSimulacionConIA(fotoUrl, material);
-            const resUpdate = await dbFetch('/rest/v1/leads?id=eq.' + leadId, {
-              method: 'PATCH',
-              headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-              body: JSON.stringify({ foto_resultado_url: resultado.fotoResultadoUrl, resultado_token: resultado.token })
-            });
-            if(!resUpdate.ok) throw new Error('No se pudo guardar el resultado.');
-            toast('Simulación generada. Ya puedes enviar el enlace.');
-            cargarLeads();
+            await navigator.clipboard.writeText(instruccionGemini(material));
+            toast('Instrucción copiada. Pégala en Gemini junto a la foto del cliente.');
           } catch(err){
-            toast(err.message || 'No se pudo generar la simulación. Inténtalo de nuevo.');
-            btnGenerarIa.disabled = false;
-            btnGenerarIa.textContent = textoOriginal;
+            toast('No se pudo copiar. Escribe en Gemini: cambia solo el suelo por ' + material + '.');
           }
+          window.open('https://gemini.google.com/app', '_blank');
         });
       }
 

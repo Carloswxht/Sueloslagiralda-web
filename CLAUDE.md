@@ -19,7 +19,7 @@ Soy Carlos, el dueño de Suelos La Giralda: instalo suelos (tarima, laminado, vi
   - Todo pasa por funciones seguras `public.*_giralda` que comprueban la sesión y los permisos del rol: `yo_giralda`, `listar_giralda`, `crear_giralda`, `actualizar_giralda`, `borrar_giralda`, `equipo_giralda`, `cambiar_rol_giralda`, `registrar_giralda`, `crear_lead_giralda`, `simulacion_giralda`. El SQL está en `supabase/giralda/`.
   - En `panel.html`, `dbFetch()` traduce las consultas de siempre (`/rest/v1/tabla?col=eq.valor`) a esas funciones, y `subirArchivo()` sube PDFs y fotos.
   - Archivos: almacén `giralda` (público para leer). Solo se sube por la Edge Function **`archivos-giralda`**.
-  - Simulador con IA (Gemini): Edge Function **`simulacion-giralda`** (secreto `GEMINI_API_KEY` en Supabase). Sustituye al antiguo Worker de Cloudflare. El código de las Edge Functions está en `supabase/functions/`.
+  - Simulador: **manual**. El cliente sube su foto desde `simulador.html`; yo hago la simulación a mano en Gemini (el panel copia la instrucción y abre Gemini) y subo el resultado desde la ficha del lead. Así no gasto nada y tengo trato directo con el cliente. La Edge Function `simulacion-giralda` (Gemini automático) existe pero no se usa. El código de las Edge Functions está en `supabase/functions/`.
 - El panel usa Supabase Auth con roles y permisos. Las cuentas viven en `comun.usuarios` (un correo = una cuenta en toda autonomialab-db) y el equipo en `giralda.miembros_giralda`. **No elimines ni cambies el login.** Mi cuenta de dueño es backupwxht@gmail.com.
 - La llave pública (publishable) de Supabase va en el código a propósito: es segura porque las tablas están cerradas y todo pasa por funciones que comprueban permisos.
 - Clientes: se identifican por teléfono normalizado (solo dígitos y sin el prefijo 34). La base enlaza sola cada lead y cada proyecto con su cliente al guardarlos (disparador `enlazar_cliente`).
@@ -66,6 +66,5 @@ Si un cambio necesita tocar Supabase, escribe el SQL exacto y completo en `supab
 
 - Casi todos los leads actuales son pruebas que hice yo con mi teléfono 605288673 (nombres como "Nombre 300"). Los datos reales son pocos. No borres nada de la base de datos sin preguntarme.
 - Pendiente: el enlace de reseña de Google en el panel es un marcador (`[ENLACE PENDIENTE]`).
-- Pendiente: el simulador dio error de cuota de Gemini (429); hay que revisar la facturación de Google Cloud.
 - Pendiente: el iframe de avisos del panel apunta a una URL de ejemplo (`tu-dominio-ia-partner`).
 - autonomialab-db está en plan gratuito. No me preocupa la pausa por inactividad (con tantos proyectos siempre hay movimiento). Copia de seguridad: pendiente de decidir.
