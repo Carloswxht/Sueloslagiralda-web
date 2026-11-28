@@ -148,7 +148,7 @@
 </footer>
 
 <script>
-  // autonomialab-db: la simulación se lee con la función segura simulacion_giralda (solo con su código).
+  // autonomialab-db: la simulación se lee con la función segura simulacion_suelos (solo con su código).
   const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
 
@@ -196,7 +196,7 @@
     if(!token){ renderNoEncontrado(); return; }
 
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/simulacion_giralda', {
+      const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/simulacion_suelos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
         body: JSON.stringify({ p_token: token })

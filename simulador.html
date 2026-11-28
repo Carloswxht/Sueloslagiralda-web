@@ -276,8 +276,8 @@
 </footer>
 
 <script>
-  // autonomialab-db: la foto se sube por la Edge Function «archivos-giralda» y el lead entra
-  // por la función segura crear_lead_giralda (la web no puede escribir en las tablas ni en el almacén).
+  // autonomialab-db: la foto se sube por la Edge Function «archivos-suelos» y el lead entra
+  // por la función segura crear_lead_suelos (la web no puede escribir en las tablas ni en el almacén).
   const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
 
@@ -518,9 +518,9 @@
       // 1) Convertir la foto (ya leída en memoria) de vuelta a bytes, y subirla
       // al mismo bucket de Storage que usa el panel.
       const blob = await (await fetch(simFotoDataUrl)).blob();
-      const resUpload = await fetch(SUPABASE_URL + '/functions/v1/archivos-giralda', {
+      const resUpload = await fetch(SUPABASE_URL + '/functions/v1/archivos-suelos', {
         method: 'POST',
-        headers: { 'apikey': SUPABASE_KEY, 'x-tipo': 'foto_simulador', 'Content-Type': simFotoTipo },
+        headers: { 'apikey': SUPABASE_KEY, 'x-tipo': 'foto_simulador', 'x-negocio': 'suelos-la-giralda', 'Content-Type': simFotoTipo },
         body: blob
       });
       const subida = resUpload.ok ? await resUpload.json() : null;
@@ -528,10 +528,10 @@
       simFotoUrlSubida = subida.url;
 
       // 2) Crear el lead en la misma tabla que usa el resto de la web
-      const resLead = await fetch(SUPABASE_URL + '/rest/v1/rpc/crear_lead_giralda', {
+      const resLead = await fetch(SUPABASE_URL + '/rest/v1/rpc/crear_lead_suelos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
-        body: JSON.stringify({ p_datos: {
+        body: JSON.stringify({ p_slug: 'suelos-la-giralda', p_datos: {
           formulario: 'Simulador',
           nombre: nombre || '(no indicado)',
           telefono: telefono,
