@@ -13,22 +13,28 @@ Soy Carlos, el dueño de Suelos La Giralda: instalo suelos (tarima, laminado, vi
 ## Arquitectura
 
 - Cada página es un solo archivo HTML con su CSS y JS dentro. Sin frameworks ni build. No metas npm, bundlers ni librerías nuevas sin preguntarme.
-- Cloudflare publica automáticamente lo que entra en la rama `main` en mi dominio **sueloslagiralda.es**. **Nunca subas nada a `main` sin que yo lo apruebe.** Trabaja siempre en una rama aparte y avísame para que yo diga cuándo fusionar.
-- Base de datos: Supabase, proyecto "Suelos la Giralda", id `abrumjkwcwsftdgcruvr`. Tablas del esquema `public`: `leads`, `clientes`, `proyectos`, `abonos`, `gastos`, `fotos_obra`, `pendientes`, `pdf_historial`, `lead_pdf_historial`, `proyecto_historial`, `ajustes`, `roles`, `usuarios_perfil`. Buckets de Storage: `presupuestos-pdf` y `fotos-obra`.
-- El panel usa Supabase Auth con roles y permisos (`usuarios_perfil` + `roles`). **No elimines ni cambies el login.**
-- La llave pública (anon / publishable) de Supabase va en el código a propósito. Es seguro, no la saques ni me avises de ella.
-- El simulador con IA (Gemini) funciona con mi Cloudflare Worker **"generar-simulacion"** (`https://generar-simulacion.carloswxht.workers.dev`), que llama el panel. La carpeta `functions/api/` del repositorio es obsoleta: no la uses como referencia.
-- Clientes: se identifican por teléfono normalizado (`clientes.telefono_normalizado`: solo dígitos y sin el prefijo 34). La función `normalizarTelefono()` del panel hace eso. `leads.cliente_id` y `proyectos.cliente_id` apuntan a `clientes.id`.
+- Trabajo solo con GitHub y la base de datos (ya no uso Cloudflare). La web se publica desde la rama `main` en mi dominio **sueloslagiralda.es** (dominio comprado en DonDominio). **Nunca subas nada a `main` sin que yo lo apruebe.** Trabaja siempre en una rama aparte y avísame para que yo diga cuándo fusionar.
+- Base de datos: Supabase **autonomialab-db** (id `dorunbacwnkwdatfscri`), mi base unificada de todos los proyectos. Suelos La Giralda vive en el esquema **`giralda`** y está dado de alta en `comun.negocios` (slug `suelos-la-giralda`, tipo `giralda`). Sigue el mismo patrón que `gymbro` y `multibar`:
+  - Las tablas (`leads_giralda`, `clientes_giralda`, `proyectos_giralda`, `abonos_giralda`, `gastos_giralda`, `fotos_obra_giralda`, `pendientes_giralda`, `pdf_historial_giralda`, `lead_pdf_historial_giralda`, `proyecto_historial_giralda`, `ajustes_giralda`, `roles_giralda`, `miembros_giralda`) están **cerradas**: nadie las lee ni las escribe directamente.
+  - Todo pasa por funciones seguras `public.*_giralda` que comprueban la sesión y los permisos del rol: `yo_giralda`, `listar_giralda`, `crear_giralda`, `actualizar_giralda`, `borrar_giralda`, `equipo_giralda`, `cambiar_rol_giralda`, `registrar_giralda`, `crear_lead_giralda`, `simulacion_giralda`. El SQL está en `supabase/giralda/`.
+  - En `panel.html`, `dbFetch()` traduce las consultas de siempre (`/rest/v1/tabla?col=eq.valor`) a esas funciones, y `subirArchivo()` sube PDFs y fotos.
+  - Archivos: almacén `giralda` (público para leer). Solo se sube por la Edge Function **`archivos-giralda`**.
+  - Simulador con IA (Gemini): Edge Function **`simulacion-giralda`** (secreto `GEMINI_API_KEY` en Supabase). Sustituye al antiguo Worker de Cloudflare. El código de las Edge Functions está en `supabase/functions/`.
+- El panel usa Supabase Auth con roles y permisos. Las cuentas viven en `comun.usuarios` (un correo = una cuenta en toda autonomialab-db) y el equipo en `giralda.miembros_giralda`. **No elimines ni cambies el login.** Mi cuenta de dueño es backupwxht@gmail.com.
+- La llave pública (publishable) de Supabase va en el código a propósito: es segura porque las tablas están cerradas y todo pasa por funciones que comprueban permisos.
+- Clientes: se identifican por teléfono normalizado (solo dígitos y sin el prefijo 34). La base enlaza sola cada lead y cada proyecto con su cliente al guardarlos (disparador `enlazar_cliente`).
+- La base antigua (proyecto "Suelos la Giralda", id `abrumjkwcwsftdgcruvr`) queda parada como respaldo. No la borres sin preguntarme.
 
 ## Archivos
 
 - `index.html` — web pública: hero, asesor de suelo (quiz), cuestionario de presupuesto, servicios, proceso, contacto/visita técnica, quiénes somos, antes/después, opiniones, FAQ. Los formularios guardan en `leads`. Las fotos de materiales van incrustadas en base64 (por eso pesa tanto).
 - `hero-suelo.jpg` — foto de fondo del hero de `index.html`. Se usa.
-- `simulador.html` — el cliente sube una foto de su habitación; se guarda en `fotos-obra` y se crea un lead con `formulario: 'Simulador'`.
+- `simulador.html` — el cliente sube una foto de su habitación (Edge Function `archivos-giralda`) y se crea un lead con `formulario: 'Simulador'`.
 - `simulacion.html` — página que ve el cliente con su resultado (`?id=<resultado_token>`); el panel genera ese enlace. Tiene `noindex`, déjalo así.
 - `panel.html` — mi panel de gestión (instalable como app: `manifest.json` + `service-worker.js` + `icons/`).
 - `resultado.html` y `simulacion-suelo.html` — copias antiguas de `simulacion.html`, sin uso (pendiente de que yo apruebe borrarlas).
-- `functions/api/generar-simulacion.js` — obsoleto (sustituido por el Worker).
+- `functions/api/generar-simulacion.js` — obsoleto (sustituido por la Edge Function `simulacion-giralda`).
+- `supabase/` — SQL del esquema `giralda` y código de las Edge Functions.
 
 ## Dos puntos de vista que no se mezclan
 
@@ -54,7 +60,7 @@ Nunca muestres un material en un contexto donde no puede funcionar. Ejemplo: lam
 
 ## Cambios en Supabase
 
-Si un cambio necesita tocar Supabase, dame el SQL exacto y completo, con los pasos de dónde pegarlo (Supabase → SQL Editor → New query) y qué botón pulsar (Run). Márcamelo como **PASO OBLIGATORIO**, nunca de pasada. No ejecutes cambios en la base por tu cuenta.
+Si un cambio necesita tocar Supabase, escribe el SQL exacto y completo en `supabase/giralda/` y explícamelo. Márcamelo como **PASO OBLIGATORIO**, nunca de pasada. Solo lo aplicas tú (con la conexión a Supabase de la sesión) cuando yo te diga "aplícalo"; si no, dame los pasos para pegarlo yo (Supabase → SQL Editor → New query → Run).
 
 ## Estado y datos
 
@@ -62,5 +68,4 @@ Si un cambio necesita tocar Supabase, dame el SQL exacto y completo, con los pas
 - Pendiente: el enlace de reseña de Google en el panel es un marcador (`[ENLACE PENDIENTE]`).
 - Pendiente: el simulador dio error de cuota de Gemini (429); hay que revisar la facturación de Google Cloud.
 - Pendiente: el iframe de avisos del panel apunta a una URL de ejemplo (`tu-dominio-ia-partner`).
-- Mi proyecto gratuito de Supabase se pausa tras 7 días sin actividad. A medio plazo quiero valorar Supabase Pro.
-- Idea futura, sin decidir: pasar esta base a mi base unificada `autonomialab-db` como esquema `giralda`. No lo hagas hasta que yo lo pida.
+- autonomialab-db está en plan gratuito. No me preocupa la pausa por inactividad (con tantos proyectos siempre hay movimiento). Copia de seguridad: pendiente de decidir.

@@ -148,8 +148,9 @@
 </footer>
 
 <script>
-  const SUPABASE_URL = 'https://abrumjkwcwsftdgcruvr.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_IS8ZPhOtH1F4HemveDU3bg_8JOc8j8F';
+  // autonomialab-db: la simulación se lee con la función segura simulacion_giralda (solo con su código).
+  const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
 
   function escapeHtml(texto){
     if(texto == null) return '';
@@ -195,17 +196,16 @@
     if(!token){ renderNoEncontrado(); return; }
 
     try{
-      const res = await fetch(
-        `${SUPABASE_URL}/rest/v1/leads?resultado_token=eq.${encodeURIComponent(token)}&select=nombre,telefono,foto_url,foto_resultado_url&limit=1`,
-        { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }
-      );
-      const filas = res.ok ? await res.json() : [];
-      const lead = filas[0];
+      const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/simulacion_giralda', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
+        body: JSON.stringify({ p_token: token })
+      });
+      const lead = res.ok ? await res.json() : null;
 
       if(!lead || !lead.foto_resultado_url){ renderNoEncontrado(); return; }
 
       const nombre = lead.nombre && lead.nombre !== '(no indicado)' ? lead.nombre : '';
-      const telefono = (lead.telefono || '').replace(/\D/g, '');
       const mensajeWa = encodeURIComponent(`Hola, vi mi simulación y me gustaría avanzar con el cambio de suelo.`);
 
       document.getElementById('resContenido').innerHTML = `

@@ -276,9 +276,10 @@
 </footer>
 
 <script>
-  const SUPABASE_URL = 'https://abrumjkwcwsftdgcruvr.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_IS8ZPhOtH1F4HemveDU3bg_8JOc8j8F';
-  const STORAGE_BUCKET = 'fotos-obra';
+  // autonomialab-db: la foto se sube por la Edge Function «archivos-giralda» y el lead entra
+  // por la función segura crear_lead_giralda (la web no puede escribir en las tablas ni en el almacén).
+  const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
 
   // ---------- Estado del simulador ----------
   let simFotoDataUrl = null;
@@ -517,29 +518,20 @@
       // 1) Convertir la foto (ya leída en memoria) de vuelta a bytes, y subirla
       // al mismo bucket de Storage que usa el panel.
       const blob = await (await fetch(simFotoDataUrl)).blob();
-      const extension = (simFotoTipo.split('/')[1] || 'jpg').toLowerCase();
-      const nombreArchivo = `simulador/${Date.now()}.${extension}`;
-      const resUpload = await fetch(`${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${nombreArchivo}`, {
+      const resUpload = await fetch(SUPABASE_URL + '/functions/v1/archivos-giralda', {
         method: 'POST',
-        headers: {
-          'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY,
-          'Content-Type': simFotoTipo
-        },
+        headers: { 'apikey': SUPABASE_KEY, 'x-tipo': 'foto_simulador', 'Content-Type': simFotoTipo },
         body: blob
       });
-      if(!resUpload.ok) throw new Error('subida');
-      simFotoUrlSubida = `${SUPABASE_URL}/storage/v1/object/public/${STORAGE_BUCKET}/${nombreArchivo}`;
+      const subida = resUpload.ok ? await resUpload.json() : null;
+      if(!subida || !subida.url) throw new Error('subida');
+      simFotoUrlSubida = subida.url;
 
       // 2) Crear el lead en la misma tabla que usa el resto de la web
-      const resLead = await fetch(SUPABASE_URL + '/rest/v1/leads', {
+      const resLead = await fetch(SUPABASE_URL + '/rest/v1/rpc/crear_lead_giralda', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': SUPABASE_KEY,
-          'Authorization': 'Bearer ' + SUPABASE_KEY,
-          'Prefer': 'return=minimal'
-        },
-        body: JSON.stringify({
+        headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
+        body: JSON.stringify({ p_datos: {
           formulario: 'Simulador',
           nombre: nombre || '(no indicado)',
           telefono: telefono,
@@ -547,7 +539,7 @@
           plazo: simPlazo || '(no indicado)',
           consiente_uso_foto: true,
           consentimiento_fecha: new Date().toISOString()
-        })
+        } })
       });
       if(!resLead.ok) throw new Error('lead');
 
