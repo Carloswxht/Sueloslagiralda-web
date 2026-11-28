@@ -1879,9 +1879,204 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
-  const SUPABASE_URL = 'https://abrumjkwcwsftdgcruvr.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_IS8ZPhOtH1F4HemveDU3bg_8JOc8j8F';
+  // Base de datos: autonomialab-db, esquema «giralda». Las tablas están cerradas:
+  // todo pasa por las funciones seguras public.*_giralda, que comprueban la sesión y los permisos.
+  const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
+  const FUNCIONES_URL = SUPABASE_URL + '/functions/v1';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
+
+  // Frases claras para los códigos de error que devuelve la base.
+  const MENSAJES_ERROR = {
+    SESION_CADUCADA: 'Tu sesión ha caducado. Vuelve a entrar.',
+    CUENTA_DESACTIVADA: 'Tu cuenta está desactivada. Habla con el dueño.',
+    SIN_ROL: 'Tu cuenta aún no tiene un rol asignado.',
+    SIN_PERMISO: 'No tienes permiso para hacer esto.',
+    EMAIL_NO_VALIDO: 'Ese correo no parece válido.',
+    PASSWORD_CORTA: 'La contraseña debe tener al menos 8 caracteres.',
+    EMAIL_EN_USO: 'Ese correo ya tiene una cuenta. Si es tuya, entra con él o recupera la contraseña.',
+    DEMASIADOS_INTENTOS: 'Demasiados intentos seguidos. Espera un rato y vuelve a probar.',
+    ARCHIVO_NO_VALIDO: 'Ese archivo no es válido.',
+    ARCHIVO_GRANDE: 'El archivo es demasiado grande.',
+    DATOS_NO_VALIDOS: 'Faltan datos o no son válidos.'
+  };
+
+  function errorDeBase(codigo){
+    const e = new Error(MENSAJES_ERROR[codigo] || 'No se pudo completar la operación. Inténtalo de nuevo.');
+    e.codigo = codigo || 'ERROR';
+    return e;
+  }
+
+  // Renueva la sesión con el refresh_token (las sesiones de Supabase duran 1 hora).
+  let renovacionEnCurso = null;
+  function renovarSesion(){
+    if(!sesionActual || !sesionActual.refresh_token) return Promise.resolve(false);
+    if(renovacionEnCurso) return renovacionEnCurso;
+    renovacionEnCurso = (async ()=>{
+      try{
+        const res = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token', {
+          method: 'POST',
+          headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: sesionActual.refresh_token })
+        });
+        if(!res.ok) return false;
+        const data = await res.json();
+        guardarSesion(sesionDesdeRespuesta(data));
+        return true;
+      } catch(err){
+        return false;
+      } finally {
+        renovacionEnCurso = null;
+      }
+    })();
+    return renovacionEnCurso;
+  }
+
+  function sesionDesdeRespuesta(data){
+    const expira = data.expires_at || (data.expires_in ? Math.floor(Date.now()/1000) + data.expires_in : 0);
+    return { access_token: data.access_token, refresh_token: data.refresh_token, expires_at: expira, user: data.user };
+  }
+
+  async function tokenVigente(){
+    if(!sesionActual) return null;
+    const expira = sesionActual.expires_at || 0;
+    if(!expira || Date.now()/1000 > expira - 60) await renovarSesion();
+    return sesionActual ? sesionActual.access_token : null;
+  }
+
+  // Llama a una función de la base con la sesión actual. Si la sesión caducó, la renueva y repite una vez.
+  async function rpc(nombre, params){
+    const llamar = async ()=>{
+      const token = await tokenVigente();
+      return fetch(SUPABASE_URL + '/rest/v1/rpc/' + nombre, {
+        method: 'POST',
+        headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + (token || SUPABASE_KEY), 'Content-Type': 'application/json' },
+        body: JSON.stringify(params || {})
+      });
+    };
+    let res = await llamar();
+    if(res.status === 401 && sesionActual && await renovarSesion()) res = await llamar();
+    const texto = await res.text();
+    let data = null;
+    try{ data = texto ? JSON.parse(texto) : null; } catch(err){ data = null; }
+    if(!res.ok){
+      const mensaje = data && typeof data.message === 'string' ? data.message : '';
+      throw errorDeBase(/^[A-Z_]+$/.test(mensaje) ? mensaje : (res.status === 401 ? 'SESION_CADUCADA' : 'ERROR'));
+    }
+    return data;
+  }
+
+  // Acceso a las tablas del negocio (siempre a través de las funciones seguras).
+  // filtro = { columna: valor } (igualdad) · orden = 'columna.desc,otra.asc' · limite = número
+  const db = {
+    listar: (tabla, filtro, orden, limite) => rpc('listar_giralda', { p_tabla: tabla, p_filtro: filtro || {}, p_orden: orden || null, p_limite: limite || null }),
+    crear: (tabla, datos) => rpc('crear_giralda', { p_tabla: tabla, p_datos: datos }),
+    actualizar: (tabla, filtro, cambios) => rpc('actualizar_giralda', { p_tabla: tabla, p_filtro: filtro, p_cambios: cambios }),
+    borrar: (tabla, filtro) => rpc('borrar_giralda', { p_tabla: tabla, p_filtro: filtro })
+  };
+
+  // Traductor: el panel escribe sus consultas con el formato de siempre
+  // ('/rest/v1/tabla?columna=eq.valor&order=fecha.desc') y aquí se convierten en llamadas a las
+  // funciones seguras. Devuelve algo con la forma de una respuesta de fetch ({ ok, status, json() })
+  // para que el resto del panel no tenga que cambiar.
+  async function dbFetch(path, opciones){
+    opciones = opciones || {};
+    const metodo = (opciones.method || 'GET').toUpperCase();
+    const headers = opciones.headers || {};
+    const prefer = String(headers['Prefer'] || headers['prefer'] || '');
+    const respuesta = (status, datos) => ({ ok: status < 400, status, json: async () => datos, text: async () => JSON.stringify(datos) });
+    try{
+      const url = new URL(path, 'https://panel.invalid');
+      const tabla = url.pathname.replace(/^\/rest\/v1\//, '');
+      const filtro = {};
+      let orden = null, limite = null;
+      url.searchParams.forEach((valor, clave)=>{
+        if(clave === 'select') return;
+        if(clave === 'order'){ orden = valor; return; }
+        if(clave === 'limit'){ limite = parseInt(valor, 10) || null; return; }
+        if(valor.startsWith('eq.')){ filtro[clave] = valor.slice(3); return; }
+        throw errorDeBase('FILTRO_NO_VALIDO');
+      });
+      const cuerpo = opciones.body ? JSON.parse(opciones.body) : null;
+      let datos;
+      if(tabla === 'usuarios_perfil'){
+        // El equipo vive en comun.usuarios + giralda.miembros_giralda: tiene sus propias funciones.
+        if(metodo === 'GET'){
+          const equipo = await rpc('equipo_giralda');
+          datos = equipo.filter(p => Object.keys(filtro).every(k => String(p[k]) === filtro[k]));
+        } else if(metodo === 'PATCH' && filtro.id && cuerpo && Object.keys(cuerpo).join() === 'rol_id'){
+          datos = [await rpc('cambiar_rol_giralda', { p_id: filtro.id, p_rol: cuerpo.rol_id })];
+        } else {
+          throw errorDeBase('SIN_PERMISO');
+        }
+      } else if(metodo === 'GET'){
+        datos = await db.listar(tabla, filtro, orden, limite);
+      } else if(metodo === 'POST'){
+        datos = [await db.crear(tabla, cuerpo)];
+      } else if(metodo === 'PATCH'){
+        datos = await db.actualizar(tabla, filtro, cuerpo);
+      } else if(metodo === 'DELETE'){
+        await db.borrar(tabla, filtro);
+        datos = [];
+      } else {
+        throw errorDeBase('ERROR');
+      }
+      return respuesta(metodo === 'POST' ? 201 : 200, prefer.includes('minimal') ? null : datos);
+    } catch(err){
+      console.warn('dbFetch', metodo, path, err.codigo || err.message);
+      if(err.codigo === 'SESION_CADUCADA'){ if(sesionActual) toast(MENSAJES_ERROR.SESION_CADUCADA); }
+      else if(err.codigo === 'SIN_PERMISO') toast(MENSAJES_ERROR.SIN_PERMISO);
+      return respuesta(err.codigo === 'SESION_CADUCADA' ? 401 : 400, { message: err.message, codigo: err.codigo });
+    }
+  }
+
+  // Sube un archivo por la Edge Function «archivos-giralda» y devuelve su dirección pública.
+  // tipo: 'pdf' | 'foto_obra' | 'foto_simulada'
+  async function subirArchivo(tipo, blob, mime){
+    const enviar = async ()=>{
+      const token = await tokenVigente();
+      return fetch(FUNCIONES_URL + '/archivos-giralda', {
+        method: 'POST',
+        headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + (token || ''), 'x-tipo': tipo, 'Content-Type': mime },
+        body: blob
+      });
+    };
+    let res = await enviar();
+    if(res.status === 401 && sesionActual && await renovarSesion()) res = await enviar();
+    let data = {};
+    try{ data = await res.json(); } catch(err){ data = {}; }
+    if(!res.ok || !data.url) throw errorDeBase(data.codigo);
+    return data.url;
+  }
+
+  // Reduce una foto del móvil (que puede pesar 10-20 MB) a JPEG de 1600 px como máximo.
+  function reducirFoto(file){
+    return new Promise((resolve, reject)=>{
+      const MAX = 1600;
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = ()=>{
+        try{
+          let { width, height } = img;
+          if(width > MAX || height > MAX){
+            const escala = MAX / Math.max(width, height);
+            width = Math.round(width * escala);
+            height = Math.round(height * escala);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width; canvas.height = height;
+          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+          URL.revokeObjectURL(objectUrl);
+          canvas.toBlob(b => b ? resolve(b) : reject(new Error('foto')), 'image/jpeg', 0.82);
+        } catch(err){
+          URL.revokeObjectURL(objectUrl);
+          reject(err);
+        }
+      };
+      img.onerror = ()=>{ URL.revokeObjectURL(objectUrl); reject(new Error('foto')); };
+      img.src = objectUrl;
+    });
+  }
 
   // ===================== SISTEMA DE USUARIOS Y ROLES =====================
 
@@ -1912,7 +2107,7 @@
     ]},
   ];
 
-  const SESION_KEY = 'panel_sesion_v1';
+  const SESION_KEY = 'panel_sesion_giralda_v2'; // v2: sesión de autonomialab-db (la v1 era de la base antigua)
   let sesionActual = null;   // { access_token, refresh_token, user: {id, email} }
   let perfilActual = null;   // fila de usuarios_perfil, con su rol ya resuelto
   let permisosActuales = []; // array de claves de permiso del rol del usuario actual
@@ -1958,27 +2153,19 @@
     return !tienePermiso('ver_todos_proyectos');
   }
 
-  async function fetchAutenticado(path, opciones){
-    opciones = opciones || {};
-    opciones.headers = Object.assign({
-      'apikey': SUPABASE_KEY,
-      'Authorization': 'Bearer ' + (sesionActual ? sesionActual.access_token : SUPABASE_KEY),
-      'Content-Type': 'application/json'
-    }, opciones.headers || {});
-    return fetch(SUPABASE_URL + path, opciones);
-  }
-
   async function cargarPerfilYPermisos(){
-    const res = await fetchAutenticado('/rest/v1/usuarios_perfil?id=eq.' + sesionActual.user.id + '&select=*,roles(*)');
-    if(!res.ok) throw new Error('perfil');
-    const filas = await res.json();
-    perfilActual = filas[0] || null;
+    // yo_giralda() devuelve el perfil con la forma de siempre (usuarios_perfil + roles),
+    // null si la cuenta no es del equipo, o { otra_cuenta: true } si es de otro negocio.
+    const perfil = await rpc('yo_giralda');
+    perfilActual = (perfil && !perfil.otra_cuenta) ? perfil : null;
+    cuentaDeOtroNegocio = !!(perfil && perfil.otra_cuenta);
     if(perfilActual && perfilActual.roles && Array.isArray(perfilActual.roles.permisos)){
       permisosActuales = perfilActual.roles.permisos;
     } else {
       permisosActuales = [];
     }
   }
+  let cuentaDeOtroNegocio = false;
 
   async function iniciarSesion(email, password){
     const res = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
@@ -1987,25 +2174,11 @@
       body: JSON.stringify({ email, password })
     });
     const data = await res.json();
-    if(!res.ok) throw new Error(data.error_description || data.msg || 'No se pudo iniciar sesión.');
-    guardarSesion({ access_token: data.access_token, refresh_token: data.refresh_token, user: data.user });
-  }
-
-  async function crearPerfilNuevo(id, email, nombre){
-    // El primer usuario que se registra en un proyecto nuevo (tabla usuarios_perfil
-    // vacía) queda marcado como "dueño": acceso total, sin depender de ningún rol.
-    let esElPrimero = false;
-    try{
-      const resConteo = await fetchAutenticado('/rest/v1/usuarios_perfil?select=id&limit=1');
-      const filas = resConteo.ok ? await resConteo.json() : [];
-      esElPrimero = filas.length === 0;
-    } catch(err){ /* si falla el conteo, seguimos como no-dueño por seguridad */ }
-
-    await fetchAutenticado('/rest/v1/usuarios_perfil', {
-      method: 'POST',
-      headers: { 'Prefer': 'return=minimal' },
-      body: JSON.stringify({ id, nombre: nombre || '', email, rol_id: null, activo: true, es_dueno: esElPrimero })
-    });
+    if(!res.ok){
+      if(data && (data.error_code === 'invalid_credentials' || data.error === 'invalid_grant')) throw new Error('Correo o contraseña incorrectos.');
+      throw new Error(data.error_description || data.msg || 'No se pudo iniciar sesión.');
+    }
+    guardarSesion(sesionDesdeRespuesta(data));
   }
 
   async function solicitarRecuperacionContrasena(email){
@@ -2044,38 +2217,16 @@
   }
 
   async function registrarCuenta(email, password, nombre){
-    const res = await fetch(SUPABASE_URL + '/auth/v1/signup', {
-      method: 'POST',
-      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password })
-    });
-    const data = await res.json();
-    if(!res.ok){
-      const msg = data.error_description || data.msg || '';
-      if(/after \d+ seconds/i.test(msg)){
-        const segundos = (msg.match(/after (\d+) seconds/i) || [])[1] || 'unos segundos';
-        throw new Error(`Ya se envió un correo hace poco. Espera ${segundos} segundos antes de volver a intentarlo.`);
-      }
-      throw new Error(msg || 'No se pudo crear la cuenta.');
-    }
-    if(!data.access_token){
-      // El proyecto de Supabase tiene activada la confirmación por email: la cuenta
-      // se creó bien, solo falta que el usuario confirme desde su correo.
-      return { necesitaConfirmacion: true };
-    }
-    guardarSesion({ access_token: data.access_token, refresh_token: data.refresh_token, user: data.user });
-    await crearPerfilNuevo(data.user.id, email, nombre);
+    // La cuenta se crea en la base (ya confirmada) y queda en el equipo SIN rol:
+    // no ve nada hasta que el dueño le asigne uno desde Equipo.
+    await rpc('registrar_giralda', { p_email: email, p_password: password, p_nombre: nombre || null });
+    await iniciarSesion(email, password);
     return { necesitaConfirmacion: false };
   }
 
   function cerrarSesion(){
     borrarSesion();
     location.reload();
-  }
-
-  async function crearPerfilSiNoExiste(){
-    const nombrePorDefecto = (sesionActual.user.email || '').split('@')[0];
-    await crearPerfilNuevo(sesionActual.user.id, sesionActual.user.email, nombrePorDefecto);
   }
 
   async function evaluarAcceso(){
@@ -2089,11 +2240,9 @@
     try{
       await cargarPerfilYPermisos();
       if(!perfilActual){
-        // Pasa cuando la cuenta necesitó confirmación por email: el perfil nunca
-        // se llegó a crear en su momento. Lo creamos ahora, recién confirmada.
-        await crearPerfilSiNoExiste();
-        await cargarPerfilYPermisos();
-        mostrarPendiente();
+        mostrarPendiente(cuentaDeOtroNegocio
+          ? 'Esta cuenta es de otro negocio de autonomIA Lab. Para el panel de Suelos La Giralda usa otro correo.'
+          : 'Esta cuenta no pertenece al equipo de Suelos La Giralda.');
         return;
       }
       if(!perfilActual.activo){
@@ -2108,6 +2257,7 @@
       document.body.classList.remove('auth-locked');
       gate.style.display = 'none';
       aplicarRestriccionesDePermisos();
+      cargarAjustesConfig();
       cargarInicioFeed();
       const headerPerfilWrap = document.getElementById('headerPerfilWrap');
       if(headerPerfilWrap){
@@ -2533,16 +2683,11 @@
   }
 
   async function generarSimulacionConIA(fotoUrl, material){
-    const res = await fetch('https://generar-simulacion.carloswxht.workers.dev', {
+    const token = await tokenVigente();
+    const res = await fetch(FUNCIONES_URL + '/simulacion-giralda', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        fotoUrl,
-        material,
-        supabaseUrl: SUPABASE_URL,
-        supabaseKey: SUPABASE_KEY,
-        bucket: 'fotos-obra'
-      })
+      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + (token || '') },
+      body: JSON.stringify({ fotoUrl, material })
     });
     if(!res.ok){
       let mensaje = 'No se pudo generar la simulación.';
@@ -2553,19 +2698,16 @@
   }
 
   async function subirFotoSimulada(leadId, archivo){
-    const extension = (archivo.name.split('.').pop() || 'jpg').toLowerCase();
-    const token = generarCodigoCorto(7);
-    const nombreArchivo = `simulador-resultado/${token}.${extension}`;
+    const token = generarCodigoCorto(10);
+    let fotoResultadoUrl;
+    try{
+      const foto = await reducirFoto(archivo);
+      fotoResultadoUrl = await subirArchivo('foto_simulada', foto, 'image/jpeg');
+    } catch(err){
+      throw new Error(err.codigo ? err.message : 'No se pudo subir la foto.');
+    }
 
-    const resUpload = await fetch(`${SUPABASE_URL}/storage/v1/object/fotos-obra/${nombreArchivo}`, {
-      method: 'POST',
-      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': archivo.type || 'image/jpeg' },
-      body: archivo
-    });
-    if(!resUpload.ok) throw new Error('No se pudo subir la foto.');
-    const fotoResultadoUrl = `${SUPABASE_URL}/storage/v1/object/public/fotos-obra/${nombreArchivo}`;
-
-    const resUpdate = await fetch(`${SUPABASE_URL}/rest/v1/leads?id=eq.${leadId}`, {
+    const resUpdate = await dbFetch(`/rest/v1/leads?id=eq.${leadId}`, {
       method: 'PATCH',
       headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
       body: JSON.stringify({ foto_resultado_url: fotoResultadoUrl, resultado_token: token })
@@ -2638,7 +2780,7 @@
 
     for(const upd of actualizaciones){
       try{
-        await fetch(SUPABASE_URL + '/rest/v1/leads?id=eq.' + upd.id, {
+        await dbFetch('/rest/v1/leads?id=eq.' + upd.id, {
           method: 'PATCH',
           headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
           body: JSON.stringify({ estado: upd.estado })
@@ -2653,53 +2795,13 @@
     return limpio;
   }
 
-  // Vincula cada fila (lead o proyecto) con su cliente (por teléfono normalizado).
-  // Si el cliente no existe todavía, lo crea. Así los registros antiguos y los
-  // nuevos quedan conectados sin tener que tocar los formularios públicos.
-  async function vincularConClientes(lista, tabla, obtenerTelefono, obtenerNombre){
-    try{
-      const resClientes = await fetch(SUPABASE_URL + '/rest/v1/clientes?select=*', {
-        headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
-      });
-      if(!resClientes.ok) return;
-      const clientes = await resClientes.json();
-      const porTelefono = {};
-      clientes.forEach(c => { porTelefono[c.telefono_normalizado] = c; });
-
-      for(const item of lista){
-        const tel = normalizarTelefono(obtenerTelefono(item));
-        if(!tel) continue;
-        let cliente = porTelefono[tel];
-        if(!cliente){
-          try{
-            const resCrear = await fetch(SUPABASE_URL + '/rest/v1/clientes', {
-              method: 'POST',
-              headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=representation' },
-              body: JSON.stringify({ telefono: obtenerTelefono(item), telefono_normalizado: tel, nombre: obtenerNombre(item) })
-            });
-            if(resCrear.ok){
-              const filas = await resCrear.json();
-              cliente = filas[0];
-              porTelefono[tel] = cliente;
-            }
-          } catch(err){ continue; }
-        }
-        if(cliente && item.cliente_id !== cliente.id){
-          item.cliente_id = cliente.id;
-          fetch(SUPABASE_URL + '/rest/v1/' + tabla + '?id=eq.' + item.id, {
-            method: 'PATCH',
-            headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-            body: JSON.stringify({ cliente_id: cliente.id })
-          }).catch(()=>{});
-        }
-      }
-    } catch(err){ /* si falla, los registros igual se muestran, solo sin el cruce */ }
-  }
+  // El enlace de cada lead y cada proyecto con su cliente (por teléfono normalizado) lo hace
+  // ahora la base al guardar (disparador enlazar_cliente en giralda), así que el panel no tiene que hacerlo.
 
   async function cargarLeads(){
     refreshBtn.classList.add('spinning');
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/leads?select=*&order=created_at.desc', {
+      const res = await dbFetch('/rest/v1/leads?select=*&order=created_at.desc', {
         headers: {
           'apikey': SUPABASE_KEY,
           'Authorization': 'Bearer ' + SUPABASE_KEY
@@ -2710,7 +2812,6 @@
       await revisarLeadsVencidos(leads);
       leadsCargados = true;
       render();
-      vincularConClientes(leads, 'leads', l=>l.telefono, l=>l.nombre).then(()=> render());
     } catch(err){
       listEl.innerHTML = '<div class="empty"><h3>No se pudo conectar</h3><p>Revisa tu conexión e intenta de nuevo con el botón de abajo.</p></div>';
     }
@@ -2723,7 +2824,7 @@
     lead.estado = nuevoEstado;
     render();
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/leads?id=eq.' + id, {
+      const res = await dbFetch('/rest/v1/leads?id=eq.' + id, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -2891,7 +2992,7 @@
       if(btnWaSimulacion){
         btnWaSimulacion.addEventListener('click', ()=>{
           // No bloqueamos la navegación a WhatsApp; el registro va en paralelo.
-          fetch(SUPABASE_URL + '/rest/v1/leads?id=eq.' + btnWaSimulacion.dataset.leadId, {
+          dbFetch('/rest/v1/leads?id=eq.' + btnWaSimulacion.dataset.leadId, {
             method: 'PATCH',
             headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
             body: JSON.stringify({ enlace_enviado_at: new Date().toISOString() })
@@ -2910,7 +3011,7 @@
           btnGenerarIa.textContent = 'Generando… (puede tardar 10-20 seg)';
           try{
             const resultado = await generarSimulacionConIA(fotoUrl, material);
-            const resUpdate = await fetch(SUPABASE_URL + '/rest/v1/leads?id=eq.' + leadId, {
+            const resUpdate = await dbFetch('/rest/v1/leads?id=eq.' + leadId, {
               method: 'PATCH',
               headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
               body: JSON.stringify({ foto_resultado_url: resultado.fotoResultadoUrl, resultado_token: resultado.token })
@@ -3431,7 +3532,7 @@
 
   async function marcarPdfComoEnviado(proyecto){
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/proyectos?id=eq.' + proyecto.id, {
+      const res = await dbFetch('/rest/v1/proyectos?id=eq.' + proyecto.id, {
         method: 'PATCH',
         headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
         body: JSON.stringify({ estado: 'espera' })
@@ -3576,16 +3677,10 @@
       const doc = generarPdfPresupuesto(d, false);
       const pdfBlob = doc.output('blob');
       const nombreArchivoPdf = `${nombreProyecto.replace(/[^a-zA-Z0-9]+/g,'-')}-${Date.now()}.pdf`;
-      const resUpload = await fetch(`${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET_PDF}/${nombreArchivoPdf}`, {
-        method: 'POST',
-        headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/pdf' },
-        body: pdfBlob
-      });
-      if(!resUpload.ok) throw new Error('No se pudo subir el PDF');
-      const pdfUrl = `${SUPABASE_URL}/storage/v1/object/public/${STORAGE_BUCKET_PDF}/${nombreArchivoPdf}`;
+      const pdfUrl = await subirArchivo('pdf', pdfBlob, 'application/pdf');
 
       // 1b) Dejar registro de este PDF en el historial, sin borrar los anteriores
-      await fetch(SUPABASE_URL + '/rest/v1/pdf_historial', {
+      await dbFetch('/rest/v1/pdf_historial', {
         method: 'POST',
         headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
         body: JSON.stringify({ proyecto: nombreProyecto, pdf_url: pdfUrl })
@@ -3604,32 +3699,32 @@
       let nombreAnterior = null;
       if(proyectoEditandoId){
         // Capturamos el nombre ANTES de sobrescribirlo, para poder migrar las tablas relacionadas si cambia
-        const resActual = await fetch(SUPABASE_URL + '/rest/v1/proyectos?id=eq.' + proyectoEditandoId + '&select=nombre', {
+        const resActual = await dbFetch('/rest/v1/proyectos?id=eq.' + proyectoEditandoId + '&select=nombre', {
           headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
         });
         const actual = resActual.ok ? await resActual.json() : [];
         nombreAnterior = actual[0] ? actual[0].nombre : null;
 
-        res = await fetch(SUPABASE_URL + '/rest/v1/proyectos?id=eq.' + proyectoEditandoId, {
+        res = await dbFetch('/rest/v1/proyectos?id=eq.' + proyectoEditandoId, {
           method: 'PATCH',
           headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
           body: JSON.stringify(payload)
         });
       } else {
-        const resGet = await fetch(SUPABASE_URL + '/rest/v1/proyectos?nombre=eq.' + encodeURIComponent(nombreProyecto) + '&select=id', {
+        const resGet = await dbFetch('/rest/v1/proyectos?nombre=eq.' + encodeURIComponent(nombreProyecto) + '&select=id', {
           headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
         });
         const existentes = resGet.ok ? await resGet.json() : [];
         if(existentes.length > 0){
           esEdicion = true;
-          res = await fetch(SUPABASE_URL + '/rest/v1/proyectos?id=eq.' + existentes[0].id, {
+          res = await dbFetch('/rest/v1/proyectos?id=eq.' + existentes[0].id, {
             method: 'PATCH',
             headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
             body: JSON.stringify(payload)
           });
         } else {
           payload.estado = 'enviar_pdf';
-          res = await fetch(SUPABASE_URL + '/rest/v1/proyectos', {
+          res = await dbFetch('/rest/v1/proyectos', {
             method: 'POST',
             headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
             body: JSON.stringify(payload)
@@ -3651,7 +3746,7 @@
       proyectoEditandoId = null;
       actualizarBotonCrearProyecto();
     } catch(err){
-      toast('No se pudo guardar. Revisa que exista el bucket "presupuestos-pdf" y las columnas "pdf_url"/"presupuesto_datos" en Supabase.');
+      toast(err && err.codigo ? err.message : 'No se pudo guardar el proyecto. Revisa tu conexión e inténtalo de nuevo.');
     } finally {
       btn.disabled = false;
       if(btn.textContent === 'Guardando…') actualizarBotonCrearProyecto();
@@ -3835,7 +3930,7 @@
 
   async function fetchLeadPdfHistorial(leadId){
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/lead_pdf_historial?lead_id=eq.' + leadId + '&select=*&order=created_at.desc', {
+      const res = await dbFetch('/rest/v1/lead_pdf_historial?lead_id=eq.' + leadId + '&select=*&order=created_at.desc', {
         headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
       });
       if(!res.ok) return [];
@@ -3872,15 +3967,9 @@
       const doc = generarPdfPresupuestoRapidoLead(lead, total);
       const pdfBlob = doc.output('blob');
       const nombreArchivo = `lead-${lead.id}-${Date.now()}.pdf`;
-      const resUpload = await fetch(`${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET_PDF}/${nombreArchivo}`, {
-        method: 'POST',
-        headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/pdf' },
-        body: pdfBlob
-      });
-      if(!resUpload.ok) throw new Error('No se pudo subir el PDF');
-      const pdfUrl = `${SUPABASE_URL}/storage/v1/object/public/${STORAGE_BUCKET_PDF}/${nombreArchivo}`;
+      const pdfUrl = await subirArchivo('pdf', pdfBlob, 'application/pdf');
 
-      await fetch(SUPABASE_URL + '/rest/v1/lead_pdf_historial', {
+      await dbFetch('/rest/v1/lead_pdf_historial', {
         method: 'POST',
         headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
         body: JSON.stringify({ lead_id: lead.id, pdf_url: pdfUrl })
@@ -3893,7 +3982,7 @@
         renderLeadPdfHistorial(historialEl, historial);
       }
     } catch(err){
-      toast('No se pudo guardar el PDF. Revisa que exista el bucket "presupuestos-pdf" y la tabla "lead_pdf_historial" en Supabase.');
+      toast(err && err.codigo ? err.message : 'No se pudo guardar el PDF. Revisa tu conexión e inténtalo de nuevo.');
     }
   }
 
@@ -3937,7 +4026,7 @@
         toast('Descarga el PDF y adjúntalo al chat del cliente en WhatsApp.');
       }
 
-      await fetch(SUPABASE_URL + '/rest/v1/leads?id=eq.' + lead.id, {
+      await dbFetch('/rest/v1/leads?id=eq.' + lead.id, {
         method: 'PATCH',
         headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
         body: JSON.stringify({ estado: 'Presupuesto enviado', presupuesto_enviado_at: new Date().toISOString() })
@@ -4058,7 +4147,7 @@
   const proyFilterWrap = document.getElementById('proyFilterWrap');
 
   async function fetchProyectos(){
-    const res = await fetch(SUPABASE_URL + '/rest/v1/proyectos?select=*&order=created_at.desc', {
+    const res = await dbFetch('/rest/v1/proyectos?select=*&order=created_at.desc', {
       headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
     });
     if(!res.ok) throw new Error();
@@ -4110,7 +4199,7 @@
     const btn = document.getElementById('btnGuardarLeadManual');
     btn.disabled = true; btn.textContent = 'Guardando…';
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/leads', {
+      const res = await dbFetch('/rest/v1/leads', {
         method: 'POST',
         headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
         body: JSON.stringify({
@@ -4134,7 +4223,7 @@
   async function guardarPendiente(categoria, nota){
     if(!pendienteProyectoActivo) return;
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/pendientes', {
+      const res = await dbFetch('/rest/v1/pendientes', {
         method: 'POST',
         headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
         body: JSON.stringify({ proyecto: pendienteProyectoActivo, categoria, nota: nota || null, resuelto: false })
@@ -4145,7 +4234,7 @@
       cerrarPendienteSheet();
       if(typeof cargarProyectosVista === 'function') cargarProyectosVista();
     } catch(err){
-      toast('No se pudo guardar. Revisa que la tabla "pendientes" exista en Supabase.');
+      toast('No se pudo guardar el pendiente. Revisa tu conexión e inténtalo de nuevo.');
     }
   }
 
@@ -4167,7 +4256,7 @@
 
   async function fetchPendientesDeProyecto(nombreProyecto){
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/pendientes?proyecto=eq.' + encodeURIComponent(nombreProyecto) + '&resuelto=eq.false&select=*&order=created_at.desc', {
+      const res = await dbFetch('/rest/v1/pendientes?proyecto=eq.' + encodeURIComponent(nombreProyecto) + '&resuelto=eq.false&select=*&order=created_at.desc', {
         headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
       });
       if(!res.ok) return [];
@@ -4179,7 +4268,7 @@
 
   async function marcarPendienteResuelto(id, nombreProyecto){
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/pendientes?id=eq.' + id, {
+      const res = await dbFetch('/rest/v1/pendientes?id=eq.' + id, {
         method: 'PATCH',
         headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
         body: JSON.stringify({ resuelto: true, resuelto_at: new Date().toISOString() })
@@ -4196,7 +4285,7 @@
     const listaEl = document.getElementById('pendientesListaGeneral');
     listaEl.innerHTML = '<div class="loading">Cargando…</div>';
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/pendientes?resuelto=eq.false&select=*&order=created_at.desc', {
+      const res = await dbFetch('/rest/v1/pendientes?resuelto=eq.false&select=*&order=created_at.desc', {
         headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
       });
       if(!res.ok) throw new Error();
@@ -4250,12 +4339,12 @@
         });
       });
     } catch(err){
-      listaEl.innerHTML = '<div class="empty"><h3>No se pudo conectar</h3><p>Revisa que la tabla "pendientes" exista en Supabase.</p></div>';
+      listaEl.innerHTML = '<div class="empty"><h3>No se pudo conectar</h3><p>Revisa tu conexión e inténtalo de nuevo.</p></div>';
     }
   }
 
   async function fetchGastosDeProyecto(nombreProyecto){
-    const res = await fetch(SUPABASE_URL + '/rest/v1/gastos?proyecto=eq.' + encodeURIComponent(nombreProyecto) + '&select=*&order=fecha.desc', {
+    const res = await dbFetch('/rest/v1/gastos?proyecto=eq.' + encodeURIComponent(nombreProyecto) + '&select=*&order=fecha.desc', {
       headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
     });
     if(!res.ok) throw new Error();
@@ -4263,7 +4352,7 @@
   }
 
   async function fetchAbonosDeProyecto(nombreProyecto){
-    const res = await fetch(SUPABASE_URL + '/rest/v1/abonos?proyecto=eq.' + encodeURIComponent(nombreProyecto) + '&select=*&order=fecha.desc', {
+    const res = await dbFetch('/rest/v1/abonos?proyecto=eq.' + encodeURIComponent(nombreProyecto) + '&select=*&order=fecha.desc', {
       headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
     });
     if(!res.ok) throw new Error();
@@ -4316,10 +4405,10 @@
 
     try{
       const [resLeads, resProyectos] = await Promise.all([
-        fetch(SUPABASE_URL + '/rest/v1/leads?cliente_id=eq.' + clienteId + '&select=*&order=created_at.desc', {
+        dbFetch('/rest/v1/leads?cliente_id=eq.' + clienteId + '&select=*&order=created_at.desc', {
           headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
         }),
-        fetch(SUPABASE_URL + '/rest/v1/proyectos?cliente_id=eq.' + clienteId + '&select=*', {
+        dbFetch('/rest/v1/proyectos?cliente_id=eq.' + clienteId + '&select=*', {
           headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
         })
       ]);
@@ -4389,13 +4478,13 @@
 
   async function registrarHistorial(nombreProyecto, tipo, concepto){
     try{
-      const resHist = await fetch(SUPABASE_URL + '/rest/v1/proyecto_historial', {
+      const resHist = await dbFetch('/rest/v1/proyecto_historial', {
         method: 'POST',
         headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
         body: JSON.stringify({ proyecto: nombreProyecto, tipo, concepto })
       });
       if(!resHist.ok) throw new Error('historial');
-      await fetch(SUPABASE_URL + '/rest/v1/proyectos?nombre=eq.' + encodeURIComponent(nombreProyecto), {
+      await dbFetch('/rest/v1/proyectos?nombre=eq.' + encodeURIComponent(nombreProyecto), {
         method: 'PATCH',
         headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
         body: JSON.stringify({ ultima_actividad_at: new Date().toISOString(), ultima_actividad_texto: concepto })
@@ -4413,7 +4502,7 @@
     // o quedarían huérfanas (fotos, gastos, ingresos, historial, pendientes, PDFs).
     const tablas = ['gastos', 'abonos', 'pdf_historial', 'proyecto_historial', 'pendientes', 'fotos_obra'];
     await Promise.all(tablas.map(t =>
-      fetch(SUPABASE_URL + '/rest/v1/' + t + '?proyecto=eq.' + encodeURIComponent(nombreAnterior), {
+      dbFetch('/rest/v1/' + t + '?proyecto=eq.' + encodeURIComponent(nombreAnterior), {
         method: 'PATCH',
         headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
         body: JSON.stringify({ proyecto: nombreNuevo })
@@ -4423,7 +4512,7 @@
 
   async function fetchHistorialDeProyecto(nombreProyecto){
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/proyecto_historial?proyecto=eq.' + encodeURIComponent(nombreProyecto) + '&select=*&order=created_at.desc', {
+      const res = await dbFetch('/rest/v1/proyecto_historial?proyecto=eq.' + encodeURIComponent(nombreProyecto) + '&select=*&order=created_at.desc', {
         headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
       });
       if(!res.ok) return [];
@@ -4435,7 +4524,7 @@
 
   async function fetchPdfHistorialDeProyecto(nombreProyecto){
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/pdf_historial?proyecto=eq.' + encodeURIComponent(nombreProyecto) + '&select=*&order=created_at.desc', {
+      const res = await dbFetch('/rest/v1/pdf_historial?proyecto=eq.' + encodeURIComponent(nombreProyecto) + '&select=*&order=created_at.desc', {
         headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
       });
       if(!res.ok) return [];
@@ -4454,7 +4543,7 @@
     for(const p of vencidos){
       p.estado = 'urgente'; // se actualiza local ya, para que se vea sin depender de la respuesta de red
       try{
-        await fetch(SUPABASE_URL + '/rest/v1/proyectos?id=eq.' + p.id, {
+        await dbFetch('/rest/v1/proyectos?id=eq.' + p.id, {
           method: 'PATCH',
           headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
           body: JSON.stringify({ estado: 'urgente' })
@@ -4555,10 +4644,10 @@
       }
 
       const [pendientesAbiertos, leadsTodos] = await Promise.all([
-        fetch(SUPABASE_URL + '/rest/v1/pendientes?resuelto=eq.false&select=proyecto', {
+        dbFetch('/rest/v1/pendientes?resuelto=eq.false&select=proyecto', {
           headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
         }).then(r => r.ok ? r.json() : []).catch(()=>[]),
-        fetch(SUPABASE_URL + '/rest/v1/leads?select=*&order=created_at.desc', {
+        dbFetch('/rest/v1/leads?select=*&order=created_at.desc', {
           headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
         }).then(r => r.ok ? r.json() : [])
       ]);
@@ -4638,13 +4727,13 @@
     try{
       const [todos, gastosTodos, abonosTodos, pendientesTodos] = await Promise.all([
         fetchProyectos(),
-        fetch(SUPABASE_URL + '/rest/v1/gastos?select=proyecto,importe', {
+        dbFetch('/rest/v1/gastos?select=proyecto,importe', {
           headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
         }).then(r => r.ok ? r.json() : []),
-        fetch(SUPABASE_URL + '/rest/v1/abonos?select=proyecto,monto', {
+        dbFetch('/rest/v1/abonos?select=proyecto,monto', {
           headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
         }).then(r => r.ok ? r.json() : []),
-        fetch(SUPABASE_URL + '/rest/v1/pendientes?select=proyecto&resuelto=eq.false', {
+        dbFetch('/rest/v1/pendientes?select=proyecto&resuelto=eq.false', {
           headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
         }).then(r => r.ok ? r.json() : [])
       ]);
@@ -4653,10 +4742,9 @@
         ? todos.filter(p => Array.isArray(p.instaladores_ids) && p.instaladores_ids.includes(sesionActual && sesionActual.user.id))
         : todos;
 
-      vincularConClientes(todos, 'proyectos', p=>p.telefono_cliente, p=>p.cliente).then(()=> renderProyectosLista());
 
       try{
-        const resEquipo = await fetchAutenticado('/rest/v1/usuarios_perfil?select=id,nombre&activo=eq.true&order=nombre.asc');
+        const resEquipo = await dbFetch('/rest/v1/usuarios_perfil?select=id,nombre&activo=eq.true&order=nombre.asc');
         equipoParaAsignarCache = resEquipo.ok ? await resEquipo.json() : [];
       } catch(err){ equipoParaAsignarCache = []; }
 
@@ -4678,7 +4766,7 @@
       renderProyectosFiltroMenu();
       renderProyectosLista();
     } catch(err){
-      proyectosListEl.innerHTML = '<div class="empty"><h3>No se pudo conectar</h3><p>Revisa que la tabla "proyectos" exista en Supabase.</p></div>';
+      proyectosListEl.innerHTML = '<div class="empty"><h3>No se pudo conectar</h3><p>Revisa tu conexión e inténtalo de nuevo.</p></div>';
     }
   }
 
@@ -4727,7 +4815,7 @@
       btnPedirFeedback.addEventListener('click', async ()=>{
         try{
           const ahora = new Date().toISOString();
-          await fetch(SUPABASE_URL + '/rest/v1/proyectos?id=eq.' + proyecto.id, {
+          await dbFetch('/rest/v1/proyectos?id=eq.' + proyecto.id, {
             method: 'PATCH',
             headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
             body: JSON.stringify({ feedback_enviado_at: ahora })
@@ -4744,7 +4832,7 @@
       btnPedirResena.addEventListener('click', async ()=>{
         try{
           const ahora = new Date().toISOString();
-          await fetch(SUPABASE_URL + '/rest/v1/proyectos?id=eq.' + proyecto.id, {
+          await dbFetch('/rest/v1/proyectos?id=eq.' + proyecto.id, {
             method: 'PATCH',
             headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
             body: JSON.stringify({ resena_solicitada_at: ahora })
@@ -4805,7 +4893,7 @@
         e.stopPropagation();
         try{
           const ahora = new Date().toISOString();
-          await fetch(SUPABASE_URL + '/rest/v1/proyectos?id=eq.' + proyecto.id, {
+          await dbFetch('/rest/v1/proyectos?id=eq.' + proyecto.id, {
             method: 'PATCH',
             headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
             body: JSON.stringify({ feedback_enviado_at: ahora })
@@ -4823,7 +4911,7 @@
         e.stopPropagation();
         try{
           const ahora = new Date().toISOString();
-          await fetch(SUPABASE_URL + '/rest/v1/proyectos?id=eq.' + proyecto.id, {
+          await dbFetch('/rest/v1/proyectos?id=eq.' + proyecto.id, {
             method: 'PATCH',
             headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
             body: JSON.stringify({ resena_solicitada_at: ahora })
@@ -4939,7 +5027,7 @@
               actuales.push(idClic); // no estaba: lo suma
             }
             try{
-              const res = await fetch(SUPABASE_URL + '/rest/v1/proyectos?id=eq.' + proyecto.id, {
+              const res = await dbFetch('/rest/v1/proyectos?id=eq.' + proyecto.id, {
                 method: 'PATCH',
                 headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer': 'return=minimal' },
                 body: JSON.stringify({ instaladores_ids: actuales })
@@ -4989,7 +5077,7 @@
             try{
               const patchBody = { estado: nuevoEstado };
               if(nuevoEstado === 'finalizado') patchBody.finalizado_en = new Date().toISOString();
-              const res = await fetch(SUPABASE_URL + '/rest/v1/proyectos?id=eq.' + proyecto.id, {
+              const res = await dbFetch('/rest/v1/proyectos?id=eq.' + proyecto.id, {
                 method: 'PATCH',
                 headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
                 body: JSON.stringify(patchBody)
@@ -5076,7 +5164,7 @@
     document.getElementById('proyectoDetalleTitulo').textContent = proyecto.nombre;
     if(equipoParaAsignarCache.length === 0){
       try{
-        const resEquipo = await fetchAutenticado('/rest/v1/usuarios_perfil?select=id,nombre&activo=eq.true&order=nombre.asc');
+        const resEquipo = await dbFetch('/rest/v1/usuarios_perfil?select=id,nombre&activo=eq.true&order=nombre.asc');
         equipoParaAsignarCache = resEquipo.ok ? await resEquipo.json() : [];
       } catch(err){ /* si falla, el subtítulo simplemente no mostrará el instalador */ }
     }
@@ -5632,7 +5720,7 @@
     const btn = document.getElementById('btnGuardarDineroGasto');
     btn.disabled = true; btn.textContent = 'Guardando…';
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/gastos', {
+      const res = await dbFetch('/rest/v1/gastos', {
         method: 'POST',
         headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
         body: JSON.stringify({ proyecto: proyectoDinero, concepto, categoria, importe, fecha })
@@ -5661,7 +5749,7 @@
     const btn = document.getElementById('btnGuardarDineroIngreso');
     btn.disabled = true; btn.textContent = 'Guardando…';
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/abonos', {
+      const res = await dbFetch('/rest/v1/abonos', {
         method: 'POST',
         headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
         body: JSON.stringify({ proyecto: proyectoDinero, monto, forma_pago: formaPago, fecha, nota })
@@ -5673,7 +5761,7 @@
       pasoDinero = 'exito';
       renderDinero();
     } catch(err){
-      toast('No se pudo guardar el ingreso. Revisa que la tabla "abonos" exista en Supabase.');
+      toast('No se pudo guardar el ingreso. Revisa tu conexión e inténtalo de nuevo.');
       btn.disabled = false; btn.textContent = '+ Guardar ingreso';
     }
   }
@@ -5781,7 +5869,7 @@
     try{
       const [proyectosTodos, gastosTodos] = await Promise.all([
         fetchProyectos(),
-        fetch(SUPABASE_URL + '/rest/v1/gastos?select=*', {
+        dbFetch('/rest/v1/gastos?select=*', {
           headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
         }).then(r => r.ok ? r.json() : [])
       ]);
@@ -5837,7 +5925,7 @@
     try{
       const [proyectosTodos, gastosTodos] = await Promise.all([
         fetchProyectos(),
-        fetch(SUPABASE_URL + '/rest/v1/gastos?select=*', {
+        dbFetch('/rest/v1/gastos?select=*', {
           headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
         }).then(r => r.ok ? r.json() : [])
       ]);
@@ -5887,7 +5975,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
 
   async function cargarProyectosIngreso(){
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/proyectos?select=nombre,ingreso,estado', {
+      const res = await dbFetch('/rest/v1/proyectos?select=nombre,ingreso,estado', {
         headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
       });
       if(!res.ok) throw new Error();
@@ -5905,7 +5993,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     gastosListEl.innerHTML = '<div class="loading">Cargando gastos…</div>';
     try{
       await cargarProyectosIngreso();
-      const res = await fetch(SUPABASE_URL + '/rest/v1/gastos?select=*&order=fecha.desc,created_at.desc', {
+      const res = await dbFetch('/rest/v1/gastos?select=*&order=fecha.desc,created_at.desc', {
         headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
       });
       if(!res.ok) throw new Error('Error al cargar gastos');
@@ -5913,7 +6001,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       gastosCargados = true;
       renderGastos();
     } catch(err){
-      gastosListEl.innerHTML = '<div class="empty"><h3>No se pudo conectar</h3><p>Revisa tu conexión e intenta de nuevo. Si es la primera vez, confirma que ya creaste la tabla "gastos" en Supabase.</p></div>';
+      gastosListEl.innerHTML = '<div class="empty"><h3>No se pudo conectar</h3><p>Revisa tu conexión e inténtalo de nuevo.</p></div>';
     }
   }
 
@@ -5997,7 +6085,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     gastos = gastos.filter(g => g.id !== id);
     renderGastos();
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/gastos?id=eq.' + id, {
+      const res = await dbFetch('/rest/v1/gastos?id=eq.' + id, {
         method: 'DELETE',
         headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer': 'return=minimal' }
       });
@@ -6043,7 +6131,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
   async function cargarFotosObra(){
     fotosObraListEl.innerHTML = '<div class="loading">Cargando fotos…</div>';
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/fotos_obra?select=*&order=created_at.desc', {
+      const res = await dbFetch('/rest/v1/fotos_obra?select=*&order=created_at.desc', {
         headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
       });
       if(!res.ok) throw new Error();
@@ -6051,7 +6139,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       fotosObraCargadas = true;
       renderFotosObra();
     } catch(err){
-      fotosObraListEl.innerHTML = '<div class="empty"><h3>No se pudo conectar</h3><p>Revisa que ya creaste la tabla "fotos_obra" y el bucket "fotos-obra" en Supabase.</p></div>';
+      fotosObraListEl.innerHTML = '<div class="empty"><h3>No se pudo conectar</h3><p>Revisa tu conexión e inténtalo de nuevo.</p></div>';
     }
   }
 
@@ -6164,21 +6252,12 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     if(!foto) return;
     if(!confirm('¿Borrar esta foto? No se puede deshacer.')) return;
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/fotos_obra?id=eq.' + foto.id, {
+      const res = await dbFetch('/rest/v1/fotos_obra?id=eq.' + foto.id, {
         method: 'DELETE',
         headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer': 'return=minimal' }
       });
       if(!res.ok) throw new Error();
-      // Intentar borrar también el archivo del bucket (si falla, no bloquea: el registro ya se borró)
-      try{
-        const ruta = foto.url.split(`/storage/v1/object/public/${STORAGE_BUCKET}/`)[1];
-        if(ruta){
-          await fetch(`${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${ruta}`, {
-            method: 'DELETE',
-            headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
-          });
-        }
-      } catch(errStorage){ /* no crítico */ }
+      // El archivo se queda en el almacén (la web no puede borrar archivos); la foto ya no aparece en el panel.
 
       fotosObra = fotosObra.filter(f => f.id !== foto.id);
       if(foto.proyecto){
@@ -6272,7 +6351,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
 
   async function cargarProyectosActivos(){
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/proyectos?select=nombre&order=created_at.desc', {
+      const res = await dbFetch('/rest/v1/proyectos?select=nombre&order=created_at.desc', {
         headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
       });
       if(!res.ok) throw new Error();
@@ -6330,19 +6409,9 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     proyectoSeleccionadoObra = null;
     toast('Subiendo foto…');
     try{
-      const extension = (file.name.split('.').pop() || 'jpg').toLowerCase();
-      const nombreArchivo = `${proyecto.replace(/[^a-zA-Z0-9]+/g,'-')}/${Date.now()}.${extension}`;
-      const resUpload = await fetch(`${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${nombreArchivo}`, {
-        method: 'POST',
-        headers: {
-          'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY,
-          'Content-Type': file.type || 'image/jpeg'
-        },
-        body: file
-      });
-      if(!resUpload.ok) throw new Error('Error al subir la imagen');
-      const urlPublica = `${SUPABASE_URL}/storage/v1/object/public/${STORAGE_BUCKET}/${nombreArchivo}`;
-      const resInsert = await fetch(SUPABASE_URL + '/rest/v1/fotos_obra', {
+      const foto = await reducirFoto(file);
+      const urlPublica = await subirArchivo('foto_obra', foto, 'image/jpeg');
+      const resInsert = await dbFetch('/rest/v1/fotos_obra', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json', 'apikey': SUPABASE_KEY,
@@ -6355,7 +6424,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       toast(`Foto guardada en "${proyecto}"`);
       cargarFotosObra();
     } catch(err){
-      toast('No se pudo subir la foto. Revisa que el bucket "fotos-obra" y la tabla "fotos_obra" existan en Supabase.');
+      toast(err && err.codigo ? err.message : 'No se pudo subir la foto. Revisa tu conexión e inténtalo de nuevo.');
     }
   }
   fotoObraInputCamara.addEventListener('change', ()=> subirFotoObra(fotoObraInputCamara));
@@ -6364,7 +6433,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
   /* ---------- AJUSTES ---------- */
   async function cargarAjustesConfig(){
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/ajustes?id=eq.1&select=*', {
+      const res = await dbFetch('/rest/v1/ajustes?id=eq.1&select=*', {
         headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
       });
       if(!res.ok) throw new Error();
@@ -6522,7 +6591,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       dificultad_rodapie_alta_pct: parseFloat(document.getElementById('aDificultadRodapieAlta').value) || 0
     };
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/ajustes?id=eq.1', {
+      const res = await dbFetch('/rest/v1/ajustes?id=eq.1', {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json', 'apikey': SUPABASE_KEY,
@@ -6537,7 +6606,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       actualizarEtiquetasDificultad();
       toast('Ajustes guardados');
     } catch(err){
-      toast('No se pudo guardar. Revisa que la tabla "ajustes" exista en Supabase.');
+      toast('No se pudo guardar los ajustes. Revisa tu conexión e inténtalo de nuevo.');
     }
   }
 
@@ -6566,8 +6635,8 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     cont.innerHTML = '<div class="loading">Cargando…</div>';
     try{
       const [resUsuarios, resRoles] = await Promise.all([
-        fetchAutenticado('/rest/v1/usuarios_perfil?select=*&order=created_at.asc'),
-        fetchAutenticado('/rest/v1/roles?select=*&order=nombre.asc')
+        dbFetch('/rest/v1/usuarios_perfil?select=*&order=created_at.asc'),
+        dbFetch('/rest/v1/roles?select=*&order=nombre.asc')
       ]);
       const usuarios = resUsuarios.ok ? await resUsuarios.json() : [];
       const roles = resRoles.ok ? await resRoles.json() : [];
@@ -6594,7 +6663,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
         sel.addEventListener('change', async ()=>{
           const nuevoRolId = sel.value ? parseInt(sel.value) : null;
           try{
-            const res = await fetchAutenticado('/rest/v1/usuarios_perfil?id=eq.' + sel.dataset.id, {
+            const res = await dbFetch('/rest/v1/usuarios_perfil?id=eq.' + sel.dataset.id, {
               method: 'PATCH',
               headers: { 'Prefer': 'return=minimal' },
               body: JSON.stringify({ rol_id: nuevoRolId })
@@ -6607,7 +6676,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
         });
       });
     } catch(err){
-      cont.innerHTML = '<p class="presu-hint" style="padding:16px 18px;">No se pudo cargar. Revisa que las tablas "roles" y "usuarios_perfil" existan en Supabase.</p>';
+      cont.innerHTML = '<p class="presu-hint" style="padding:16px 18px;">No se pudo cargar. Revisa tu conexión e inténtalo de nuevo.</p>';
     }
   }
 
@@ -6615,7 +6684,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     const cont = document.getElementById('equipoContenido');
     cont.innerHTML = '<div class="loading">Cargando…</div>';
     try{
-      const res = await fetchAutenticado('/rest/v1/roles?select=*&order=nombre.asc');
+      const res = await dbFetch('/rest/v1/roles?select=*&order=nombre.asc');
       const roles = res.ok ? await res.json() : [];
       cont.innerHTML = `
         <button type="button" class="presu-btn-generar" style="margin:12px 18px; width:calc(100% - 36px);" id="btnNuevoRol">+ Nuevo rol</button>
@@ -6634,7 +6703,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
         });
       });
     } catch(err){
-      cont.innerHTML = '<p class="presu-hint" style="padding:16px 18px;">No se pudo cargar. Revisa que la tabla "roles" exista en Supabase.</p>';
+      cont.innerHTML = '<p class="presu-hint" style="padding:16px 18px;">No se pudo cargar. Revisa tu conexión e inténtalo de nuevo.</p>';
     }
   }
 
@@ -6668,13 +6737,13 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       const permisosSeleccionados = Array.from(cont.querySelectorAll('input[data-permiso]:checked')).map(i => i.dataset.permiso);
       try{
         if(rol){
-          const res = await fetchAutenticado('/rest/v1/roles?id=eq.' + rol.id, {
+          const res = await dbFetch('/rest/v1/roles?id=eq.' + rol.id, {
             method: 'PATCH', headers: { 'Prefer': 'return=minimal' },
             body: JSON.stringify({ nombre, permisos: permisosSeleccionados })
           });
           if(!res.ok) throw new Error();
         } else {
-          const res = await fetchAutenticado('/rest/v1/roles', {
+          const res = await dbFetch('/rest/v1/roles', {
             method: 'POST', headers: { 'Prefer': 'return=minimal' },
             body: JSON.stringify({ nombre, permisos: permisosSeleccionados, es_sistema: false })
           });
@@ -6692,7 +6761,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       btnBorrar.addEventListener('click', async ()=>{
         if(!confirm(`¿Borrar el rol "${rol.nombre}"? Los usuarios que lo tengan quedarán sin rol asignado.`)) return;
         try{
-          const res = await fetchAutenticado('/rest/v1/roles?id=eq.' + rol.id, { method: 'DELETE', headers: { 'Prefer': 'return=minimal' } });
+          const res = await dbFetch('/rest/v1/roles?id=eq.' + rol.id, { method: 'DELETE', headers: { 'Prefer': 'return=minimal' } });
           if(!res.ok) throw new Error();
           toast('Rol borrado.');
           renderEquipoRoles();
@@ -6704,7 +6773,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
   }
 
 
-  cargarAjustesConfig();
+  // Los ajustes se cargan al entrar (evaluarAcceso), porque sin sesión la base no los entrega.
 
   // Cuando el usuario toca el enlace del correo (recuperación o confirmación de cuenta
   // nueva), vuelve con ?token_hash=...&type=recovery|signup en la URL, o con el formato
@@ -6720,7 +6789,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
         if(tipoQuery === 'signup'){
           // Confirmar cuenta nueva: ya puso su contraseña al registrarse,
           // así que solo iniciamos sesión directo, sin pedirle nada más.
-          guardarSesion({ access_token: datos.access_token, refresh_token: datos.refresh_token, user: datos.user });
+          guardarSesion(sesionDesdeRespuesta(datos));
           await evaluarAcceso();
           return;
         }
