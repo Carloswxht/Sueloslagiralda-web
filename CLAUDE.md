@@ -1,70 +1,78 @@
 # CLAUDE.md — Suelos La Giralda
+@PLATAFORMA.md
 
-Soy Carlos, el dueño de Suelos La Giralda: instalo suelos (tarima, laminado, vinilo) en Sevilla. Este repositorio es mi web pública y mi panel de gestión. Lee esto entero antes de tocar nada.
+Las bases comunes están en PLATAFORMA.md (copia de la maestra de Carloswxht/AutonomIA-Lab; no se cambia aquí). Si este archivo contradice a PLATAFORMA.md, gana PLATAFORMA.md.
 
-## Cómo quiero que trabajes conmigo
+- **Al empezar cada sesión:** comparar la versión de `PLATAFORMA.md` (hoy: **15, 25 oct 2026**) con la maestra (`https://raw.githubusercontent.com/Carloswxht/AutonomIA-Lab/main/PLATAFORMA.md`). Si la de aquí es más vieja, avisar a Carlos y copiar la maestra tal cual antes de trabajar.
+- **Nunca editar `PLATAFORMA.md` aquí.** Si algo afecta a todos los productos, apuntarlo abajo en «Para llevar a las bases» y decirle a Carlos: «hay que llevarlo a las bases desde autonomialab».
+- **Al terminar cada bloque de trabajo:** actualizar este archivo («Hecho», «Pendiente» y «Dónde lo dejamos»).
 
-- Respóndeme siempre en español, directo y sin rodeos.
-- Trabajo solo desde el móvil Android. Cuando haya algo que tenga que hacer yo, explícamelo paso a paso, uno por uno.
-- Cuando haya varias formas válidas de resolver algo, dame tu opinión honesta y una recomendación clara. No me devuelvas la pregunta sin más.
-- Si te doy varias tareas, hazlas una por una. Al terminar cada una, repórtame lo que hiciste y espera mi confirmación antes de empezar la siguiente.
-- No borres nada (ni archivos ni datos de la base) sin mi aprobación explícita.
+## Qué es y para quién
+- **Suelos La Giralda** es el negocio de Carlos: instala suelos (tarima laminada, vinílica, multicapa, maciza y exterior) en Sevilla, sin obra.
+- Dos públicos que **no se mezclan**:
+  - **Web pública** (`index.html`, `simulador.html`, `simulacion.html`): un propietario andaluz que quiere reformar su suelo. Confianza y claridad.
+  - **Panel** (`panel.html`): Carlos como dueño que lo usa cada día. Rapidez, claridad y control del negocio.
+- **Honestidad:** nunca mostrar un material donde no puede funcionar (p. ej. laminado en un baño). Vale para recomendaciones, simulaciones, textos e imágenes.
 
-## Arquitectura
+## Pantallas
+- `index.html`: portada, asesor de suelo (cuestionario), presupuesto, servicios, proceso, visita técnica, quiénes somos, antes/después, opiniones y preguntas. Los formularios crean leads. Las fotos de materiales van dentro del archivo en base64 (por eso pesa ~860 KB).
+- `simulador.html`: el cliente sube una foto de su habitación y deja su WhatsApp; se crea un lead «Simulador».
+- `simulacion.html?id=<código>`: el cliente ve su antes y después. Lleva `noindex`: dejarlo así.
+- `panel.html` (instalable como app: `manifest.json`, `service-worker.js`, `icons/`): entrar / registrarse / recuperar contraseña, Inicio, Leads, Presupuestador (PDF para el cliente e interno con margen), Proyectos y su ficha, Dinero (ingresos y gastos), Facturación e Informes, Fotos de obra, Pendientes, Ajustes (precios y márgenes) y Equipo (usuarios y roles con permisos).
+- **Simulador manual:** Carlos hace la simulación él mismo en Gemini (el panel copia la instrucción con el material elegido y abre Gemini) y sube el resultado desde la ficha del lead. Así no gasta nada y tiene trato directo con el cliente.
+- Sin uso, pendientes de que Carlos apruebe moverlos a archivo: `resultado.html`, `simulacion-suelo.html` (copias viejas de `simulacion.html`) y `functions/api/` (el antiguo Worker de Cloudflare).
 
-- Cada página es un solo archivo HTML con su CSS y JS dentro. Sin frameworks ni build. No metas npm, bundlers ni librerías nuevas sin preguntarme.
-- Trabajo solo con GitHub y la base de datos (ya no uso Cloudflare). La web se publica desde la rama `main` en mi dominio **sueloslagiralda.es** (dominio comprado en DonDominio). **Nunca subas nada a `main` sin que yo lo apruebe.** Trabaja siempre en una rama aparte y avísame para que yo diga cuándo fusionar.
-- Base de datos: Supabase **autonomialab-db** (id `dorunbacwnkwdatfscri`), mi base unificada de todos los proyectos. Suelos La Giralda vive en el esquema **`giralda`** y está dado de alta en `comun.negocios` (slug `suelos-la-giralda`, tipo `giralda`). Sigue el mismo patrón que `gymbro` y `multibar`:
-  - Las tablas (`leads_giralda`, `clientes_giralda`, `proyectos_giralda`, `abonos_giralda`, `gastos_giralda`, `fotos_obra_giralda`, `pendientes_giralda`, `pdf_historial_giralda`, `lead_pdf_historial_giralda`, `proyecto_historial_giralda`, `ajustes_giralda`, `roles_giralda`, `miembros_giralda`) están **cerradas**: nadie las lee ni las escribe directamente.
-  - Todo pasa por funciones seguras `public.*_giralda` que comprueban la sesión y los permisos del rol: `yo_giralda`, `listar_giralda`, `crear_giralda`, `actualizar_giralda`, `borrar_giralda`, `equipo_giralda`, `cambiar_rol_giralda`, `registrar_giralda`, `crear_lead_giralda`, `simulacion_giralda`. El SQL está en `supabase/giralda/`.
-  - En `panel.html`, `dbFetch()` traduce las consultas de siempre (`/rest/v1/tabla?col=eq.valor`) a esas funciones, y `subirArchivo()` sube PDFs y fotos.
-  - Archivos: almacén `giralda` (público para leer). Solo se sube por la Edge Function **`archivos-giralda`**.
-  - Simulador: **manual**. El cliente sube su foto desde `simulador.html`; yo hago la simulación a mano en Gemini (el panel copia la instrucción y abre Gemini) y subo el resultado desde la ficha del lead. Así no gasto nada y tengo trato directo con el cliente. La Edge Function `simulacion-giralda` (Gemini automático) existe pero no se usa. El código de las Edge Functions está en `supabase/functions/`.
-- El panel usa Supabase Auth con roles y permisos. Las cuentas viven en `comun.usuarios` (un correo = una cuenta en toda autonomialab-db) y el equipo en `giralda.miembros_giralda`. **No elimines ni cambies el login.** Mi cuenta de dueño es backupwxht@gmail.com.
-- La llave pública (publishable) de Supabase va en el código a propósito: es segura porque las tablas están cerradas y todo pasa por funciones que comprueban permisos.
-- Clientes: se identifican por teléfono normalizado (solo dígitos y sin el prefijo 34). La base enlaza sola cada lead y cada proyecto con su cliente al guardarlos (disparador `enlazar_cliente`).
-- La base antigua (proyecto "Suelos la Giralda", id `abrumjkwcwsftdgcruvr`) queda parada como respaldo. No la borres sin preguntarme.
+## Diseño
+- Cada página es un solo archivo HTML con su CSS y JS dentro. Sin frameworks ni build; no meter librerías nuevas sin preguntar (hoy solo jsPDF desde cdnjs en el panel).
+- Marca: ocre `#C0932E`, nogal `#2A2118`; botones con esquinas de 2 px; Fraunces (títulos), Work Sans (cuerpo), IBM Plex Mono (números).
 
-## Archivos
+## Su carpeta en la base y sus funciones
+- Base `autonomialab-db` (`dorunbacwnkwdatfscri`). **Carpeta `giralda`, sufijo `_giralda`** (pendiente de confirmar por Carlos: ver «Revisión contra las bases»). Negocio en `comun.negocios`: slug `suelos-la-giralda`, `tipo = 'giralda'`; producto contratado `giralda`.
+- Tablas, todas cerradas (RLS sin políticas y sin permisos para la web) y con `negocio_id`: `leads_`, `clientes_`, `proyectos_`, `abonos_`, `gastos_`, `fotos_obra_`, `pendientes_`, `pdf_historial_`, `lead_pdf_historial_`, `proyecto_historial_`, `ajustes_`, `roles_`, `miembros_` y `subidas_publicas_giralda`.
+- Funciones que llama la web (en `public`; cada una comprueba sesión, negocio y permiso del rol):
+  - Panel (con sesión): `yo_giralda`, `listar_giralda`, `crear_giralda`, `actualizar_giralda`, `borrar_giralda`, `equipo_giralda`, `cambiar_rol_giralda`.
+  - Web (sin sesión): `registrar_giralda` (alta en `comun.usuarios`, queda sin rol), `crear_lead_giralda`, `simulacion_giralda`.
+  - Solo la base o las Edge Functions: `archivo_permiso_giralda`, `es_dueno_giralda`, `marca_correo_giralda`. Ayudantes en `privado.*_giralda`.
+- En `panel.html`, `dbFetch()` traduce las consultas de siempre (`/rest/v1/tabla?col=eq.valor`) a esas funciones; `subirArchivo()` sube PDFs y fotos.
+- Archivos: almacén `giralda` (público para leer). Solo se sube por la Edge Function `archivos-giralda`. La Edge Function `simulacion-giralda` (Gemini automático) existe pero no se usa. Código en `supabase/functions/`.
+- Cuentas: login de Supabase sobre `comun.usuarios`; el equipo y su rol en `giralda.miembros_giralda`. Cuenta de dueño de Carlos: `backupwxht@gmail.com` (su Gmail normal ya es de La Torre Bar). No eliminar ni cambiar el login.
+- Clientes: se identifican por teléfono normalizado (solo dígitos y sin el prefijo 34). La base enlaza sola cada lead y cada proyecto con su cliente (disparador `enlazar_cliente`).
+- Cambios en la base: archivo en `datos/cambios/AAAA-MM-DD-nombre.sql`, explicado a Carlos como **PASO OBLIGATORIO** y aplicado solo con su OK. Nada de DELETE ni DROP desde la sesión: eso lo pega Carlos en Supabase → SQL Editor → Run.
+- La base antigua (proyecto «Suelos la Giralda», `abrumjkwcwsftdgcruvr`) queda parada como respaldo. No borrarla sin preguntar.
 
-- `index.html` — web pública: hero, asesor de suelo (quiz), cuestionario de presupuesto, servicios, proceso, contacto/visita técnica, quiénes somos, antes/después, opiniones, FAQ. Los formularios guardan en `leads`. Las fotos de materiales van incrustadas en base64 (por eso pesa tanto).
-- `hero-suelo.jpg` — foto de fondo del hero de `index.html`. Se usa.
-- `simulador.html` — el cliente sube una foto de su habitación (Edge Function `archivos-giralda`) y se crea un lead con `formulario: 'Simulador'`.
-- `simulacion.html` — página que ve el cliente con su resultado (`?id=<resultado_token>`); el panel genera ese enlace. Tiene `noindex`, déjalo así.
-- `panel.html` — mi panel de gestión (instalable como app: `manifest.json` + `service-worker.js` + `icons/`).
-- `resultado.html` y `simulacion-suelo.html` — copias antiguas de `simulacion.html`, sin uso (pendiente de que yo apruebe borrarlas).
-- `functions/api/generar-simulacion.js` — obsoleto (sustituido por la Edge Function `simulacion-giralda`).
-- `supabase/` — SQL del esquema `giralda` y código de las Edge Functions.
+## Dónde se publica
+- GitHub Pages desde `main` de `Carloswxht/Sueloslagiralda-web`, dominio propio **`sueloslagiralda.es`** (archivo `CNAME`; `.nojekyll`). DNS en DonDominio: 4 registros A a GitHub (`185.199.108–111.153`) y `www` CNAME a `carloswxht.github.io`; correo de DonDominio (MX y demás) sin tocar.
+- **Nunca subir a `main` sin el «fusiónalo» de Carlos:** rama aparte y PR.
 
-## Dos puntos de vista que no se mezclan
+## Cómo se prueba (obligatorio antes de cada entrega)
+1. Sintaxis de todo el JS de cada archivo tocado.
+2. Cada id usado en el JS (`getElementById`, `querySelector('#…')`) existe en el HTML o en una plantilla del propio JS.
+3. Etiquetas HTML balanceadas.
+4. En Chromium a 390 px con la base simulada (el panel entra, calcula, crea proyecto y recorre todas las pantallas sin errores) y las mismas llamadas contra la base real dentro de una transacción que se deshace (`begin … rollback`). Bloquear el service worker en las pruebas.
+5. Decirle a Carlos que se hizo y con qué resultado.
 
-- `panel.html` se diseña pensando en mí como dueño que lo usa cada día: rapidez, claridad y control del negocio.
-- `index.html`, `simulador.html` y `simulacion.html` se diseñan pensando en un propietario andaluz que quiere reformar su suelo: confianza y claridad.
+## Hecho
+- Migración a `autonomialab-db` (28 nov 2026): carpeta, tablas, funciones seguras y Edge Function `archivos-giralda`; web y panel adaptados; precios por defecto de mercado en Ajustes; seguridad probada (sin sesión, sin rol, instalador con pocos permisos, inyección).
+- Simulador manual con Gemini (28 nov).
+- GitHub Pages activado con `sueloslagiralda.es`; DNS pasado de Cloudflare a DonDominio (28 nov, propagándose).
 
-## Honestidad
+## Pendiente
+- **Cuando el dominio llegue a GitHub:** activar «Enforce HTTPS» en GitHub Pages; Carlos crea su cuenta en el panel nuevo y se le marca como dueño; añadir `https://sueloslagiralda.es/**` a las Redirect URLs de Supabase (para recuperar contraseña); desconectar Cloudflare del todo.
+- La cuenta que Carlos creó por error en la base antigua (`backupwxht@gmail.com`) se queda allí; no borrar sin su permiso.
+- Seguridad: 2FA en GitHub (plazo de 7 días desde el 28 nov) y cambiar la contraseña de DonDominio (se vio en una captura).
+- Tareas A (presupuestador ↔ leads: parte hecha por el disparador de clientes), B (etiquetas Open Graph) y C (limpieza).
+- Enlace de reseña de Google (`[ENLACE PENDIENTE]`), iframe de avisos con URL de ejemplo (`tu-dominio-ia-partner`), número de versión visible en cada entrega, y quitar espacios y puntos finales de los correos en los formularios del panel.
+- Copias de seguridad y plan Pro: según las bases (Fase 5).
 
-Nunca muestres un material en un contexto donde no puede funcionar. Ejemplo: laminado en un baño, porque no resiste el agua. Lo mismo para recomendaciones, simulaciones, textos e imágenes.
+## Revisión contra las bases (28 nov; nada aplicado, esperando el «sí» de Carlos)
+- Bien: carpeta propia cerrada; nada suelto en `public` salvo funciones; sufijo en todo; la web solo llama a funciones; login de Supabase sobre `comun.usuarios`; `es_dueno_` y `marca_correo_` creadas; sin claves secretas en el repositorio ni en el historial.
+- A corregir: ver el plan del PR de «bases comunes» (nombre de la carpeta, lectura de `autonomialab` en `yo_giralda`, datos del negocio duplicados en `ajustes_giralda`, slug fijo en el código, alta en `comun` hecha desde aquí).
 
-## Mi marca
+## Para llevar a las bases (desde `autonomialab`)
+- Añadir Suelos La Giralda al registro de productos (carpeta, sufijo, repositorio `Carloswxht/Sueloslagiralda-web`, web `sueloslagiralda.es`, dominio propio en vez de subdominio de `autonomialab.es`).
+- Quitar «Suelos la Giralda» de la lista de «No tocar» (su base antigua queda parada como respaldo).
+- Añadir `https://sueloslagiralda.es/**` a las Redirect URLs de Supabase.
 
-- Botones con esquinas de 2px.
-- Color ocre `#C0932E`.
-- Tipografías: Fraunces (títulos), Work Sans (cuerpo), IBM Plex Mono (números).
-
-## Antes de cada entrega (obligatorio)
-
-1. Valida la sintaxis de todo el JS de cada archivo tocado.
-2. Comprueba que cada id usado en el JS (`getElementById`, `querySelector('#…')`) existe en el HTML (o se crea en una plantilla del propio JS).
-3. Comprueba que las etiquetas HTML están balanceadas.
-4. Confírmame explícitamente que lo hiciste y con qué resultado.
-
-## Cambios en Supabase
-
-Si un cambio necesita tocar Supabase, escribe el SQL exacto y completo en `supabase/giralda/` y explícamelo. Márcamelo como **PASO OBLIGATORIO**, nunca de pasada. Solo lo aplicas tú (con la conexión a Supabase de la sesión) cuando yo te diga "aplícalo"; si no, dame los pasos para pegarlo yo (Supabase → SQL Editor → New query → Run).
-
-## Estado y datos
-
-- Casi todos los leads actuales son pruebas que hice yo con mi teléfono 605288673 (nombres como "Nombre 300"). Los datos reales son pocos. No borres nada de la base de datos sin preguntarme.
-- Pendiente: el enlace de reseña de Google en el panel es un marcador (`[ENLACE PENDIENTE]`).
-- Pendiente: el iframe de avisos del panel apunta a una URL de ejemplo (`tu-dominio-ia-partner`).
-- autonomialab-db está en plan gratuito. No me preocupa la pausa por inactividad (con tantos proyectos siempre hay movimiento). Copia de seguridad: pendiente de decidir.
+## Dónde lo dejamos (28 nov 2026)
+- Esperando a que el DNS de `sueloslagiralda.es` deje de apuntar a Cloudflare (comprobar con dnschecker.org: tipo A debe dar 185.199.x.x; luego `sueloslagiralda.es/CLAUDE.md?x=N`).
+- PR de «bases comunes» abierto, con la revisión y el plan de cambios en la base esperando el «sí» de Carlos.
