@@ -68,14 +68,14 @@ Las bases comunes están en PLATAFORMA.md (copia de la maestra de Carloswxht/Aut
 ## Revisión contra las bases (28 nov; nada aplicado, esperando el «sí» de Carlos)
 - Bien: carpeta propia cerrada; nada suelto en `public` salvo funciones; sufijo en todo; la web solo llama a funciones; login de Supabase sobre `comun.usuarios`; `es_dueno_` y `marca_correo_` creadas; sin claves secretas en el repositorio ni en el historial.
 - Corregido en el PR #2 (carpeta `suelos`): nombre del gremio, sin lectura de `autonomialab`, datos del negocio leídos de `comun`, sin slug ni nombre fijos en la base. Funciones viejas `*_giralda` sin permiso (borrarlas lo pega Carlos si quiere).
-- El cambio de `tipo` en `comun.negocios` y el producto `suelos` (`datos/cambios/2026-11-28-comun-tipo-suelos.sql`) se hacen desde aquí con el OK de Carlos: anotarlo en las bases.
+- El cambio de `tipo` en `comun.negocios` y el producto `suelos` lo hace **la sesión de autonomialab** (dueña de `comun`): encargo en `datos/para-autonomialab/2026-11-28-comun-tipo-suelos.sql`. Va antes del SQL de la carpeta.
 
 ## Para llevar a las bases (desde `autonomialab`)
 - Añadir al registro de productos el gremio **Suelos** (carpeta `suelos`, sufijo `_suelos`, repositorio `Carloswxht/Sueloslagiralda-web`, web `sueloslagiralda.es` con dominio propio en vez de subdominio de `autonomialab.es`; primer cliente: Suelos La Giralda).
-- Anotar que `comun.negocios.tipo` de Suelos La Giralda y su producto contratado pasan a `suelos` desde esta sesión (28 nov).
+- Aplicar `datos/para-autonomialab/2026-11-28-comun-tipo-suelos.sql` de este repositorio: `comun.negocios.tipo` de Suelos La Giralda y su producto contratado pasan a `suelos`.
 - Quitar «Suelos la Giralda» de la lista de «No tocar» (su base antigua queda parada como respaldo).
 - Añadir `https://sueloslagiralda.es/**` a las Redirect URLs de Supabase.
 
 ## Dónde lo dejamos (28 nov 2026)
 - Esperando a que el DNS de `sueloslagiralda.es` deje de apuntar a Cloudflare (comprobar con dnschecker.org: tipo A debe dar 185.199.x.x; luego `sueloslagiralda.es/CLAUDE.md?x=N`).
-- PR #1 (bases comunes) fusionado. PR #2 (gremio `suelos`) abierto: falta el «aplícalo» de Carlos para la base y desplegar `archivos-suelos`; después, fusionar.
+- PR #1 (bases comunes) fusionado. PR #2 (gremio `suelos`) abierto. Orden: 1) la sesión de autonomialab aplica el cambio de `comun`; 2) aquí, con el «aplícalo» de Carlos, el SQL de la carpeta y desplegar `archivos-suelos`; 3) fusionar.
