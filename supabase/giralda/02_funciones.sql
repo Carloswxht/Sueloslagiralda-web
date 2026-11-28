@@ -184,6 +184,12 @@ drop trigger if exists enlazar_cliente on giralda.proyectos_giralda;
 create trigger enlazar_cliente before insert or update on giralda.proyectos_giralda
   for each row execute function privado.enlazar_cliente_proyecto_giralda();
 
+-- ¿La fila cumple el filtro? Igualdad comparando como texto, así da igual que el panel mande 5 o "5".
+create or replace function privado.coincide_giralda(p_fila jsonb, p_filtro jsonb)
+returns boolean language sql immutable set search_path = '' as $$
+  select not exists (select 1 from jsonb_each_text(p_filtro) f where (p_fila ->> f.key) is distinct from f.value);
+$$;
+
 -- Parte común de listar/actualizar: ORDER BY validado y filtro de proyectos asignados.
 create or replace function privado.orden_giralda(p_orden text, p_cols text[])
 returns text language plpgsql immutable set search_path = '' as $$
@@ -251,12 +257,12 @@ begin
     v_todos := privado.puede_giralda(y, array['ver_todos_proyectos']);
     v_extra := ' and ($4 or $5 = any(t.instaladores_ids) or t.instalador_id = $5)';
   end if;
-  if p_tabla = 'ajustes' then v_x := '(to_jsonb(t) - ''negocio_id'') || ''{"id":1}''::jsonb'; end if;
+  if p_tabla = 'ajustes' then v_filtro := '{}'::jsonb; v_x := '(to_jsonb(t) - ''negocio_id'') || ''{"id":1}''::jsonb'; end if;
   execute format(
     'select coalesce(jsonb_agg(s.x order by s.n), ''[]''::jsonb) from (
        select %s as x, row_number() over (%s) as n
          from giralda.%I t
-        where t.negocio_id = $1 and to_jsonb(t) @> $2 %s) s
+        where t.negocio_id = $1 and privado.coincide_giralda(to_jsonb(t), $2) %s) s
       where $3 is null or s.n <= $3',
     v_x, privado.orden_giralda(p_orden, v_cols), v_real, v_extra)
     into v_res using y.negocio_id, v_filtro, p_limite, coalesce(v_todos, true), y.auth_id;
@@ -346,7 +352,7 @@ begin
   execute format(
     'with u as (
        update giralda.%I t set (%s) = (select %s from jsonb_populate_record(null::giralda.%I, $3) r)
-        where t.negocio_id = $1 and to_jsonb(t) @> $2 %s
+        where t.negocio_id = $1 and privado.coincide_giralda(to_jsonb(t), $2) %s
        returning %s as x)
      select coalesce(jsonb_agg(u.x), ''[]''::jsonb) from u',
     v_real, v_lista, v_sel, v_real, v_extra, v_x)
@@ -365,7 +371,7 @@ declare
 begin
   if p_filtro is null or jsonb_typeof(p_filtro) <> 'object' or not (p_filtro ? 'id') then raise exception 'FILTRO_NO_VALIDO'; end if;
   if not privado.puede_giralda(y, privado.regla_giralda(p_tabla, 'borrar')) then raise exception 'SIN_PERMISO'; end if;
-  execute format('delete from giralda.%I t where t.negocio_id = $1 and to_jsonb(t) @> $2 %s',
+  execute format('delete from giralda.%I t where t.negocio_id = $1 and privado.coincide_giralda(to_jsonb(t), $2) %s',
                  v_real, case when p_tabla = 'roles' then 'and not t.es_sistema' else '' end)
     using y.negocio_id, p_filtro;
   get diagnostics v_n = row_count;
@@ -559,7 +565,7 @@ begin
     'privado.tabla_giralda(text)', 'privado.columnas_giralda(text)', 'privado.regla_giralda(text, text)',
     'privado.telefono_giralda(text)', 'privado.cliente_giralda(integer, text, text)',
     'privado.enlazar_cliente_lead_giralda()', 'privado.enlazar_cliente_proyecto_giralda()',
-    'privado.orden_giralda(text, text[])',
+    'privado.orden_giralda(text, text[])', 'privado.coincide_giralda(jsonb, jsonb)',
     'public.yo_giralda()', 'public.listar_giralda(text, jsonb, text, integer)', 'public.crear_giralda(text, jsonb)',
     'public.actualizar_giralda(text, jsonb, jsonb)', 'public.borrar_giralda(text, jsonb)', 'public.equipo_giralda()',
     'public.cambiar_rol_giralda(uuid, bigint)', 'public.registrar_giralda(text, text, text)',
