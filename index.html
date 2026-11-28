@@ -1281,7 +1281,7 @@
   }
 
   // Envío de formularios a Supabase (tabla "leads")
-  // autonomialab-db: los formularios entran por la función segura crear_lead_giralda (las tablas están cerradas).
+  // autonomialab-db: los formularios entran por la función segura crear_lead_suelos (gremio «suelos», negocio suelos-la-giralda) (las tablas están cerradas).
   const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
 
@@ -1292,10 +1292,10 @@
     btnEl.textContent = 'Enviando…';
     let exito = false;
     try{
-      const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/crear_lead_giralda', {
+      const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/crear_lead_suelos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
-        body: JSON.stringify({ p_datos: data })
+        body: JSON.stringify({ p_slug: 'suelos-la-giralda', p_datos: data })
       });
       if(res.ok){
         statusEl.textContent = '¡Recibido! Te contactamos en menos de 24h.';

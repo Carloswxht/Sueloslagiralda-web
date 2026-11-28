@@ -1498,7 +1498,7 @@
       <div class="presu-divider">Tu negocio</div>
       <div class="presu-group">
         <label>Nombre del negocio</label>
-        <input type="text" id="aNombre" placeholder="Suelos La Giralda">
+        <input type="text" id="aNombre" readonly title="Se cambia desde el panel de plataforma de autonomIA Lab" placeholder="Suelos La Giralda">
       </div>
       <div class="presu-group">
         <label>Tu nombre <span class="opt">(para los mensajes por WhatsApp)</span></label>
@@ -1506,15 +1506,15 @@
       </div>
       <div class="presu-group">
         <label>Teléfono</label>
-        <input type="text" id="aTelefono" placeholder="600 000 000">
+        <input type="text" id="aTelefono" readonly title="Se cambia desde el panel de plataforma de autonomIA Lab" placeholder="600 000 000">
       </div>
       <div class="presu-group">
         <label>NIF / NIE</label>
-        <input type="text" id="aNif" placeholder="Opcional">
+        <input type="text" id="aNif" readonly title="Se cambia desde el panel de plataforma de autonomIA Lab" placeholder="Opcional">
       </div>
       <div class="presu-group">
         <label>Dirección web</label>
-        <input type="text" id="aWeb" placeholder="www.sueloslagiralda.es">
+        <input type="text" id="aWeb" readonly title="Se cambia desde el panel de plataforma de autonomIA Lab" placeholder="www.sueloslagiralda.es">
         <div class="web-preview oculto" id="webPreview">
           <a href="#" id="webPreviewLink" target="_blank"></a>
           <button type="button" id="webPreviewCompartir" aria-label="Compartir">
@@ -1880,11 +1880,13 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
-  // Base de datos: autonomialab-db, esquema «giralda». Las tablas están cerradas:
-  // todo pasa por las funciones seguras public.*_giralda, que comprueban la sesión y los permisos.
+  // Base de datos: autonomialab-db, carpeta «suelos» (gremio de instaladores de suelos). Las tablas están cerradas:
+  // todo pasa por las funciones seguras public.*_suelos, que comprueban la sesión y los permisos.
   const SUPABASE_URL = 'https://dorunbacwnkwdatfscri.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_PK12CcvGBEZsFT9lsLpSIA_IsP-v8iS';
   const FUNCIONES_URL = SUPABASE_URL + '/functions/v1';
+  // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
+  const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
 
   // Frases claras para los códigos de error que devuelve la base.
@@ -1970,10 +1972,10 @@
   // Acceso a las tablas del negocio (siempre a través de las funciones seguras).
   // filtro = { columna: valor } (igualdad) · orden = 'columna.desc,otra.asc' · limite = número
   const db = {
-    listar: (tabla, filtro, orden, limite) => rpc('listar_giralda', { p_tabla: tabla, p_filtro: filtro || {}, p_orden: orden || null, p_limite: limite || null }),
-    crear: (tabla, datos) => rpc('crear_giralda', { p_tabla: tabla, p_datos: datos }),
-    actualizar: (tabla, filtro, cambios) => rpc('actualizar_giralda', { p_tabla: tabla, p_filtro: filtro, p_cambios: cambios }),
-    borrar: (tabla, filtro) => rpc('borrar_giralda', { p_tabla: tabla, p_filtro: filtro })
+    listar: (tabla, filtro, orden, limite) => rpc('listar_suelos', { p_tabla: tabla, p_filtro: filtro || {}, p_orden: orden || null, p_limite: limite || null }),
+    crear: (tabla, datos) => rpc('crear_suelos', { p_tabla: tabla, p_datos: datos }),
+    actualizar: (tabla, filtro, cambios) => rpc('actualizar_suelos', { p_tabla: tabla, p_filtro: filtro, p_cambios: cambios }),
+    borrar: (tabla, filtro) => rpc('borrar_suelos', { p_tabla: tabla, p_filtro: filtro })
   };
 
   // Traductor: el panel escribe sus consultas con el formato de siempre
@@ -2001,12 +2003,12 @@
       const cuerpo = opciones.body ? JSON.parse(opciones.body) : null;
       let datos;
       if(tabla === 'usuarios_perfil'){
-        // El equipo vive en comun.usuarios + giralda.miembros_giralda: tiene sus propias funciones.
+        // El equipo vive en comun.usuarios + suelos.miembros_suelos: tiene sus propias funciones.
         if(metodo === 'GET'){
-          const equipo = await rpc('equipo_giralda');
+          const equipo = await rpc('equipo_suelos');
           datos = equipo.filter(p => Object.keys(filtro).every(k => String(p[k]) === filtro[k]));
         } else if(metodo === 'PATCH' && filtro.id && cuerpo && Object.keys(cuerpo).join() === 'rol_id'){
-          datos = [await rpc('cambiar_rol_giralda', { p_id: filtro.id, p_rol: cuerpo.rol_id })];
+          datos = [await rpc('cambiar_rol_suelos', { p_id: filtro.id, p_rol: cuerpo.rol_id })];
         } else {
           throw errorDeBase('SIN_PERMISO');
         }
@@ -2031,12 +2033,12 @@
     }
   }
 
-  // Sube un archivo por la Edge Function «archivos-giralda» y devuelve su dirección pública.
+  // Sube un archivo por la Edge Function «archivos-suelos» y devuelve su dirección pública.
   // tipo: 'pdf' | 'foto_obra' | 'foto_simulada'
   async function subirArchivo(tipo, blob, mime){
     const enviar = async ()=>{
       const token = await tokenVigente();
-      return fetch(FUNCIONES_URL + '/archivos-giralda', {
+      return fetch(FUNCIONES_URL + '/archivos-suelos', {
         method: 'POST',
         headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + (token || ''), 'x-tipo': tipo, 'Content-Type': mime },
         body: blob
@@ -2155,9 +2157,9 @@
   }
 
   async function cargarPerfilYPermisos(){
-    // yo_giralda() devuelve el perfil con la forma de siempre (usuarios_perfil + roles),
+    // yo_suelos() devuelve el perfil con la forma de siempre (usuarios_perfil + roles),
     // null si la cuenta no es del equipo, o { otra_cuenta: true } si es de otro negocio.
-    const perfil = await rpc('yo_giralda');
+    const perfil = await rpc('yo_suelos');
     perfilActual = (perfil && !perfil.otra_cuenta) ? perfil : null;
     cuentaDeOtroNegocio = !!(perfil && perfil.otra_cuenta);
     if(perfilActual && perfilActual.roles && Array.isArray(perfilActual.roles.permisos)){
@@ -2220,7 +2222,7 @@
   async function registrarCuenta(email, password, nombre){
     // La cuenta se crea en la base (ya confirmada) y queda en el equipo SIN rol:
     // no ve nada hasta que el dueño le asigne uno desde Equipo.
-    await rpc('registrar_giralda', { p_email: email, p_password: password, p_nombre: nombre || null });
+    await rpc('registrar_suelos', { p_slug: NEGOCIO_SLUG, p_email: email, p_password: password, p_nombre: nombre || null });
     await iniciarSesion(email, password);
     return { necesitaConfirmacion: false };
   }
@@ -2787,7 +2789,7 @@
   }
 
   // El enlace de cada lead y cada proyecto con su cliente (por teléfono normalizado) lo hace
-  // ahora la base al guardar (disparador enlazar_cliente en giralda), así que el panel no tiene que hacerlo.
+  // ahora la base al guardar (disparador enlazar_cliente en la carpeta suelos), así que el panel no tiene que hacerlo.
 
   async function cargarLeads(){
     refreshBtn.classList.add('spinning');
@@ -6531,10 +6533,6 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       return;
     }
     const payload = {
-      negocio_nombre: document.getElementById('aNombre').value.trim(),
-      negocio_telefono: document.getElementById('aTelefono').value.trim(),
-      negocio_nif: document.getElementById('aNif').value.trim(),
-      negocio_web: document.getElementById('aWeb').value.trim(),
       responsable: document.getElementById('aResponsable').value.trim(),
       validez_dias: parseInt(document.getElementById('aValidezDias').value) || 15,
       precio_laminada: parseFloat(document.getElementById('aPrecioLaminada').value) || 0,
