@@ -1,13 +1,9 @@
 -- =====================================================================
 -- comun · Suelos La Giralda pasa al gremio «suelos»
 -- ---------------------------------------------------------------------
--- ENCARGO PARA LA SESIÓN DE AUTONOMIALAB (repositorio Carloswxht/AutonomIA-Lab):
--- «comun» es suyo (PLATAFORMA.md), así que este cambio NO se aplica desde
--- Sueloslagiralda-web. Esa sesión lo copia a su datos/cambios/, lo aplica con el
--- OK de Carlos y actualiza el registro de productos de las bases.
--- Solo cambia el tipo de UN negocio (Suelos La Giralda) y su producto contratado.
--- Debe aplicarse ANTES de datos/cambios/2026-11-28-carpeta-suelos.sql de
--- Sueloslagiralda-web (las funciones *_suelos buscan negocios de tipo 'suelos').
+-- Toca «comun» solo para el negocio propio del gremio (como hacen Gymbro y
+-- MultiBar con sus negocios desde su sesión). Aplicado desde esta sesión con el
+-- OK de Carlos («aplícalo», 28 nov 2026). Va ANTES de 2026-11-28-carpeta-suelos.sql.
 -- =====================================================================
 update comun.negocios
    set tipo = 'suelos'

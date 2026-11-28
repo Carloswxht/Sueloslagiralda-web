@@ -56,6 +56,7 @@ Las bases comunes están en PLATAFORMA.md (copia de la maestra de Carloswxht/Aut
 - Migración a `autonomialab-db` (28 nov 2026): carpeta, tablas, funciones seguras y Edge Function `archivos-giralda`; web y panel adaptados; precios por defecto de mercado en Ajustes; seguridad probada (sin sesión, sin rol, instalador con pocos permisos, inyección).
 - Simulador manual con Gemini (28 nov).
 - GitHub Pages activado con `sueloslagiralda.es`; DNS pasado de Cloudflare a DonDominio (28 nov, propagándose).
+- Bases comunes (PR #1) y gremio `suelos` (PR #2, 28 nov): `comun` y carpeta aplicados en la base, Edge Function `archivos-suelos` desplegada, web con `*_suelos`; comprobado en la base real (alta, lead, slug equivocado rechazado, Ajustes desde `comun`, cliente enlazado, funciones viejas sin permiso).
 
 ## Pendiente
 - **Cuando el dominio llegue a GitHub:** activar «Enforce HTTPS» en GitHub Pages; Carlos crea su cuenta en el panel nuevo y se le marca como dueño; añadir `https://sueloslagiralda.es/**` a las Redirect URLs de Supabase (para recuperar contraseña); desconectar Cloudflare del todo.
@@ -65,17 +66,17 @@ Las bases comunes están en PLATAFORMA.md (copia de la maestra de Carloswxht/Aut
 - Enlace de reseña de Google (`[ENLACE PENDIENTE]`), iframe de avisos con URL de ejemplo (`tu-dominio-ia-partner`), número de versión visible en cada entrega, y quitar espacios y puntos finales de los correos en los formularios del panel.
 - Copias de seguridad y plan Pro: según las bases (Fase 5).
 
-## Revisión contra las bases (28 nov; nada aplicado, esperando el «sí» de Carlos)
+## Revisión contra las bases (28 nov; corregida y aplicada)
 - Bien: carpeta propia cerrada; nada suelto en `public` salvo funciones; sufijo en todo; la web solo llama a funciones; login de Supabase sobre `comun.usuarios`; `es_dueno_` y `marca_correo_` creadas; sin claves secretas en el repositorio ni en el historial.
-- Corregido en el PR #2 (carpeta `suelos`): nombre del gremio, sin lectura de `autonomialab`, datos del negocio leídos de `comun`, sin slug ni nombre fijos en la base. Funciones viejas `*_giralda` sin permiso (borrarlas lo pega Carlos si quiere).
-- El cambio de `tipo` en `comun.negocios` y el producto `suelos` lo hace **la sesión de autonomialab** (dueña de `comun`): encargo en `datos/para-autonomialab/2026-11-28-comun-tipo-suelos.sql`. Va antes del SQL de la carpeta.
+- Corregido y aplicado con el PR #2 (carpeta `suelos`): nombre del gremio, sin lectura de `autonomialab`, datos del negocio leídos de `comun`, sin slug ni nombre fijos en la base. Funciones viejas `*_giralda` sin permiso (borrarlas lo pega Carlos si quiere).
+- El cambio de `tipo` en `comun.negocios` y el producto `suelos` (`datos/cambios/2026-11-28-comun-tipo-suelos.sql`) se aplicó desde aquí, solo para el negocio propio, como hacen Gymbro y MultiBar.
 
 ## Para llevar a las bases (desde `autonomialab`)
 - Añadir al registro de productos el gremio **Suelos** (carpeta `suelos`, sufijo `_suelos`, repositorio `Carloswxht/Sueloslagiralda-web`, web `sueloslagiralda.es` con dominio propio en vez de subdominio de `autonomialab.es`; primer cliente: Suelos La Giralda).
-- Aplicar `datos/para-autonomialab/2026-11-28-comun-tipo-suelos.sql` de este repositorio: `comun.negocios.tipo` de Suelos La Giralda y su producto contratado pasan a `suelos`.
+- Anotar que `comun.negocios.tipo` de Suelos La Giralda y su producto contratado pasaron a `suelos` (28 nov, desde esta sesión).
 - Quitar «Suelos la Giralda» de la lista de «No tocar» (su base antigua queda parada como respaldo).
 - Añadir `https://sueloslagiralda.es/**` a las Redirect URLs de Supabase.
 
 ## Dónde lo dejamos (28 nov 2026)
-- Esperando a que el DNS de `sueloslagiralda.es` deje de apuntar a Cloudflare (comprobar con dnschecker.org: tipo A debe dar 185.199.x.x; luego `sueloslagiralda.es/CLAUDE.md?x=N`).
-- PR #1 (bases comunes) fusionado. PR #2 (gremio `suelos`) abierto. Orden: 1) la sesión de autonomialab aplica el cambio de `comun`; 2) aquí, con el «aplícalo» de Carlos, el SQL de la carpeta y desplegar `archivos-suelos`; 3) fusionar.
+- Esperando a que el DNS de `sueloslagiralda.es` deje de apuntar a Cloudflare (comprobar con dnschecker.org: tipo A debe dar 185.199.x.x; luego `sueloslagiralda.es/CLAUDE.md?x=N`). Cuando llegue: HTTPS en GitHub Pages, Carlos se registra en el panel con `backupwxht@gmail.com` y se le marca dueño en `suelos.miembros_suelos`, y Redirect URLs.
+- Gremio `suelos` en marcha en la base; PR #2 fusionado.

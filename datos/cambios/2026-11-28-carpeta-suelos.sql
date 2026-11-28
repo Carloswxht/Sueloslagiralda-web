@@ -17,8 +17,7 @@
 --      · marca_correo_suelos toma nombre y logo de comun.negocios.
 --   4. Quita el permiso (revoke) a las funciones viejas *_giralda. Borrarlas, si
 --      Carlos quiere, lo pega él más tarde en el SQL Editor.
--- Requiere ANTES el cambio de comun, que hace la sesión de autonomialab
--- (encargo en datos/para-autonomialab/2026-11-28-comun-tipo-suelos.sql):
+-- Requiere ANTES el cambio de comun (datos/cambios/2026-11-28-comun-tipo-suelos.sql):
 -- tipo de negocio y producto contratado «suelos».
 -- La web nueva (rama del PR) usa *_suelos: aplicar este archivo y DESPUÉS fusionar.
 -- =====================================================================
