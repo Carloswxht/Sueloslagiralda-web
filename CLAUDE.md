@@ -57,11 +57,10 @@ Las bases comunes están en PLATAFORMA.md (copia de la maestra de Carloswxht/Aut
 - Simulador manual con Gemini (28 nov).
 - Tarea A, presupuestador ↔ leads (28 nov, PR #3, fusionado el 29 nov): al crear o guardar un proyecto, el presupuesto queda en un lead (el de origen si se abrió desde un lead; si no, el último lead abierto de ese teléfono; si no, uno nuevo «Presupuestador»), en «Presupuesto enviado» con su fecha y con su PDF en `lead_pdf_historial`; lead y proyecto, mismo cliente. Los leads «Presupuestador» también pasan a «Reenviar presupuesto» a los 3 días.
 - Apartado **Clientes** (29 nov, Fase 1, PR #4, panel v2.1): lista con buscador (nombre o teléfono) y ficha por cliente con WhatsApp, llamar, nuevo presupuesto, cifras (leads, obras y, con permiso de finanzas, facturado, cobrado, pendiente de cobro y gastos), línea de tiempo (leads, PDFs, simulación enviada, cobros e historial de cada obra), leads, PDFs, proyectos y simulaciones. Solo lectura, sin cambios en la base. Lo ven quienes gestionan leads o presupuestos. Versión del panel visible al final del menú (`VERSION_PANEL`).
-- GitHub Pages activado con `sueloslagiralda.es`; DNS pasado de Cloudflare a DonDominio (28 nov, propagándose).
+- GitHub Pages con `sueloslagiralda.es`: DNS en DonDominio (fuera de Cloudflare), registro comodín `*` borrado (impedía el certificado), HTTPS emitido y «Enforce HTTPS» marcado (29 nov). Redirect URL `https://sueloslagiralda.es/**` añadida en Supabase (29 nov).
 - Bases comunes (PR #1) y gremio `suelos` (PR #2, 28 nov): `comun` y carpeta aplicados en la base, Edge Function `archivos-suelos` desplegada, web con `*_suelos`; comprobado en la base real (alta, lead, slug equivocado rechazado, Ajustes desde `comun`, cliente enlazado, funciones viejas sin permiso).
 
 ## Pendiente
-- **HTTPS:** el dominio ya sirve la web desde GitHub por `http://`; falta que GitHub emita el certificado y marcar «Enforce HTTPS» (28 nov: DNS comprobado correcto). Añadir `https://sueloslagiralda.es/**` a las Redirect URLs de Supabase (para recuperar contraseña); desconectar Cloudflare del todo.
 - La cuenta que Carlos creó por error en la base antigua (`backupwxht@gmail.com`) se queda allí; no borrar sin su permiso.
 - Seguridad: 2FA en GitHub (plazo de 7 días desde el 28 nov) y cambiar la contraseña de DonDominio (se vio en una captura).
 - Tareas B (etiquetas Open Graph) y C (limpieza).
@@ -77,12 +76,12 @@ Las bases comunes están en PLATAFORMA.md (copia de la maestra de Carloswxht/Aut
 - Añadir al registro de productos el gremio **Suelos** (carpeta `suelos`, sufijo `_suelos`, repositorio `Carloswxht/Sueloslagiralda-web`, web `sueloslagiralda.es` con dominio propio en vez de subdominio de `autonomialab.es`; primer cliente: Suelos La Giralda).
 - Anotar que `comun.negocios.tipo` de Suelos La Giralda y su producto contratado pasaron a `suelos` (28 nov, desde esta sesión).
 - Quitar «Suelos la Giralda» de la lista de «No tocar» (su base antigua queda parada como respaldo).
-- Añadir `https://sueloslagiralda.es/**` a las Redirect URLs de Supabase.
+- Anotar que `https://sueloslagiralda.es/**` ya está en las Redirect URLs de Supabase (lo añadió Carlos el 29 nov).
 
 ## Dónde lo dejamos (29 nov 2026)
-- Web y panel funcionando desde GitHub por `http://sueloslagiralda.es`; falta que GitHub emita el certificado HTTPS (DNS comprobado correcto) y marcar «Enforce HTTPS».
+- Web y panel funcionando en `https://sueloslagiralda.es` (con candado). Pendiente: probar «¿Olvidaste tu contraseña?» de punta a punta y desconectar del todo el proyecto antiguo de Cloudflare Pages.
 - Carlos es dueño del panel nuevo (`backupwxht@gmail.com`, usuario 34) y ya lo usa.
-- PR #1 (bases), #2 (gremio `suelos`) y #3 (presupuestador ↔ leads) fusionados.
+- PR #1 (bases), #2 (gremio `suelos`), #3 (presupuestador ↔ leads) y #4 (Clientes, panel v2.1) fusionados.
 - **Próximos trabajos pedidos por Carlos (29 nov), después de arreglar HTTPS:**
   1. **Apartado «Clientes»** (Fase 1 hecha el 29 nov; falta la Fase 2: comentarios con etiqueta, «próximo paso» en Inicio y enlazar cobros, gastos, fotos y pendientes al proyecto por número): una ficha por cliente (identificado por su móvil) con todo su historial: proyectos hechos, presupuestos pedidos (leads y PDFs), simulaciones, cobros y comentarios con etiqueta estilo contact center («comments» de Claro: Llamada, WhatsApp, Visita/Medición, Presupuesto, Precio, Material, Fecha de obra, Cobro, Incidencia, Reseña) y «próximo paso» con fecha en Inicio.
   2. **Apartado de obra («Pendientes / Novedades»)**: todo lo que pasa en cada obra centralizado: novedades, fotos, lo que se necesita (material), problemas surgidos y pendientes; visible para todo el equipo o según el rol de cada uno.
