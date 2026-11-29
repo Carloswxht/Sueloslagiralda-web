@@ -1964,7 +1964,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.1 · 29 nov 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.2 · 29 nov 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -2449,7 +2449,7 @@
       <div class="presu-group">
         <label>Contraseña nueva</label>
         <div class="password-field-wrap">
-          <input type="password" id="nuevaPassword" placeholder="Mínimo 6 caracteres">
+          <input type="password" id="nuevaPassword" placeholder="Mínimo 8 caracteres">
           <button type="button" class="password-toggle-btn" data-target="nuevaPassword" aria-label="Mostrar contraseña">👁️</button>
         </div>
       </div>
@@ -2460,8 +2460,8 @@
       const errorEl = document.getElementById('authErrorNueva');
       const btn = document.getElementById('authBtnNuevaPassword');
       errorEl.innerHTML = '';
-      if(!password || password.length < 6){
-        errorEl.innerHTML = '<div class="auth-gate-error">Mínimo 6 caracteres.</div>';
+      if(!password || password.length < 8){
+        errorEl.innerHTML = '<div class="auth-gate-error">Mínimo 8 caracteres.</div>';
         return;
       }
       btn.disabled = true; btn.textContent = 'Guardando…';
@@ -2494,7 +2494,7 @@
       <div class="presu-group">
         <label>Contraseña</label>
         <div class="password-field-wrap">
-          <input type="password" id="regPassword" placeholder="Mínimo 6 caracteres">
+          <input type="password" id="regPassword" placeholder="Mínimo 8 caracteres">
           <button type="button" class="password-toggle-btn" data-target="regPassword" aria-label="Mostrar contraseña">👁️</button>
         </div>
       </div>
@@ -2517,6 +2517,10 @@
       errorEl.innerHTML = '';
       if(!nombre || !email || !password || !password2){
         errorEl.innerHTML = '<div class="auth-gate-error">Completa todos los campos.</div>';
+        return;
+      }
+      if(password.length < 8){
+        errorEl.innerHTML = '<div class="auth-gate-error">La contraseña debe tener al menos 8 caracteres.</div>';
         return;
       }
       if(password !== password2){
