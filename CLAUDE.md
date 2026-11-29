@@ -55,14 +55,15 @@ Las bases comunes están en PLATAFORMA.md (copia de la maestra de Carloswxht/Aut
 ## Hecho
 - Migración a `autonomialab-db` (28 nov 2026): carpeta, tablas, funciones seguras y Edge Function `archivos-giralda`; web y panel adaptados; precios por defecto de mercado en Ajustes; seguridad probada (sin sesión, sin rol, instalador con pocos permisos, inyección).
 - Simulador manual con Gemini (28 nov).
+- Tarea A, presupuestador ↔ leads (28 nov, PR #3): al crear o guardar un proyecto, el presupuesto queda en un lead (el de origen si se abrió desde un lead; si no, el último lead abierto de ese teléfono; si no, uno nuevo «Presupuestador»), en «Presupuesto enviado» con su fecha y con su PDF en `lead_pdf_historial`; lead y proyecto, mismo cliente. Los leads «Presupuestador» también pasan a «Reenviar presupuesto» a los 3 días.
 - GitHub Pages activado con `sueloslagiralda.es`; DNS pasado de Cloudflare a DonDominio (28 nov, propagándose).
 - Bases comunes (PR #1) y gremio `suelos` (PR #2, 28 nov): `comun` y carpeta aplicados en la base, Edge Function `archivos-suelos` desplegada, web con `*_suelos`; comprobado en la base real (alta, lead, slug equivocado rechazado, Ajustes desde `comun`, cliente enlazado, funciones viejas sin permiso).
 
 ## Pendiente
-- **Cuando el dominio llegue a GitHub:** activar «Enforce HTTPS» en GitHub Pages; Carlos crea su cuenta en el panel nuevo y se le marca como dueño; añadir `https://sueloslagiralda.es/**` a las Redirect URLs de Supabase (para recuperar contraseña); desconectar Cloudflare del todo.
+- **HTTPS:** el dominio ya sirve la web desde GitHub por `http://`; falta que GitHub emita el certificado y marcar «Enforce HTTPS» (28 nov: DNS comprobado correcto). Añadir `https://sueloslagiralda.es/**` a las Redirect URLs de Supabase (para recuperar contraseña); desconectar Cloudflare del todo.
 - La cuenta que Carlos creó por error en la base antigua (`backupwxht@gmail.com`) se queda allí; no borrar sin su permiso.
 - Seguridad: 2FA en GitHub (plazo de 7 días desde el 28 nov) y cambiar la contraseña de DonDominio (se vio en una captura).
-- Tareas A (presupuestador ↔ leads: parte hecha por el disparador de clientes), B (etiquetas Open Graph) y C (limpieza).
+- Tareas B (etiquetas Open Graph) y C (limpieza).
 - Enlace de reseña de Google (`[ENLACE PENDIENTE]`), iframe de avisos con URL de ejemplo (`tu-dominio-ia-partner`), número de versión visible en cada entrega, y quitar espacios y puntos finales de los correos en los formularios del panel.
 - Copias de seguridad y plan Pro: según las bases (Fase 5).
 
@@ -80,3 +81,4 @@ Las bases comunes están en PLATAFORMA.md (copia de la maestra de Carloswxht/Aut
 ## Dónde lo dejamos (28 nov 2026)
 - Esperando a que el DNS de `sueloslagiralda.es` deje de apuntar a Cloudflare (comprobar con dnschecker.org: tipo A debe dar 185.199.x.x; luego `sueloslagiralda.es/CLAUDE.md?x=N`). Cuando llegue: HTTPS en GitHub Pages, Carlos se registra en el panel con `backupwxht@gmail.com` y se le marca dueño en `suelos.miembros_suelos`, y Redirect URLs.
 - Gremio `suelos` en marcha en la base; PR #2 fusionado.
+- Carlos registrado en el panel nuevo (`backupwxht@gmail.com`, usuario 34) y marcado como dueño (único) el 28 nov; ya entra y funciona (por `http://` mientras llega el certificado).

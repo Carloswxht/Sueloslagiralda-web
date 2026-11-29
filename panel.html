@@ -2575,6 +2575,7 @@
     if(nombre === 'equipo' && typeof cargarVistaEquipo === 'function') cargarVistaEquipo();
     if(nombre === 'presupuestador' && typeof proyectoEditandoId !== 'undefined'){
       proyectoEditandoId = null;
+      leadPresupuestoId = null;
       if(typeof actualizarBotonCrearProyecto === 'function') actualizarBotonCrearProyecto();
     }
     // Registrar la navegación en el historial real del navegador, para que el botón
@@ -2761,7 +2762,7 @@
     const actualizaciones = [];
 
     listaLeads.forEach(l=>{
-      if(l.formulario !== 'Presupuesto') return;
+      if(l.formulario !== 'Presupuesto' && l.formulario !== 'Presupuestador') return;
       if(l.estado === 'Nuevo' && l.created_at && (ahora - new Date(l.created_at).getTime()) > VEINTICUATRO_HORAS_MS){
         l.estado = 'Revisar';
         actualizaciones.push({ id:l.id, estado:'Revisar' });
@@ -2912,6 +2913,12 @@
         respuestasHtml = `<div class="lead-respuesta-item"><span>Para cuándo</span><b>${escapeHtml(l.plazo) || '—'}</b></div>`;
       } else if(l.formulario === 'Manual'){
         respuestasHtml = l.zona ? `<div class="lead-respuesta-item"><span>Nota</span><b>${escapeHtml(l.zona)}</b></div>` : '';
+      } else if(l.formulario === 'Presupuestador'){
+        respuestasHtml = `
+          <div class="lead-respuesta-item"><span>Dirección</span><b>${escapeHtml(l.zona) || '—'}</b></div>
+          <div class="lead-respuesta-item"><span>Material</span><b>${escapeHtml(l.material) || '—'}</b></div>
+          <div class="lead-respuesta-item"><span>Metros cuadrados</span><b>${escapeHtml(l.metros_cuadrados) || '—'} m²</b></div>
+        `;
       } else {
         respuestasHtml = `<div class="lead-respuesta-item"><span>Zona</span><b>${escapeHtml(l.zona) || '—'}</b></div>`;
       }
@@ -2920,7 +2927,7 @@
         <div class="lead-card ${claseEstado(l.estado)}" data-id="${l.id}">
           <div class="lead-top">
             <div class="lead-top-izq">
-              <span class="lead-tag ${esPresupuesto ? 'presupuesto' : (esSimulador ? 'simulador' : (l.formulario === 'Manual' ? 'manual' : 'visita-tecnica'))}">${l.formulario}</span>
+              <span class="lead-tag ${(esPresupuesto || l.formulario === 'Presupuestador') ? 'presupuesto' : (esSimulador ? 'simulador' : (l.formulario === 'Manual' ? 'manual' : 'visita-tecnica'))}">${l.formulario}</span>
               <h3 class="lead-nombre">${escapeHtml(l.nombre) || '(sin nombre)'}</h3>
             </div>
             <div class="lead-top-der">
@@ -3626,6 +3633,46 @@
   /* ---------- CREAR / EDITAR PROYECTO (desde el Presupuestador) ---------- */
   const STORAGE_BUCKET_PDF = 'presupuestos-pdf';
   let proyectoEditandoId = null;
+  let leadPresupuestoId = null; // lead desde el que se abrió el Presupuestador (si se abrió desde uno)
+
+  // Cada presupuesto del Presupuestador queda en un lead: el lead de origen, el último lead abierto
+  // de ese teléfono o uno nuevo «Presupuestador». Se marca «Presupuesto enviado» y guarda su PDF.
+  // El cliente (por teléfono normalizado) lo enlaza la base sola, igual que el proyecto.
+  async function enlazarLeadPresupuesto(d, pdfUrl){
+    try{
+      const telefono = (pTelefonoCliente.value || '').trim();
+      const tel = normalizarTelefono(telefono);
+      const cambios = { estado: 'Presupuesto enviado', presupuesto_enviado_at: new Date().toISOString() };
+      let lead = null;
+      if(leadPresupuestoId){
+        const filas = await db.listar('leads', { id: leadPresupuestoId });
+        lead = filas[0] || null;
+      }
+      if(!lead && tel){
+        const todos = await db.listar('leads', {}, 'created_at.desc');
+        lead = todos.find(l => normalizarTelefono(l.telefono) === tel && l.estado !== 'Ganado' && l.estado !== 'Perdido') || null;
+      }
+      if(lead){
+        await db.actualizar('leads', { id: lead.id }, cambios);
+      } else {
+        if(!tel && !d.cliente) return null;
+        lead = await db.crear('leads', Object.assign({
+          formulario: 'Presupuestador',
+          nombre: d.cliente || '(no indicado)',
+          telefono: telefono || null,
+          zona: d.direccion || null,
+          material: d.tipoSueloNombre || null,
+          metros_cuadrados: d.m2 ? String(d.m2) : null
+        }, cambios));
+      }
+      await db.crear('lead_pdf_historial', { lead_id: lead.id, pdf_url: pdfUrl });
+      if(typeof leadsCargados !== 'undefined' && leadsCargados && typeof cargarLeads === 'function') cargarLeads();
+      return lead;
+    } catch(err){
+      console.warn('enlazarLeadPresupuesto', err.codigo || err.message);
+      return null;
+    }
+  }
 
   function actualizarBotonCrearProyecto(){
     document.getElementById('btnCrearProyecto').textContent = proyectoEditandoId ? '💾 Guardar cambios' : '✅ Crear proyecto';
@@ -3722,8 +3769,11 @@
         esEdicion ? `Presupuesto editado — nuevo total: ${euros(d.total)}` : 'Proyecto creado'
       );
       if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[nombreProyecto];
-      toast(proyectoEditandoId ? `Cambios guardados en "${nombreProyecto}", con su nuevo PDF.` : `Proyecto "${nombreProyecto}" creado, con su PDF.`);
+      const leadEnlazado = await enlazarLeadPresupuesto(d, pdfUrl);
+      const textoLead = leadEnlazado ? ` Lead: ${leadEnlazado.nombre || 'sin nombre'} → «Presupuesto enviado».` : '';
+      toast((proyectoEditandoId ? `Cambios guardados en "${nombreProyecto}", con su nuevo PDF.` : `Proyecto "${nombreProyecto}" creado, con su PDF.`) + textoLead);
       proyectoEditandoId = null;
+      leadPresupuestoId = null;
       actualizarBotonCrearProyecto();
     } catch(err){
       toast(err && err.codigo ? err.message : 'No se pudo guardar el proyecto. Revisa tu conexión e inténtalo de nuevo.');
@@ -4038,6 +4088,7 @@
       datos.chkMuebles = lead.muebles_pesados === 'Sí';
     }
     irAVista('presupuestador');
+    leadPresupuestoId = lead.id;
     restaurarDatosFormulario(datos);
     toast('Datos del lead cargados. Completa dirección y precio para generar el presupuesto.');
   }
@@ -4368,7 +4419,7 @@
 
   const HISTORIAL_ICONO = { creado: '🆕', edicion: '✏️', pdf_enviado: '📤', mensaje_enviado: '💬', cambio_estado: '🔀', nota: '🗒️', foto: '📷', ingreso: '💰', gasto: '🧾', gasto_borrado: '🗑️', foto_borrada: '🗑️', instalador_asignado: '👷' };
 
-  const HISTORIAL_ICONO_LEAD = { 'Presupuesto': '📋', 'Visita técnica': '🏠', 'Simulador': '📷', 'Manual': '✏️' };
+  const HISTORIAL_ICONO_LEAD = { 'Presupuesto': '📋', 'Presupuestador': '🧮', 'Visita técnica': '🏠', 'Simulador': '📷', 'Manual': '✏️' };
 
   async function abrirHistorialCliente(clienteId, nombreFallback){
     const overlay = document.getElementById('historialClienteOverlay');
