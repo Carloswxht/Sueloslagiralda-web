@@ -1044,6 +1044,75 @@
     font-size:0.85rem; opacity:0; transition:all .25s; pointer-events:none; z-index:25;
   }
   .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  /* ---------- Ficha de proyecto v2.3: datos de la obra, próximo paso, material e historial ---------- */
+  .obra-datos{ padding:4px 15px 14px; display:flex; flex-direction:column; gap:8px; font-size:0.84rem; }
+  .obra-dato{ display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
+  .obra-dato-label{ font-family:'IBM Plex Mono',monospace; font-size:0.66rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--walnut-soft); flex:0 0 auto; }
+  .obra-dato-valor{ color:var(--walnut); text-align:right; min-width:0; overflow-wrap:anywhere; }
+  .obra-enlace{ background:none; border:none; padding:0; color:var(--ocre); font-weight:700; cursor:pointer; font-size:0.84rem; text-align:right; }
+  .obra-botones{ display:flex; gap:8px; }
+  .obra-boton{
+    flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:10px 8px;
+    border-radius:2px; border:1px solid var(--line); background:#fff; color:var(--walnut);
+    font-family:'Work Sans',sans-serif; font-size:0.82rem; font-weight:600; text-decoration:none; cursor:pointer;
+  }
+  .obra-boton:active{ background:var(--stone); }
+  .obra-boton.inactivo{ opacity:0.45; pointer-events:none; }
+  .obra-form-fila{ display:flex; gap:8px; align-items:flex-end; }
+  .obra-form-fila label{ flex:1; display:flex; flex-direction:column; gap:4px; min-width:0;
+    font-family:'IBM Plex Mono',monospace; font-size:0.64rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--walnut-soft); }
+  .obra-form-fila input, .obra-form-fila select{
+    width:100%; box-sizing:border-box; padding:9px 10px; border-radius:2px; border:1px solid var(--line); background:#fff;
+    font-family:'Work Sans',sans-serif; font-size:0.86rem; color:var(--walnut); text-transform:none; letter-spacing:0;
+  }
+  .obra-guardar{
+    padding:10px 12px; border-radius:2px; border:none; background:var(--ocre); color:var(--walnut);
+    font-family:'Work Sans',sans-serif; font-size:0.82rem; font-weight:700; cursor:pointer; white-space:nowrap;
+  }
+  .obra-guardar.secundario{ background:transparent; border:1px solid var(--line); color:var(--walnut-soft); font-weight:600; }
+  .obra-guardar:disabled{ opacity:0.5; }
+  .paso-actual{ padding:4px 15px 12px; display:flex; flex-direction:column; gap:8px; }
+  .paso-texto{ font-size:0.92rem; color:var(--walnut); font-weight:600; overflow-wrap:anywhere; }
+  .paso-fecha{ font-family:'IBM Plex Mono',monospace; font-size:0.7rem; color:var(--walnut-soft); }
+  .paso-fecha.vencido{ color:var(--red); font-weight:700; }
+  .paso-fecha.hoy{ color:var(--ocre); font-weight:700; }
+  .material-linea{ display:flex; align-items:center; gap:8px; padding:9px 15px; border-top:1px solid var(--line); font-size:0.84rem; }
+  .material-nombre{ flex:1; min-width:0; color:var(--walnut); overflow-wrap:anywhere; }
+  .material-cantidad{ font-family:'IBM Plex Mono',monospace; font-size:0.74rem; color:var(--walnut-soft); white-space:nowrap; }
+  .material-estado{
+    border:none; border-radius:2px; padding:5px 8px; cursor:pointer; white-space:nowrap;
+    font-family:'IBM Plex Mono',monospace; font-size:0.64rem; text-transform:uppercase; letter-spacing:0.04em; font-weight:700;
+  }
+  .material-estado.falta{ background:#F5DBD8; color:var(--red); }
+  .material-estado.pedido{ background:#F6E7C4; color:#7A5A12; }
+  .material-estado.en_obra{ background:#DCEEDD; color:#2C6B3F; }
+  .material-estado:disabled{ cursor:default; }
+  .material-form{ padding:10px 15px 14px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:8px; }
+  .material-resumen{ padding:0 15px 8px; font-size:0.76rem; color:var(--walnut-soft); }
+  .nota-etiquetas{ display:flex; flex-wrap:wrap; gap:6px; }
+  .nota-etiqueta, .hist-filtro{
+    border:1px solid var(--line); background:#fff; color:var(--walnut-soft); border-radius:2px; padding:6px 9px; cursor:pointer;
+    font-family:'Work Sans',sans-serif; font-size:0.76rem; font-weight:600;
+  }
+  .proy-mensaje-form .nota-etiqueta{ width:auto; padding:6px 9px; font-size:0.76rem; border-radius:2px; }
+  .nota-etiqueta.activa, .hist-filtro.activo{ background:var(--walnut); border-color:var(--walnut); color:#fff; }
+  .hist-filtros{ display:flex; gap:6px; overflow-x:auto; padding:0 15px 10px; -webkit-overflow-scrolling:touch; }
+  .hist-filtro{ flex:0 0 auto; }
+  .hist-item{ display:flex; gap:10px; padding:9px 15px; border-top:1px solid var(--line); }
+  .hist-icono{ flex:0 0 auto; width:20px; text-align:center; }
+  .hist-cuerpo{ flex:1; min-width:0; }
+  .hist-concepto{ font-size:0.84rem; color:var(--walnut); overflow-wrap:anywhere; }
+  .hist-meta{ font-family:'IBM Plex Mono',monospace; font-size:0.66rem; color:#9B9284; margin-top:2px; }
+  .hist-etiqueta{
+    display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:0.6rem; text-transform:uppercase; letter-spacing:0.04em;
+    padding:1px 6px; border-radius:2px; background:var(--stone); color:var(--walnut-soft); margin-right:6px; vertical-align:1px;
+  }
+  .hist-etiqueta.problema{ background:#F5DBD8; color:var(--red); }
+  .hist-etiqueta.material{ background:#F6E7C4; color:#7A5A12; }
+  .hist-etiqueta.novedad{ background:#DCEEDD; color:#2C6B3F; }
+  .hist-etiqueta.cliente_pide{ background:rgba(51,84,77,0.14); color:var(--azulejo); }
+  .inicio-card-tag.vencido{ background:#F5DBD8 !important; color:var(--red) !important; }
+  .inicio-card-tag.hoy{ background:#F6E7C4 !important; color:#7A5A12 !important; }
 </style>
 </head>
 <body>
@@ -1964,7 +2033,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.2 · 29 nov 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.3 · 29 nov 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -3803,6 +3872,7 @@
         nombre: nombreProyecto, cliente: d.cliente, ingreso: d.total,
         tipo_suelo: d.tipoSueloNombre, metros_cuadrados: d.m2,
         telefono_cliente: (pTelefonoCliente.value || '').trim(),
+        direccion: (d.direccion || '').trim() || null,
         pdf_url: pdfUrl, presupuesto_datos: capturarDatosFormulario()
       };
 
@@ -3845,7 +3915,7 @@
       }
       if(!res.ok) throw new Error();
       if(nombreAnterior && nombreAnterior !== nombreProyecto){
-        await migrarNombreProyectoEnTablas(nombreAnterior, nombreProyecto);
+        // La base pasa sola el nombre nuevo a todo lo de la obra (van enlazados por su número).
         if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[nombreAnterior];
       }
       await registrarHistorial(
@@ -4459,22 +4529,6 @@
     }
   }
 
-  async function fetchGastosDeProyecto(nombreProyecto){
-    const res = await dbFetch('/rest/v1/gastos?proyecto=eq.' + encodeURIComponent(nombreProyecto) + '&select=*&order=fecha.desc', {
-      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
-    });
-    if(!res.ok) throw new Error();
-    return await res.json();
-  }
-
-  async function fetchAbonosDeProyecto(nombreProyecto){
-    const res = await dbFetch('/rest/v1/abonos?proyecto=eq.' + encodeURIComponent(nombreProyecto) + '&select=*&order=fecha.desc', {
-      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
-    });
-    if(!res.ok) throw new Error();
-    return await res.json();
-  }
-
   function escapeHtml(texto){
     if(texto == null) return '';
     return String(texto)
@@ -4502,7 +4556,7 @@
     return `hace ${meses} meses`;
   }
 
-  const HISTORIAL_ICONO = { creado: '🆕', edicion: '✏️', pdf_enviado: '📤', mensaje_enviado: '💬', cambio_estado: '🔀', nota: '🗒️', foto: '📷', ingreso: '💰', gasto: '🧾', gasto_borrado: '🗑️', foto_borrada: '🗑️', instalador_asignado: '👷' };
+  const HISTORIAL_ICONO = { creado: '🆕', edicion: '✏️', pdf_enviado: '📤', mensaje_enviado: '💬', cambio_estado: '🔀', nota: '🗒️', foto: '📷', ingreso: '💰', gasto: '🧾', gasto_borrado: '🗑️', foto_borrada: '🗑️', instalador_asignado: '👷', proximo_paso: '⏭️', paso_hecho: '✅', material: '📦', fechas: '📅', direccion: '📍', pendiente: '📝', pendiente_resuelto: '✔️' };
 
   const HISTORIAL_ICONO_LEAD = { 'Presupuesto': '📋', 'Presupuestador': '🧮', 'Visita técnica': '🏠', 'Simulador': '📷', 'Manual': '✏️' };
 
@@ -4592,19 +4646,17 @@
     if(e.target.id === 'historialClienteOverlay') e.currentTarget.classList.remove('active');
   });
 
-  async function registrarHistorial(nombreProyecto, tipo, concepto){
+  // extra (opcional): { proyecto_id, etiqueta }. Quién lo hizo lo apunta la base sola con la sesión.
+  // Si solo llega el nombre, la base busca el número del proyecto por su nombre.
+  async function registrarHistorial(nombreProyecto, tipo, concepto, extra){
+    extra = extra || {};
     try{
-      const resHist = await dbFetch('/rest/v1/proyecto_historial', {
-        method: 'POST',
-        headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-        body: JSON.stringify({ proyecto: nombreProyecto, tipo, concepto })
-      });
-      if(!resHist.ok) throw new Error('historial');
-      await dbFetch('/rest/v1/proyectos?nombre=eq.' + encodeURIComponent(nombreProyecto), {
-        method: 'PATCH',
-        headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-        body: JSON.stringify({ ultima_actividad_at: new Date().toISOString(), ultima_actividad_texto: concepto })
-      });
+      const fila = { proyecto: nombreProyecto, tipo, concepto };
+      if(extra.proyecto_id) fila.proyecto_id = extra.proyecto_id;
+      if(extra.etiqueta) fila.etiqueta = extra.etiqueta;
+      await db.crear('proyecto_historial', fila);
+      await db.actualizar('proyectos', extra.proyecto_id ? { id: extra.proyecto_id } : { nombre: nombreProyecto },
+        { ultima_actividad_at: new Date().toISOString(), ultima_actividad_texto: concepto });
     } catch(err){
       // No se bloquea el flujo principal (la acción real ya se hizo), pero sí avisamos
       // para que no se piense que quedó registrado cuando en realidad no llegó a guardarse.
@@ -4612,35 +4664,9 @@
     }
   }
 
-  async function migrarNombreProyectoEnTablas(nombreAnterior, nombreNuevo){
-    // Cuando se edita un proyecto y cambia su nombre (dirección o cliente), hay que
-    // actualizar TODAS las tablas relacionadas que lo referencian por nombre de texto,
-    // o quedarían huérfanas (fotos, gastos, ingresos, historial, pendientes, PDFs).
-    const tablas = ['gastos', 'abonos', 'pdf_historial', 'proyecto_historial', 'pendientes', 'fotos_obra'];
-    await Promise.all(tablas.map(t =>
-      dbFetch('/rest/v1/' + t + '?proyecto=eq.' + encodeURIComponent(nombreAnterior), {
-        method: 'PATCH',
-        headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-        body: JSON.stringify({ proyecto: nombreNuevo })
-      }).catch(()=>{}) // si una tabla falla no bloqueamos las demás
-    ));
-  }
-
   async function fetchHistorialDeProyecto(nombreProyecto){
     try{
       const res = await dbFetch('/rest/v1/proyecto_historial?proyecto=eq.' + encodeURIComponent(nombreProyecto) + '&select=*&order=created_at.desc', {
-        headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
-      });
-      if(!res.ok) return [];
-      return await res.json();
-    } catch(err){
-      return [];
-    }
-  }
-
-  async function fetchPdfHistorialDeProyecto(nombreProyecto){
-    try{
-      const res = await dbFetch('/rest/v1/pdf_historial?proyecto=eq.' + encodeURIComponent(nombreProyecto) + '&select=*&order=created_at.desc', {
         headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
       });
       if(!res.ok) return [];
@@ -4756,6 +4782,7 @@
         // El instalador solo ve sus obras: ni pedimos leads ni el conteo global
         // de pendientes, porque esa vista no los usa para nada.
         renderInicioFeedInstalador(feedEl, proyectosActivos);
+        pintarPlanObras(feedEl, proyectosActivos.filter(p => Array.isArray(p.instaladores_ids) && p.instaladores_ids.includes(sesionActual && sesionActual.user.id)));
         return;
       }
 
@@ -4833,6 +4860,7 @@
       feedEl.querySelectorAll('.inicio-card[data-goto]').forEach(card=>{
         card.addEventListener('click', ()=> irAVista(card.dataset.goto));
       });
+      pintarPlanObras(feedEl, proyectosActivos);
     } catch(err){
       feedEl.innerHTML = '<div class="empty"><h3>No se pudo conectar</h3><p>Revisa tu conexión e intenta de nuevo.</p></div>';
     }
@@ -5308,14 +5336,21 @@
     try{
       let datos = detalleProyectoCache[proyecto.nombre];
       if(!datos){
-        const [gastos, abonos, pdfHistorial, pendientes, historial] = await Promise.all([
-          fetchGastosDeProyecto(proyecto.nombre),
-          fetchAbonosDeProyecto(proyecto.nombre),
-          fetchPdfHistorialDeProyecto(proyecto.nombre),
-          fetchPendientesDeProyecto(proyecto.nombre),
-          fetchHistorialDeProyecto(proyecto.nombre)
+        // Todo lo de la obra se pide por su número de proyecto (ya no por el nombre).
+        const porId = { proyecto_id: proyecto.id };
+        const opcional = p => p.catch(() => []);
+        const [gastos, abonos, pdfHistorial, pendientesTodos, historial, materiales] = await Promise.all([
+          db.listar('gastos', porId, 'fecha.desc,created_at.desc'),
+          db.listar('abonos', porId, 'fecha.desc,created_at.desc'),
+          opcional(db.listar('pdf_historial', porId, 'created_at.desc')),
+          opcional(db.listar('pendientes', porId, 'created_at.desc')),
+          opcional(db.listar('proyecto_historial', porId, 'created_at.desc')),
+          opcional(db.listar('materiales_obra', porId, 'created_at.asc'))
         ]);
-        datos = { gastos, abonos, pdfHistorial, pendientes, historial };
+        datos = {
+          gastos, abonos, pdfHistorial, historial, materiales, pendientesTodos,
+          pendientes: pendientesTodos.filter(pe => !pe.resuelto)
+        };
         detalleProyectoCache[proyecto.nombre] = datos;
       }
       renderProyectoDetalleContenido(contenedor, datos, proyecto);
@@ -5378,22 +5413,17 @@
       </div>
     `).join('');
 
-    const TIPOS_HISTORIAL_DINERO = ['ingreso', 'gasto', 'gasto_borrado', 'edicion'];
-    const historial = (datos.historial || []).filter(h => puedeVerFinanzas || !TIPOS_HISTORIAL_DINERO.includes(h.tipo));
-    const historialHtml = historial.length ? historial.map(h => `
-      <div class="proyecto-gasto-linea">
-        <span class="proyecto-gasto-nombre">${HISTORIAL_ICONO[h.tipo] || '•'} ${escapeHtml(h.concepto)}</span>
-        <span class="proyecto-gasto-derecha">
-          <span class="proyecto-gasto-fecha">${h.created_at ? new Date(h.created_at).toLocaleDateString('es-ES', {day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'}) : ''}</span>
-        </span>
-      </div>
-    `).join('') : '<p class="presu-hint" style="padding:8px 15px;">Sin actividad registrada todavía.</p>';
+    const eventosHistorial = eventosHistorialObra(datos, puedeVerFinanzas);
+    const puedePlanObra = tienePermiso('cambiar_estado_proyecto') || tienePermiso('editar_presupuesto');
 
     contenedor.innerHTML = `
       <div class="dinero-panel-row" style="margin:12px 15px 14px;">
         <button type="button" class="pd-link proy-detalle-ingreso" style="margin:0; flex:1; justify-content:center; background:#DCEEDD; border-color:#BFE0C4; color:#2C6B3F;">➕ Ingreso</button>
         <button type="button" class="pd-link proy-detalle-gasto" style="margin:0; flex:1; justify-content:center; background:#F5DBD8; border-color:#E9B9B2; color:var(--red);">➖ Gasto</button>
       </div>
+
+      ${htmlDatosObra(proyecto, puedePlanObra)}
+      ${htmlProximoPaso(proyecto, puedePlanObra)}
 
       ${puedeVerFinanzas ? `
       <div class="proyecto-grupo">
@@ -5458,6 +5488,8 @@
       </div>
       ` : ''}
 
+      ${htmlMaterialObra(datos.materiales || [])}
+
       ${versionesPresupuesto.length ? `
       <div class="proyecto-grupo">
         <div class="proyecto-header"><h3 class="proyecto-nombre">📄 Presupuesto</h3></div>
@@ -5476,6 +5508,9 @@
       <div class="proyecto-grupo proyecto-grupo-interna">
         <div class="proyecto-header"><h3 class="proyecto-nombre">🗒️ Nota interna</h3></div>
         <div class="proy-mensaje-form">
+          <div class="nota-etiquetas" id="notaEtiquetas">
+            ${Object.keys(ETIQUETAS_NOTA).map(k => `<button type="button" class="nota-etiqueta${k === 'comentario' ? ' activa' : ''}" data-etiqueta="${k}">${ETIQUETAS_NOTA[k]}</button>`).join('')}
+          </div>
           <textarea id="textareaNotaInterna" placeholder="Anota algo para el equipo — esto no se envía a nadie…" rows="3"></textarea>
           <button type="button" id="btnAgregarNotaHistorial" class="btn-nota-interna">Guardar nota</button>
         </div>
@@ -5483,7 +5518,10 @@
 
       <div class="proyecto-grupo">
         <div class="proyecto-header"><h3 class="proyecto-nombre">Historial</h3></div>
-        ${historialHtml}
+        <div class="hist-filtros" id="histFiltros">
+          ${FILTROS_HISTORIAL.filter(f => puedeVerFinanzas || f.clave !== 'dinero').map(f => `<button type="button" class="hist-filtro${f.clave === 'todo' ? ' activo' : ''}" data-filtro="${f.clave}">${f.label}</button>`).join('')}
+        </div>
+        <div id="histLista">${htmlListaHistorial(eventosHistorial, 'todo')}</div>
       </div>
     `;
 
@@ -5528,6 +5566,8 @@
       abrirDineroDesdeProyecto('gasto', proyecto);
     });
 
+    conectarFichaObra(contenedor, proyecto, datos, eventosHistorial);
+
     const textareaMensajeCliente = contenedor.querySelector('#textareaMensajeCliente');
     const btnEnviarMensajeCliente = contenedor.querySelector('#btnEnviarMensajeCliente');
     const textareaNotaInterna = contenedor.querySelector('#textareaNotaInterna');
@@ -5547,7 +5587,7 @@
         }
         window.open(`https://wa.me/${numero}?text=${encodeURIComponent(texto)}`, '_blank');
         const resumen = texto.length > 80 ? texto.slice(0, 80) + '…' : texto;
-        await registrarHistorial(proyecto.nombre, 'mensaje_enviado', `📱 WhatsApp: "${resumen}"`);
+        await registrarHistorial(proyecto.nombre, 'mensaje_enviado', `📱 WhatsApp: "${resumen}"`, { proyecto_id: proyecto.id });
         delete detalleProyectoCache[proyecto.nombre];
         toast('WhatsApp abierto con tu mensaje.');
         await cargarProyectoDetalle(proyecto);
@@ -5562,12 +5602,392 @@
           return;
         }
         btnAgregarNota.disabled = true;
-        await registrarHistorial(proyecto.nombre, 'nota', texto);
+        const etiquetaActiva = contenedor.querySelector('.nota-etiqueta.activa');
+        await registrarHistorial(proyecto.nombre, 'nota', texto, { proyecto_id: proyecto.id, etiqueta: etiquetaActiva ? etiquetaActiva.dataset.etiqueta : 'comentario' });
         delete detalleProyectoCache[proyecto.nombre];
         toast('Nota añadida.');
         await cargarProyectoDetalle(proyecto);
       });
     }
+  }
+
+  // ===================== FICHA DE PROYECTO (v2.3): datos, próximo paso, material e historial =====================
+  const ETIQUETAS_NOTA = { comentario: 'Comentario', novedad: 'Novedad', problema: 'Problema', material: 'Material', visita: 'Visita / Medición', cliente_pide: 'Cliente pide' };
+  const FILTROS_HISTORIAL = [
+    { clave: 'todo', label: 'Todo' },
+    { clave: 'notas', label: 'Notas' },
+    { clave: 'problemas', label: 'Problemas' },
+    { clave: 'material', label: 'Material' },
+    { clave: 'pendientes', label: 'Pendientes' },
+    { clave: 'fotos', label: 'Fotos' },
+    { clave: 'dinero', label: 'Dinero' }
+  ];
+  const ESTADOS_MATERIAL = { falta: 'Falta', pedido: 'Pedido', en_obra: 'En obra' };
+  const SIGUIENTE_ESTADO_MATERIAL = { falta: 'pedido', pedido: 'en_obra', en_obra: 'falta' };
+  const UNIDADES_MATERIAL = ['m²', 'ml', 'cajas', 'uds', 'rollos', 'sacos', 'kg', 'l'];
+  const TIPOS_HISTORIAL_DINERO = ['ingreso', 'gasto', 'gasto_borrado', 'edicion'];
+
+  // Fechas de obra: se guardan como 'AAAA-MM-DD' y se comparan como texto, en la hora de aquí.
+  function hoyISO(){
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function sumarDiasISO(iso, dias){
+    const d = new Date(iso + 'T12:00:00');
+    d.setDate(d.getDate() + dias);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function fechaObraTexto(iso){
+    if(!iso) return '';
+    const d = new Date(iso + 'T12:00:00');
+    return isNaN(d) ? '' : d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  function estadoFechaPaso(iso){
+    if(!iso) return '';
+    const hoy = hoyISO();
+    return iso < hoy ? 'vencido' : (iso === hoy ? 'hoy' : '');
+  }
+  function textoFechaPaso(iso){
+    if(!iso) return 'Sin fecha';
+    const estado = estadoFechaPaso(iso);
+    if(estado === 'hoy') return 'Hoy';
+    if(iso === sumarDiasISO(hoyISO(), 1)) return 'Mañana';
+    return (estado === 'vencido' ? 'Atrasado · ' : '') + fechaObraTexto(iso);
+  }
+  function textoFechasObra(p){
+    if(!p.fecha_inicio && !p.fecha_fin) return '';
+    if(p.fecha_inicio && p.fecha_fin && p.fecha_inicio !== p.fecha_fin) return fechaObraTexto(p.fecha_inicio) + ' → ' + fechaObraTexto(p.fecha_fin);
+    return fechaObraTexto(p.fecha_inicio || p.fecha_fin);
+  }
+  function enlaceMapa(direccion){
+    const d = (direccion || '').trim();
+    if(!d) return '';
+    return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(/sevilla/i.test(d) ? d : d + ', Sevilla');
+  }
+  function puedeAbrirClientes(){ return tienePermiso('gestionar_leads') || tienePermiso('editar_presupuesto'); }
+
+  function htmlDatosObra(proyecto, puedePlan){
+    const telefono = telefonoClienteDe(proyecto);
+    const numero = normalizarTelefonoWhatsapp(telefono);
+    const direccion = (proyecto.direccion || '').trim();
+    const mapa = enlaceMapa(direccion);
+    const nombreCliente = escapeHtml(proyecto.cliente) || '(sin nombre)';
+    const puedeDireccion = tienePermiso('editar_presupuesto');
+    return `
+      <div class="proyecto-grupo" id="grupoDatosObra">
+        <div class="proyecto-header"><h3 class="proyecto-nombre">📍 Datos de la obra</h3></div>
+        <div class="obra-datos">
+          <div class="obra-dato">
+            <span class="obra-dato-label">Cliente</span>
+            ${proyecto.cliente_id && puedeAbrirClientes()
+              ? `<button type="button" class="obra-enlace" id="btnVerClienteObra">${nombreCliente} ›</button>`
+              : `<span class="obra-dato-valor">${nombreCliente}</span>`}
+          </div>
+          <div class="obra-dato"><span class="obra-dato-label">Teléfono</span><span class="obra-dato-valor">${escapeHtml(telefono) || '—'}</span></div>
+          ${puedeDireccion ? `
+          <div class="obra-form-fila">
+            <label>Dirección<input type="text" id="obraDireccion" value="${escapeHtml(direccion)}" placeholder="Calle, número, localidad"></label>
+            <button type="button" class="obra-guardar secundario" id="btnGuardarDireccionObra">Guardar</button>
+          </div>` : `
+          <div class="obra-dato"><span class="obra-dato-label">Dirección</span><span class="obra-dato-valor">${escapeHtml(direccion) || 'Sin dirección'}</span></div>`}
+          <div class="obra-botones">
+            <a class="obra-boton${numero ? '' : ' inactivo'}" id="btnLlamarObra" href="${numero ? 'tel:+' + numero : '#'}">📞 Llamar</a>
+            <a class="obra-boton${mapa ? '' : ' inactivo'}" id="btnMapaObra" href="${mapa || '#'}" target="_blank" rel="noopener">📍 Cómo llegar</a>
+          </div>
+          ${puedePlan ? `
+          <div class="obra-form-fila">
+            <label>Inicio de obra<input type="date" id="obraFechaInicio" value="${escapeHtml(proyecto.fecha_inicio || '')}"></label>
+            <label>Fin previsto<input type="date" id="obraFechaFin" value="${escapeHtml(proyecto.fecha_fin || '')}"></label>
+          </div>
+          <button type="button" class="obra-guardar secundario" id="btnGuardarFechasObra">Guardar fechas de obra</button>` : `
+          <div class="obra-dato"><span class="obra-dato-label">Fechas de obra</span><span class="obra-dato-valor">${escapeHtml(textoFechasObra(proyecto)) || 'Sin fechas'}</span></div>`}
+        </div>
+      </div>`;
+  }
+
+  function htmlProximoPaso(proyecto, puedePlan){
+    const hay = !!(proyecto.proximo_paso && proyecto.proximo_paso.trim());
+    if(!hay && !puedePlan) return '';
+    const estado = estadoFechaPaso(proyecto.proximo_paso_fecha);
+    return `
+      <div class="proyecto-grupo" id="grupoProximoPaso">
+        <div class="proyecto-header"><h3 class="proyecto-nombre">⏭️ Próximo paso</h3></div>
+        ${hay ? `
+        <div class="paso-actual" id="pasoActual">
+          <div class="paso-texto">${escapeHtml(proyecto.proximo_paso)}</div>
+          <div class="paso-fecha ${estado}">${escapeHtml(textoFechaPaso(proyecto.proximo_paso_fecha))}</div>
+          ${puedePlan ? `
+          <div class="obra-botones">
+            <button type="button" class="obra-guardar" id="btnPasoHecho">✓ Hecho</button>
+            <button type="button" class="obra-guardar secundario" id="btnPasoCambiar">Cambiar</button>
+          </div>` : ''}
+        </div>` : ''}
+        ${puedePlan ? `
+        <div class="obra-datos" id="formProximoPaso" style="${hay ? 'display:none;' : ''}">
+          <div class="obra-form-fila"><label>Qué hay que hacer<input type="text" id="pasoTexto" maxlength="200" placeholder="Ej.: Llevar el rodapié a la obra" value="${hay ? escapeHtml(proyecto.proximo_paso) : ''}"></label></div>
+          <div class="obra-form-fila">
+            <label>Para cuándo<input type="date" id="pasoFecha" value="${escapeHtml(proyecto.proximo_paso_fecha || '')}"></label>
+            <button type="button" class="obra-guardar" id="btnGuardarPaso">Guardar</button>
+          </div>
+        </div>` : ''}
+      </div>`;
+  }
+
+  function htmlMaterialObra(materiales){
+    const puedeQuitar = tienePermiso('editar_presupuesto') || tienePermiso('cambiar_estado_proyecto');
+    const cuenta = { falta: 0, pedido: 0, en_obra: 0 };
+    materiales.forEach(m => { if(cuenta[m.estado] !== undefined) cuenta[m.estado]++; });
+    const partes = [];
+    if(cuenta.falta) partes.push(cuenta.falta + (cuenta.falta === 1 ? ' falta' : ' faltan'));
+    if(cuenta.pedido) partes.push(cuenta.pedido + (cuenta.pedido === 1 ? ' pedido' : ' pedidos'));
+    if(cuenta.en_obra) partes.push(cuenta.en_obra + ' en obra');
+    const lineas = materiales.map(m => `
+      <div class="material-linea">
+        <span class="material-nombre">${escapeHtml(m.material)}</span>
+        ${m.cantidad != null && m.cantidad !== '' ? `<span class="material-cantidad">${escapeHtml(String(m.cantidad).replace('.', ','))} ${escapeHtml(m.unidad || '')}</span>` : ''}
+        <button type="button" class="material-estado ${escapeHtml(m.estado)}" data-id="${m.id}" aria-label="Cambiar estado">${ESTADOS_MATERIAL[m.estado] || escapeHtml(m.estado)}</button>
+        ${puedeQuitar ? `<button type="button" class="proyecto-gasto-borrar material-borrar" data-id="${m.id}" aria-label="Quitar de la lista">🗑</button>` : ''}
+      </div>`).join('');
+    return `
+      <div class="proyecto-grupo" id="grupoMaterial">
+        <div class="proyecto-header"><h3 class="proyecto-nombre">📦 Material de la obra</h3></div>
+        ${partes.length ? `<div class="material-resumen">${partes.join(' · ')} · toca el estado para cambiarlo</div>` : '<p class="presu-hint" style="padding:0 15px 10px;">Apunta aquí lo que hace falta llevar a la obra.</p>'}
+        ${lineas}
+        <div class="material-form">
+          <div class="obra-form-fila"><label>Material<input type="text" id="matNombre" maxlength="200" placeholder="Ej.: Rodapié blanco 7 cm"></label></div>
+          <div class="obra-form-fila">
+            <label>Cantidad<input type="number" id="matCantidad" min="0" step="any" inputmode="decimal" placeholder="—"></label>
+            <label>Unidad<select id="matUnidad">${UNIDADES_MATERIAL.map(u => `<option value="${u}">${u}</option>`).join('')}</select></label>
+            <button type="button" class="obra-guardar" id="btnAnadirMaterial">Añadir</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  // Todo lo que ha pasado en la obra, en orden: historial (con quién lo hizo) y pendientes.
+  function eventosHistorialObra(datos, puedeVerFinanzas){
+    const eventos = [];
+    (datos.historial || []).forEach(h => {
+      if(!puedeVerFinanzas && TIPOS_HISTORIAL_DINERO.includes(h.tipo)) return;
+      let cat = 'otros';
+      if(TIPOS_HISTORIAL_DINERO.includes(h.tipo)) cat = 'dinero';
+      else if(h.tipo === 'foto' || h.tipo === 'foto_borrada') cat = 'fotos';
+      else if(h.tipo === 'material') cat = 'material';
+      else if(h.tipo === 'nota' || h.tipo === 'mensaje_enviado') cat = 'notas';
+      eventos.push({ fecha: h.created_at, icono: HISTORIAL_ICONO[h.tipo] || '•', texto: h.concepto, etiqueta: h.etiqueta || null, autor: h.autor_nombre || null, cat });
+    });
+    (datos.pendientesTodos || []).forEach(pe => {
+      const que = (pe.categoria || 'Pendiente') + (pe.nota ? ' — ' + pe.nota : '');
+      eventos.push({ fecha: pe.created_at, icono: HISTORIAL_ICONO.pendiente, texto: 'Pendiente: ' + que, etiqueta: null, autor: pe.autor_nombre || null, cat: 'pendientes' });
+      if(pe.resuelto && pe.resuelto_at) eventos.push({ fecha: pe.resuelto_at, icono: HISTORIAL_ICONO.pendiente_resuelto, texto: 'Resuelto: ' + que, etiqueta: null, autor: null, cat: 'pendientes' });
+    });
+    eventos.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+    return eventos;
+  }
+
+  function eventoPasaFiltro(e, filtro){
+    if(filtro === 'todo') return true;
+    if(filtro === 'notas') return e.cat === 'notas';
+    if(filtro === 'problemas') return e.etiqueta === 'problema';
+    if(filtro === 'material') return e.cat === 'material' || e.etiqueta === 'material';
+    return e.cat === filtro;
+  }
+
+  function htmlListaHistorial(eventos, filtro){
+    const lista = eventos.filter(e => eventoPasaFiltro(e, filtro));
+    if(!lista.length) return '<p class="presu-hint" style="padding:8px 15px;">' + (filtro === 'todo' ? 'Sin actividad registrada todavía.' : 'Nada con este filtro.') + '</p>';
+    return lista.map(e => `
+      <div class="hist-item">
+        <span class="hist-icono">${e.icono}</span>
+        <div class="hist-cuerpo">
+          <div class="hist-concepto">${e.etiqueta ? `<span class="hist-etiqueta ${escapeHtml(e.etiqueta)}">${escapeHtml(ETIQUETAS_NOTA[e.etiqueta] || e.etiqueta)}</span>` : ''}${escapeHtml(e.texto)}</div>
+          <div class="hist-meta">${e.autor ? escapeHtml(e.autor) + ' · ' : ''}${e.fecha ? new Date(e.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</div>
+        </div>
+      </div>`).join('');
+  }
+
+  function mensajeErrorObra(err, porDefecto){
+    return err && err.codigo === 'SIN_PERMISO' ? 'No tienes permiso para hacer esto.'
+      : (err && err.codigo ? err.message : porDefecto);
+  }
+
+  async function recargarFichaObra(proyecto){
+    delete detalleProyectoCache[proyecto.nombre];
+    await cargarProyectoDetalle(proyecto);
+  }
+
+  async function abrirClienteDeProyecto(proyecto){
+    await cargarClientes();
+    const c = clientesDatos && clientesDatos.clientes.find(x => String(x.id) === String(proyecto.cliente_id));
+    if(!c){ toast('No encuentro la ficha de este cliente.'); return; }
+    abrirCliente(c);
+  }
+
+  // Cambia campos del proyecto, deja constancia en su historial y vuelve a pintar la ficha.
+  async function guardarEnProyecto(proyecto, cambios, tipo, concepto, boton){
+    if(boton) boton.disabled = true;
+    try{
+      const filas = await db.actualizar('proyectos', { id: proyecto.id }, cambios);
+      if(!filas || !filas.length) throw errorDeBase('SIN_PERMISO');
+      Object.assign(proyecto, cambios);
+      await registrarHistorial(proyecto.nombre, tipo, concepto, { proyecto_id: proyecto.id });
+      await recargarFichaObra(proyecto);
+      return true;
+    } catch(err){
+      toast(mensajeErrorObra(err, 'No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.'));
+      if(boton) boton.disabled = false;
+      return false;
+    }
+  }
+
+  function conectarFichaObra(contenedor, proyecto, datos, eventos){
+    const $ = sel => contenedor.querySelector(sel);
+
+    contenedor.querySelectorAll('.nota-etiqueta').forEach(btn => btn.addEventListener('click', () => {
+      contenedor.querySelectorAll('.nota-etiqueta').forEach(b => b.classList.toggle('activa', b === btn));
+    }));
+
+    contenedor.querySelectorAll('.hist-filtro').forEach(btn => btn.addEventListener('click', () => {
+      contenedor.querySelectorAll('.hist-filtro').forEach(b => b.classList.toggle('activo', b === btn));
+      $('#histLista').innerHTML = htmlListaHistorial(eventos, btn.dataset.filtro);
+    }));
+
+    const btnCliente = $('#btnVerClienteObra');
+    if(btnCliente) btnCliente.addEventListener('click', () => abrirClienteDeProyecto(proyecto));
+
+    const btnDireccion = $('#btnGuardarDireccionObra');
+    if(btnDireccion) btnDireccion.addEventListener('click', () => {
+      const direccion = $('#obraDireccion').value.trim();
+      if(direccion === (proyecto.direccion || '')){ toast('La dirección no ha cambiado.'); return; }
+      guardarEnProyecto(proyecto, { direccion: direccion || null }, 'direccion', 'Dirección de la obra: ' + (direccion || '(borrada)'), btnDireccion)
+        .then(ok => { if(ok) toast('Dirección guardada.'); });
+    });
+
+    const btnFechas = $('#btnGuardarFechasObra');
+    if(btnFechas) btnFechas.addEventListener('click', () => {
+      const inicio = $('#obraFechaInicio').value || null;
+      const fin = $('#obraFechaFin').value || null;
+      if(inicio && fin && fin < inicio){ toast('El fin no puede ser antes del inicio.'); return; }
+      const texto = textoFechasObra({ fecha_inicio: inicio, fecha_fin: fin });
+      guardarEnProyecto(proyecto, { fecha_inicio: inicio, fecha_fin: fin }, 'fechas', 'Fechas de obra: ' + (texto || 'sin fechas'), btnFechas)
+        .then(ok => { if(ok) toast('Fechas de obra guardadas.'); });
+    });
+
+    const btnGuardarPaso = $('#btnGuardarPaso');
+    if(btnGuardarPaso) btnGuardarPaso.addEventListener('click', () => {
+      const texto = $('#pasoTexto').value.trim();
+      const fecha = $('#pasoFecha').value || null;
+      if(!texto){ toast('Escribe qué hay que hacer.'); return; }
+      guardarEnProyecto(proyecto, { proximo_paso: texto, proximo_paso_fecha: fecha }, 'proximo_paso',
+        'Próximo paso: ' + texto + (fecha ? ' (' + fechaObraTexto(fecha) + ')' : ''), btnGuardarPaso)
+        .then(ok => { if(ok) toast('Próximo paso guardado. Saldrá en Inicio.'); });
+    });
+    const btnCambiar = $('#btnPasoCambiar');
+    if(btnCambiar) btnCambiar.addEventListener('click', () => {
+      $('#formProximoPaso').style.display = '';
+      $('#pasoActual').style.display = 'none';
+      $('#pasoTexto').focus();
+    });
+    const btnHecho = $('#btnPasoHecho');
+    if(btnHecho) btnHecho.addEventListener('click', () => {
+      const texto = proyecto.proximo_paso;
+      guardarEnProyecto(proyecto, { proximo_paso: null, proximo_paso_fecha: null }, 'paso_hecho', 'Hecho: ' + texto, btnHecho)
+        .then(ok => { if(ok) toast('¡Hecho! Queda apuntado en el historial.'); });
+    });
+
+    const btnMaterial = $('#btnAnadirMaterial');
+    if(btnMaterial) btnMaterial.addEventListener('click', async () => {
+      const material = $('#matNombre').value.trim();
+      const cantidadTxt = $('#matCantidad').value;
+      const unidad = $('#matUnidad').value;
+      if(!material){ toast('Escribe qué material hace falta.'); return; }
+      const cantidad = cantidadTxt === '' ? null : parseFloat(cantidadTxt);
+      btnMaterial.disabled = true;
+      try{
+        await db.crear('materiales_obra', { proyecto_id: proyecto.id, material, cantidad, unidad: cantidad == null ? null : unidad });
+        await registrarHistorial(proyecto.nombre, 'material',
+          'Material que falta: ' + material + (cantidad != null ? ' (' + String(cantidad).replace('.', ',') + ' ' + unidad + ')' : ''), { proyecto_id: proyecto.id });
+        toast('Material apuntado.');
+        await recargarFichaObra(proyecto);
+      } catch(err){
+        toast(mensajeErrorObra(err, 'No se pudo apuntar el material. Inténtalo de nuevo.'));
+        btnMaterial.disabled = false;
+      }
+    });
+
+    contenedor.querySelectorAll('.material-estado').forEach(btn => btn.addEventListener('click', async () => {
+      const m = (datos.materiales || []).find(x => String(x.id) === btn.dataset.id);
+      if(!m) return;
+      const nuevo = SIGUIENTE_ESTADO_MATERIAL[m.estado] || 'falta';
+      btn.disabled = true;
+      try{
+        await db.actualizar('materiales_obra', { id: m.id }, { estado: nuevo });
+        await registrarHistorial(proyecto.nombre, 'material', m.material + ': ' + ESTADOS_MATERIAL[nuevo].toLowerCase(), { proyecto_id: proyecto.id });
+        await recargarFichaObra(proyecto);
+      } catch(err){
+        toast(mensajeErrorObra(err, 'No se pudo cambiar el estado.'));
+        btn.disabled = false;
+      }
+    }));
+
+    contenedor.querySelectorAll('.material-borrar').forEach(btn => btn.addEventListener('click', async () => {
+      const m = (datos.materiales || []).find(x => String(x.id) === btn.dataset.id);
+      if(!m || !confirm('¿Quitar «' + m.material + '» de la lista?')) return;
+      try{
+        await db.borrar('materiales_obra', { id: m.id });
+        await registrarHistorial(proyecto.nombre, 'material', 'Quitado de la lista: ' + m.material, { proyecto_id: proyecto.id });
+        await recargarFichaObra(proyecto);
+      } catch(err){
+        toast(mensajeErrorObra(err, 'No se pudo quitar.'));
+      }
+    }));
+  }
+
+  // Inicio: próximos pasos (por fecha, los atrasados en rojo) y obras de esta semana.
+  function pintarPlanObras(feedEl, proyectosActivos){
+    const hoy = hoyISO();
+    const diaSemana = (new Date().getDay() + 6) % 7; // 0 = lunes
+    const lunes = sumarDiasISO(hoy, -diaSemana);
+    const domingo = sumarDiasISO(lunes, 6);
+    const pasos = proyectosActivos
+      .filter(p => p.proximo_paso && p.proximo_paso.trim())
+      .sort((a, b) => String(a.proximo_paso_fecha || '9999').localeCompare(String(b.proximo_paso_fecha || '9999')));
+    const semana = proyectosActivos
+      .filter(p => p.fecha_inicio && p.fecha_inicio <= domingo && (p.fecha_fin || p.fecha_inicio) >= lunes)
+      .sort((a, b) => String(a.fecha_inicio).localeCompare(String(b.fecha_inicio)));
+    if(!pasos.length && !semana.length) return;
+    let html = '';
+    if(pasos.length){
+      html += '<div class="inicio-feed-titulo">Próximos pasos</div>' + pasos.map(p => {
+        const estado = estadoFechaPaso(p.proximo_paso_fecha);
+        return `
+          <div class="inicio-card${estado ? ' atencion' : ''}" data-plan-id="${p.id}">
+            <div class="inicio-card-info">
+              <span class="inicio-card-nombre">${escapeHtml(p.proximo_paso)}</span>
+              <span class="inicio-card-detalle">${escapeHtml(p.nombre)}</span>
+            </div>
+            <span class="inicio-card-tag ${estado}" style="background:var(--stone); color:var(--walnut-soft);">${escapeHtml(textoFechaPaso(p.proximo_paso_fecha))}</span>
+          </div>`;
+      }).join('');
+    }
+    if(semana.length){
+      html += '<div class="inicio-feed-titulo">Obras de esta semana</div>' + semana.map(p => `
+          <div class="inicio-card" data-plan-id="${p.id}">
+            <div class="inicio-card-info">
+              <span class="inicio-card-nombre">${escapeHtml(p.nombre)}</span>
+              <span class="inicio-card-detalle">${escapeHtml(textoFechasObra(p))}${p.tipo_suelo ? ' · ' + escapeHtml(p.tipo_suelo) : ''}</span>
+            </div>
+            <span class="inicio-card-tag" style="background:var(--stone); color:var(--walnut-soft);">${ESTADO_PROYECTO_LABEL[p.estado] || escapeHtml(p.estado)}</span>
+          </div>`).join('');
+    }
+    const bloque = document.createElement('div');
+    bloque.className = 'inicio-plan';
+    bloque.innerHTML = html;
+    feedEl.insertBefore(bloque, feedEl.firstChild);
+    bloque.querySelectorAll('[data-plan-id]').forEach(card => card.addEventListener('click', () => {
+      const p = proyectosActivos.find(x => String(x.id) === card.dataset.planId);
+      if(p) abrirProyectoDetalle(p);
+    }));
   }
 
   function renderProyectosFiltroMenu(){
@@ -6764,9 +7184,12 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     const leadsC = d.leads.filter(l => l.cliente_id === c.id);
     const proyectosC = d.proyectos.filter(p => p.cliente_id === c.id);
     const nombresProyectos = new Set(proyectosC.map(p => p.nombre));
+    const idsProyectos = new Set(proyectosC.map(p => String(p.id)));
+    // Lo de cada obra va enlazado por el número del proyecto (lo antiguo, por su nombre).
+    const deSusObras = x => x.proyecto_id != null ? idsProyectos.has(String(x.proyecto_id)) : nombresProyectos.has(x.proyecto);
     const idsLeads = new Set(leadsC.map(l => l.id));
-    const abonosC = d.abonos.filter(a => nombresProyectos.has(a.proyecto));
-    const gastosC = d.gastos.filter(g => nombresProyectos.has(g.proyecto));
+    const abonosC = d.abonos.filter(deSusObras);
+    const gastosC = d.gastos.filter(deSusObras);
     const facturado = proyectosC.filter(p => ESTADOS_QUE_CUENTAN_INGRESO.includes(p.estado)).reduce((t, p) => t + (parseFloat(p.ingreso) || 0), 0);
     const cobrado = abonosC.reduce((t, a) => t + (parseFloat(a.monto) || 0), 0);
     const gastado = gastosC.reduce((t, g) => t + (parseFloat(g.importe) || 0), 0);
@@ -6780,8 +7203,8 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     return {
       nombre, leads: leadsC, proyectos: proyectosC, abonos: abonosC, gastos: gastosC,
       pdfs: d.pdfs.filter(h => idsLeads.has(h.lead_id)),
-      fotos: d.fotos.filter(f => nombresProyectos.has(f.proyecto)),
-      pendientes: d.pendientes.filter(x => nombresProyectos.has(x.proyecto)),
+      fotos: d.fotos.filter(deSusObras),
+      pendientes: d.pendientes.filter(deSusObras),
       facturado, cobrado, gastado, debe: Math.max(0, facturado - cobrado),
       ultimo: fechas[fechas.length - 1] || c.created_at,
       origen: primerLead ? primerLead.formulario : null
@@ -6941,8 +7364,16 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     r.pdfs.forEach(h => eventos.push({ fecha: h.created_at, icono: '📄', texto: 'PDF de presupuesto guardado' }));
     if(puedeVerDineroClientes()) r.abonos.forEach(a => eventos.push({ fecha: a.fecha || a.created_at, icono: '💶', texto: 'Cobro de ' + euros(parseFloat(a.monto) || 0) + (a.proyecto ? ' · ' + a.proyecto : '') }));
     try{
-      const historiales = await Promise.all(r.proyectos.map(p => db.listar('proyecto_historial', { proyecto: p.nombre }, 'created_at.desc').catch(() => [])));
-      historiales.forEach((lista, i) => lista.forEach(h => eventos.push({ fecha: h.created_at, icono: '🏗️', texto: h.concepto + ' · ' + r.proyectos[i].nombre })));
+      const verDinero = puedeVerDineroClientes();
+      const historiales = await Promise.all(r.proyectos.map(p => db.listar('proyecto_historial', { proyecto_id: p.id }, 'created_at.desc').catch(() => [])));
+      historiales.forEach((lista, i) => lista.forEach(h => {
+        if(!verDinero && TIPOS_HISTORIAL_DINERO.includes(h.tipo)) return;
+        eventos.push({
+          fecha: h.created_at, icono: HISTORIAL_ICONO[h.tipo] || '🏗️',
+          texto: (h.etiqueta ? '[' + (ETIQUETAS_NOTA[h.etiqueta] || h.etiqueta) + '] ' : '') + h.concepto + ' · ' + r.proyectos[i].nombre,
+          autor: h.autor_nombre || null
+        });
+      }));
     } catch(err){ /* si falla, se enseña lo demás */ }
     if(clienteActivo !== c) return; // ya se abrió otro cliente
     const cont = document.getElementById('clienteLineaTiempo');
@@ -6953,7 +7384,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
         <span class="historial-cliente-icono">${e.icono}</span>
         <div class="historial-cliente-texto">
           <div class="historial-cliente-concepto">${escapeHtml(e.texto)}</div>
-          <div class="historial-cliente-meta">${fechaCorta(e.fecha)}</div>
+          <div class="historial-cliente-meta">${e.autor ? escapeHtml(e.autor) + ' · ' : ''}${fechaCorta(e.fecha)}</div>
         </div>
       </div>`).join('') : '<div class="cliente-vacio">Sin movimientos todavía.</div>';
   }
