@@ -989,6 +989,53 @@
   .nav-more-item svg{ width:19px; height:19px; stroke:var(--ocre); flex:0 0 auto; }
   .nav-more-item:active{ background:var(--stone); }
   .nav-more-item + .nav-more-item{ border-top:1px solid var(--line); }
+  .nav-more-version{
+    font-family:'IBM Plex Mono',monospace; font-size:0.62rem; color:var(--walnut-soft);
+    text-align:center; padding:8px 12px 10px; border-top:1px solid var(--line);
+  }
+
+  /* ---------- CLIENTES ---------- */
+  .clientes-buscador{ margin:4px 18px 12px; }
+  .clientes-buscador input{
+    width:100%; padding:11px 14px; border:1px solid var(--line); border-radius:10px;
+    background:var(--card); font-family:'Work Sans',sans-serif; font-size:0.92rem; color:var(--walnut);
+  }
+  .clientes-contador{ font-family:'IBM Plex Mono',monospace; font-size:0.68rem; color:var(--walnut-soft); padding:0 18px 8px; }
+  #clientesLista{ padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 40px); }
+  .cliente-card{
+    background:var(--card); border:1px solid var(--line); border-left:4px solid var(--ocre);
+    border-radius:12px; padding:13px 15px; margin:0 18px 10px; cursor:pointer;
+  }
+  .cliente-card:active{ transform:scale(0.98); }
+  .cliente-card-fila{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+  .cliente-card-nombre{ font-family:'Fraunces',serif; font-size:1.02rem; font-weight:600; color:var(--walnut); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cliente-card-fecha{ font-family:'IBM Plex Mono',monospace; font-size:0.66rem; color:var(--walnut-soft); flex:0 0 auto; }
+  .cliente-card-meta{ font-family:'Work Sans',sans-serif; font-size:0.78rem; color:var(--walnut-soft); margin-top:4px; }
+  .cliente-card-debe{ font-family:'IBM Plex Mono',monospace; font-size:0.74rem; color:var(--red); font-weight:600; margin-top:4px; }
+  .cliente-acciones{ display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 4px; }
+  .cliente-btn{
+    display:inline-flex; align-items:center; gap:6px; padding:9px 13px; border-radius:2px;
+    border:1px solid var(--line); background:var(--card); color:var(--walnut);
+    font-family:'Work Sans',sans-serif; font-size:0.82rem; font-weight:600; text-decoration:none; cursor:pointer;
+  }
+  .cliente-btn.principal{ background:var(--ocre); border-color:var(--ocre); color:var(--walnut); }
+  .cliente-resumen{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0 6px; }
+  .cliente-dato{ background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .cliente-dato-num{ font-family:'IBM Plex Mono',monospace; font-size:1.02rem; font-weight:600; color:var(--walnut); }
+  .cliente-dato-num.rojo{ color:var(--red); }
+  .cliente-dato-etiqueta{ font-family:'Work Sans',sans-serif; font-size:0.72rem; color:var(--walnut-soft); margin-top:2px; }
+  .cliente-seccion{ background:var(--card); border:1px solid var(--line); border-radius:12px; margin:12px 0; overflow:hidden; }
+  .cliente-fila{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:10px 15px; border-top:1px solid var(--line);
+    font-family:'Work Sans',sans-serif; font-size:0.84rem; color:var(--walnut);
+  }
+  .cliente-fila-texto{ min-width:0; }
+  .cliente-fila-sub{ font-size:0.74rem; color:var(--walnut-soft); margin-top:2px; }
+  .cliente-fila-ir{ font-family:'Work Sans',sans-serif; font-size:0.78rem; font-weight:700; color:var(--oak-deep); text-decoration:underline; background:none; border:none; cursor:pointer; flex:0 0 auto; padding:0; }
+  .cliente-vacio{ font-family:'Work Sans',sans-serif; font-size:0.8rem; color:var(--walnut-soft); font-style:italic; padding:10px 15px; border-top:1px solid var(--line); }
+  .cliente-sim{ display:flex; gap:8px; padding:10px 15px; border-top:1px solid var(--line); }
+  .cliente-sim img{ width:50%; aspect-ratio:4/3; object-fit:cover; border-radius:6px; background:var(--stone); }
 
   .toast{
     position:fixed; bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px); left:50%;
@@ -1355,6 +1402,30 @@
   <a href="#" class="pd-link" id="linkTodosProyectos">📋 Ver resumen</a>
   <div id="proyectosList">
     <div class="loading">Cargando proyectos…</div>
+  </div>
+</section>
+
+<!-- ===================== VISTA: CLIENTES ===================== -->
+<section class="view" id="view-clientes">
+  <div class="leads-header">
+    <h2>Clientes</h2>
+  </div>
+  <div class="clientes-buscador">
+    <input type="search" id="clientesBuscar" placeholder="Buscar por nombre o teléfono" autocomplete="off">
+  </div>
+  <div class="clientes-contador" id="clientesContador"></div>
+  <div id="clientesLista">
+    <div class="loading">Cargando clientes…</div>
+  </div>
+</section>
+
+<!-- ===================== VISTA: FICHA DE UN CLIENTE ===================== -->
+<section class="view" id="view-cliente-detalle">
+  <div class="presu-wrap">
+    <button class="volver-btn" id="btnVolverCliente">← Volver a Clientes</button>
+    <div id="clienteDetalleContenido">
+      <div class="loading">Cargando…</div>
+    </div>
   </div>
 </section>
 
@@ -1838,6 +1909,10 @@
     <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 12h6M9 16h6"/></svg>
     Leads
   </button>
+  <button class="nav-more-item" data-view="clientes" id="navMoreClientes">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0"/><path d="M16 4.5a3.5 3.5 0 010 7"/><path d="M18.5 14a6 6 0 013 6"/></svg>
+    Clientes
+  </button>
   <button class="nav-more-item" data-view="presupuestador">
     <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h8M8 14h3M8 18h3M15 14h1M15 18h1"/></svg>
     Presupuesto
@@ -1866,6 +1941,7 @@
     <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M9 15l2 2 4-4"/></svg>
     Finanzas
   </button>
+  <div class="nav-more-version" id="panelVersion"></div>
 </div>
 
 <!-- ===================== SHEET: ELEGIR PROYECTO (Ingresos / Gastos) ===================== -->
@@ -1888,6 +1964,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
+  const VERSION_PANEL = 'v2.1 · 29 nov 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -2479,6 +2556,9 @@
   document.getElementById('headerPerfilCerrar').addEventListener('click', cerrarSesion);
 
   function aplicarRestriccionesDePermisos(){
+    // Clientes: solo quien gestiona leads o hace presupuestos (un instalador no ve la cartera de clientes).
+    const itemClientes = document.getElementById('navMoreClientes');
+    if(itemClientes) itemClientes.style.display = (tienePermiso('gestionar_leads') || tienePermiso('editar_presupuesto')) ? 'flex' : 'none';
     const itemAjustes = document.getElementById('headerPerfilAjustes');
     const puedeEditarAjustes = tienePermiso('editar_ajustes');
     const puedeGestionarUsuarios = tienePermiso('gestionar_usuarios');
@@ -2546,7 +2626,7 @@
   const toastEl = document.getElementById('toast');
 
   /* ---------- NAVEGACION ENTRE VISTAS ---------- */
-  const views = ['inicio','leads','presupuestador','facturacion','fotos','proyectos','proyectos-todos','proyecto-detalle','ajustes','equipo','dinero','informes','pendientes'];
+  const views = ['inicio','leads','clientes','cliente-detalle','presupuestador','facturacion','fotos','proyectos','proyectos-todos','proyecto-detalle','ajustes','equipo','dinero','informes','pendientes'];
   function irAVista(nombre, opts){
     opts = opts || {};
     views.forEach(v=>{
@@ -2573,6 +2653,7 @@
     if(nombre === 'proyectos-todos' && typeof cargarProyectosTodos === 'function') cargarProyectosTodos();
     if(nombre === 'ajustes' && typeof poblarFormularioAjustes === 'function') poblarFormularioAjustes();
     if(nombre === 'equipo' && typeof cargarVistaEquipo === 'function') cargarVistaEquipo();
+    if(nombre === 'clientes' && typeof cargarClientes === 'function') cargarClientes();
     if(nombre === 'presupuestador' && typeof proyectoEditandoId !== 'undefined'){
       proyectoEditandoId = null;
       leadPresupuestoId = null;
@@ -6636,6 +6717,266 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       toast('No se pudo guardar los ajustes. Revisa tu conexión e inténtalo de nuevo.');
     }
   }
+
+  // ===================== CLIENTES =====================
+  // Todo lo de un cliente (identificado por su móvil normalizado: clientes_suelos):
+  // sus leads, presupuestos en PDF, simulaciones, proyectos, cobros, gastos, fotos y pendientes.
+  // Solo lee: no cambia nada en la base. El dinero solo lo ve quien tiene permiso de finanzas.
+  let clientesDatos = null;
+  let clienteActivo = null;
+
+  function puedeVerDineroClientes(){ return tienePermiso('ver_finanzas') || tienePermiso('registrar_dinero'); }
+
+  function fechaCorta(iso){
+    if(!iso) return '';
+    const d = new Date(iso);
+    return isNaN(d) ? '' : d.toLocaleDateString('es-ES', { day:'numeric', month:'short', year:'numeric' });
+  }
+
+  async function cargarClientes(){
+    const lista = document.getElementById('clientesLista');
+    lista.innerHTML = '<div class="loading">Cargando clientes…</div>';
+    try{
+      const [clientes, leadsC, proyectosC, abonosC, gastosC, pdfsC, fotosC, pendientesC] = await Promise.all([
+        db.listar('clientes', {}, 'created_at.desc'),
+        db.listar('leads', {}, 'created_at.desc'),
+        db.listar('proyectos', {}, 'created_at.desc'),
+        db.listar('abonos', {}, 'fecha.desc'),
+        db.listar('gastos', {}, 'fecha.desc'),
+        db.listar('lead_pdf_historial', {}, 'created_at.desc'),
+        db.listar('fotos_obra', {}, 'created_at.desc'),
+        db.listar('pendientes', {}, 'created_at.desc')
+      ]);
+      clientesDatos = { clientes, leads: leadsC, proyectos: proyectosC, abonos: abonosC, gastos: gastosC, pdfs: pdfsC, fotos: fotosC, pendientes: pendientesC };
+      renderClientes();
+    } catch(err){
+      lista.innerHTML = '<div class="empty"><h3>No se pudo cargar</h3><p>' + escapeHtml(err.message || 'Revisa tu conexión e inténtalo de nuevo.') + '</p></div>';
+    }
+  }
+
+  // Junta todo lo de un cliente y calcula sus cifras.
+  function resumenCliente(c){
+    const d = clientesDatos;
+    const leadsC = d.leads.filter(l => l.cliente_id === c.id);
+    const proyectosC = d.proyectos.filter(p => p.cliente_id === c.id);
+    const nombresProyectos = new Set(proyectosC.map(p => p.nombre));
+    const idsLeads = new Set(leadsC.map(l => l.id));
+    const abonosC = d.abonos.filter(a => nombresProyectos.has(a.proyecto));
+    const gastosC = d.gastos.filter(g => nombresProyectos.has(g.proyecto));
+    const facturado = proyectosC.filter(p => ESTADOS_QUE_CUENTAN_INGRESO.includes(p.estado)).reduce((t, p) => t + (parseFloat(p.ingreso) || 0), 0);
+    const cobrado = abonosC.reduce((t, a) => t + (parseFloat(a.monto) || 0), 0);
+    const gastado = gastosC.reduce((t, g) => t + (parseFloat(g.importe) || 0), 0);
+    const fechas = [c.created_at]
+      .concat(leadsC.map(l => l.created_at), leadsC.map(l => l.presupuesto_enviado_at), leadsC.map(l => l.enlace_enviado_at))
+      .concat(proyectosC.map(p => p.created_at), proyectosC.map(p => p.ultima_actividad_at), abonosC.map(a => a.created_at))
+      .filter(Boolean).sort();
+    const primerLead = leadsC.slice().sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))[0];
+    const nombre = (c.nombre && c.nombre !== '(no indicado)') ? c.nombre
+      : ((leadsC.find(l => l.nombre && l.nombre !== '(no indicado)') || {}).nombre || (proyectosC.find(p => p.cliente) || {}).cliente || '');
+    return {
+      nombre, leads: leadsC, proyectos: proyectosC, abonos: abonosC, gastos: gastosC,
+      pdfs: d.pdfs.filter(h => idsLeads.has(h.lead_id)),
+      fotos: d.fotos.filter(f => nombresProyectos.has(f.proyecto)),
+      pendientes: d.pendientes.filter(x => nombresProyectos.has(x.proyecto)),
+      facturado, cobrado, gastado, debe: Math.max(0, facturado - cobrado),
+      ultimo: fechas[fechas.length - 1] || c.created_at,
+      origen: primerLead ? primerLead.formulario : null
+    };
+  }
+
+  function renderClientes(){
+    const lista = document.getElementById('clientesLista');
+    if(!clientesDatos) return;
+    const texto = (document.getElementById('clientesBuscar').value || '').trim().toLowerCase();
+    const digitos = texto.replace(/\D/g, '');
+    const filas = clientesDatos.clientes.map(c => ({ c, r: resumenCliente(c) }))
+      .filter(({ c, r }) => !texto
+        || r.nombre.toLowerCase().includes(texto)
+        || (digitos && (c.telefono_normalizado || '').includes(digitos)))
+      .sort((a, b) => String(b.r.ultimo).localeCompare(String(a.r.ultimo)));
+    document.getElementById('clientesContador').textContent =
+      filas.length + (filas.length === 1 ? ' cliente' : ' clientes') + (texto ? ' encontrados' : '');
+    if(!filas.length){
+      lista.innerHTML = '<div class="empty"><h3>' + (texto ? 'Sin resultados' : 'Aún no hay clientes') + '</h3><p>'
+        + (texto ? 'Prueba con otro nombre o teléfono.' : 'Cada lead o proyecto con teléfono crea su cliente solo.') + '</p></div>';
+      return;
+    }
+    const dinero = puedeVerDineroClientes();
+    lista.innerHTML = filas.map(({ c, r }) => `
+      <div class="cliente-card" data-id="${escapeHtml(c.id)}">
+        <div class="cliente-card-fila">
+          <span class="cliente-card-nombre">${escapeHtml(r.nombre) || '(sin nombre)'}</span>
+          <span class="cliente-card-fecha">${fechaCorta(r.ultimo)}</span>
+        </div>
+        <div class="cliente-card-meta">${escapeHtml(c.telefono || '')} · ${r.leads.length} ${r.leads.length === 1 ? 'lead' : 'leads'} · ${r.proyectos.length} ${r.proyectos.length === 1 ? 'obra' : 'obras'}${r.origen ? ' · llegó por ' + escapeHtml(r.origen) : ''}</div>
+        ${dinero && r.debe > 0 ? `<div class="cliente-card-debe">Pendiente de cobro: ${euros(r.debe)}</div>` : ''}
+      </div>
+    `).join('');
+    lista.querySelectorAll('.cliente-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const c = clientesDatos.clientes.find(x => String(x.id) === card.dataset.id);
+        if(c) abrirCliente(c);
+      });
+    });
+  }
+
+  function abrirCliente(c){
+    clienteActivo = c;
+    irAVista('cliente-detalle');
+    renderClienteDetalle(c);
+  }
+
+  function renderClienteDetalle(c){
+    const cont = document.getElementById('clienteDetalleContenido');
+    const r = resumenCliente(c);
+    const dinero = puedeVerDineroClientes();
+    const wa = normalizarTelefonoWhatsapp(c.telefono);
+    const nombreTxt = escapeHtml(r.nombre) || '(sin nombre)';
+
+    const datos = [
+      `<div class="cliente-dato"><div class="cliente-dato-num">${r.leads.length}</div><div class="cliente-dato-etiqueta">Leads (presupuestos pedidos)</div></div>`,
+      `<div class="cliente-dato"><div class="cliente-dato-num">${r.proyectos.length}</div><div class="cliente-dato-etiqueta">Obras</div></div>`
+    ];
+    if(dinero){
+      datos.push(
+        `<div class="cliente-dato"><div class="cliente-dato-num">${euros(r.facturado)}</div><div class="cliente-dato-etiqueta">Facturado (obras en curso o hechas)</div></div>`,
+        `<div class="cliente-dato"><div class="cliente-dato-num">${euros(r.cobrado)}</div><div class="cliente-dato-etiqueta">Cobrado</div></div>`,
+        `<div class="cliente-dato"><div class="cliente-dato-num ${r.debe > 0 ? 'rojo' : ''}">${euros(r.debe)}</div><div class="cliente-dato-etiqueta">Pendiente de cobro</div></div>`,
+        `<div class="cliente-dato"><div class="cliente-dato-num">${euros(r.gastado)}</div><div class="cliente-dato-etiqueta">Gastos de sus obras</div></div>`
+      );
+    }
+
+    const filasLeads = r.leads.map(l => `
+      <div class="cliente-fila">
+        <div class="cliente-fila-texto">
+          <div>${escapeHtml(l.formulario)} · <b>${escapeHtml(l.estado || '')}</b></div>
+          <div class="cliente-fila-sub">${fechaCorta(l.created_at)}${l.material ? ' · ' + escapeHtml(l.material) : ''}${l.metros_cuadrados ? ' · ' + escapeHtml(String(l.metros_cuadrados)) + ' m²' : ''}${l.zona ? ' · ' + escapeHtml(l.zona) : ''}</div>
+        </div>
+        <button type="button" class="cliente-fila-ir" data-lead="${l.id}">Ver</button>
+      </div>`).join('');
+
+    const pdfsTodos = r.pdfs.map(h => ({ fecha: h.created_at, url: h.pdf_url, texto: 'Presupuesto del lead' }))
+      .concat(r.proyectos.filter(p => p.pdf_url).map(p => ({ fecha: p.created_at, url: p.pdf_url, texto: 'Presupuesto de ' + (p.nombre || 'la obra') })))
+      .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+    const filasPdfs = pdfsTodos.map(h => `
+      <div class="cliente-fila">
+        <div class="cliente-fila-texto"><div>${escapeHtml(h.texto)}</div><div class="cliente-fila-sub">${fechaCorta(h.fecha)}</div></div>
+        <a class="cliente-fila-ir" href="${escapeHtml(h.url)}" target="_blank" rel="noopener">Ver PDF</a>
+      </div>`).join('');
+
+    const sims = r.leads.filter(l => l.foto_url);
+    const filasSims = sims.map(l => `
+      <div class="cliente-sim">
+        <img src="${escapeHtml(l.foto_url)}" alt="Foto del cliente" loading="lazy">
+        ${l.foto_resultado_url ? `<img src="${escapeHtml(l.foto_resultado_url)}" alt="Simulación" loading="lazy">` : '<div class="cliente-fila-sub" style="width:50%; align-self:center;">Simulación aún no hecha</div>'}
+      </div>
+      ${l.resultado_token ? `<div class="cliente-fila"><div class="cliente-fila-sub">${l.enlace_enviado_at ? 'Enlace enviado el ' + fechaCorta(l.enlace_enviado_at) : 'Enlace aún no enviado'}</div><a class="cliente-fila-ir" href="simulacion.html?id=${encodeURIComponent(l.resultado_token)}" target="_blank" rel="noopener">Abrir</a></div>` : ''}`).join('');
+
+    const filasProyectos = r.proyectos.map(p => {
+      const cobradoP = r.abonos.filter(a => a.proyecto === p.nombre).reduce((t, a) => t + (parseFloat(a.monto) || 0), 0);
+      const fotosP = r.fotos.filter(f => f.proyecto === p.nombre).length;
+      const pendP = r.pendientes.filter(x => x.proyecto === p.nombre && !x.resuelto).length;
+      return `
+      <div class="cliente-fila">
+        <div class="cliente-fila-texto">
+          <div>${escapeHtml(p.nombre || 'Obra')} · <b>${escapeHtml(ESTADO_PROYECTO_LABEL[p.estado] || p.estado || '')}</b></div>
+          <div class="cliente-fila-sub">${escapeHtml(p.tipo_suelo || '')}${p.metros_cuadrados ? ' · ' + p.metros_cuadrados + ' m²' : ''}${dinero ? ' · ' + euros(parseFloat(p.ingreso) || 0) + ' (cobrado ' + euros(cobradoP) + ')' : ''} · ${fotosP} fotos · ${pendP} pendientes</div>
+        </div>
+        <button type="button" class="cliente-fila-ir" data-proyecto="${p.id}">Abrir</button>
+      </div>`;
+    }).join('');
+
+    const seccion = (titulo, filas, vacio) => `
+      <div class="cliente-seccion">
+        <div class="proy-detalle-seccion-titulo">${titulo}</div>
+        ${filas || `<div class="cliente-vacio">${vacio}</div>`}
+      </div>`;
+
+    cont.innerHTML = `
+      <div class="presu-header">
+        <h2>${nombreTxt}</h2>
+        <p>${escapeHtml(c.telefono || '')}${r.origen ? ' · llegó por ' + escapeHtml(r.origen) : ''} · cliente desde ${fechaCorta(c.created_at)}</p>
+      </div>
+      <div class="cliente-acciones">
+        ${wa ? `<a class="cliente-btn" href="https://wa.me/${wa}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
+        ${c.telefono ? `<a class="cliente-btn" href="tel:${escapeHtml(String(c.telefono).replace(/[^\d+]/g, ''))}">📞 Llamar</a>` : ''}
+        ${tienePermiso('editar_presupuesto') ? '<button type="button" class="cliente-btn principal" id="clienteNuevoPresupuesto">🧮 Nuevo presupuesto</button>' : ''}
+      </div>
+      <div class="cliente-resumen">${datos.join('')}</div>
+      <div class="cliente-seccion">
+        <div class="proy-detalle-seccion-titulo">Línea de tiempo</div>
+        <div id="clienteLineaTiempo"><div class="loading">Cargando…</div></div>
+      </div>
+      ${seccion('Leads', filasLeads, 'Sin leads.')}
+      ${seccion('Presupuestos en PDF', filasPdfs, 'Sin presupuestos en PDF.')}
+      ${seccion('Proyectos', filasProyectos, 'Aún no hay obras con este cliente.')}
+      ${sims.length ? seccion('Simulaciones', filasSims, '') : ''}
+    `;
+
+    cont.querySelectorAll('[data-lead]').forEach(b => b.addEventListener('click', () => verLeadEnLista(parseInt(b.dataset.lead, 10))));
+    cont.querySelectorAll('[data-proyecto]').forEach(b => b.addEventListener('click', () => {
+      const p = r.proyectos.find(x => String(x.id) === b.dataset.proyecto);
+      if(p) abrirProyectoDetalle(p);
+    }));
+    const btnNuevo = document.getElementById('clienteNuevoPresupuesto');
+    if(btnNuevo) btnNuevo.addEventListener('click', () => {
+      crearPresupuestoDesdeLead({ id: null, nombre: r.nombre, telefono: c.telefono, formulario: '' });
+    });
+
+    cargarLineaTiempoCliente(c, r);
+  }
+
+  // Línea de tiempo: lo de sus leads y cobros más lo que registra cada obra (proyecto_historial).
+  async function cargarLineaTiempoCliente(c, r){
+    const eventos = [];
+    r.leads.forEach(l => {
+      eventos.push({ fecha: l.created_at, icono: HISTORIAL_ICONO_LEAD[l.formulario] || '📝', texto: 'Lead: ' + l.formulario });
+      if(l.presupuesto_enviado_at) eventos.push({ fecha: l.presupuesto_enviado_at, icono: '📤', texto: 'Presupuesto enviado' });
+      if(l.enlace_enviado_at) eventos.push({ fecha: l.enlace_enviado_at, icono: '🖼️', texto: 'Simulación enviada' });
+    });
+    r.pdfs.forEach(h => eventos.push({ fecha: h.created_at, icono: '📄', texto: 'PDF de presupuesto guardado' }));
+    if(puedeVerDineroClientes()) r.abonos.forEach(a => eventos.push({ fecha: a.fecha || a.created_at, icono: '💶', texto: 'Cobro de ' + euros(parseFloat(a.monto) || 0) + (a.proyecto ? ' · ' + a.proyecto : '') }));
+    try{
+      const historiales = await Promise.all(r.proyectos.map(p => db.listar('proyecto_historial', { proyecto: p.nombre }, 'created_at.desc').catch(() => [])));
+      historiales.forEach((lista, i) => lista.forEach(h => eventos.push({ fecha: h.created_at, icono: '🏗️', texto: h.concepto + ' · ' + r.proyectos[i].nombre })));
+    } catch(err){ /* si falla, se enseña lo demás */ }
+    if(clienteActivo !== c) return; // ya se abrió otro cliente
+    const cont = document.getElementById('clienteLineaTiempo');
+    if(!cont) return;
+    eventos.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+    cont.innerHTML = eventos.length ? eventos.slice(0, 60).map(e => `
+      <div class="historial-cliente-item">
+        <span class="historial-cliente-icono">${e.icono}</span>
+        <div class="historial-cliente-texto">
+          <div class="historial-cliente-concepto">${escapeHtml(e.texto)}</div>
+          <div class="historial-cliente-meta">${fechaCorta(e.fecha)}</div>
+        </div>
+      </div>`).join('') : '<div class="cliente-vacio">Sin movimientos todavía.</div>';
+  }
+
+  // Abre Leads y lleva la vista hasta la tarjeta de ese lead.
+  function verLeadEnLista(id){
+    irAVista('leads');
+    let intentos = 0;
+    const buscar = () => {
+      const card = document.querySelector('.lead-card[data-id="' + id + '"]');
+      if(card){
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.style.outline = '2px solid var(--ocre)';
+        setTimeout(() => { card.style.outline = ''; }, 2500);
+      } else if(++intentos < 15){
+        setTimeout(buscar, 200);
+      } else {
+        toast('No lo veo en la lista: revisa el filtro de Leads.');
+      }
+    };
+    buscar();
+  }
+
+  document.getElementById('clientesBuscar').addEventListener('input', renderClientes);
+  document.getElementById('btnVolverCliente').addEventListener('click', () => { try{ history.back(); } catch(err){ irAVista('clientes'); } });
+  document.getElementById('panelVersion').textContent = 'Panel ' + VERSION_PANEL;
+
 
   // ===================== VISTA EQUIPO (usuarios y roles) =====================
   let equipoTabActiva = 'usuarios';
