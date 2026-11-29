@@ -55,7 +55,7 @@ Las bases comunes están en PLATAFORMA.md (copia de la maestra de Carloswxht/Aut
 ## Hecho
 - Migración a `autonomialab-db` (28 nov 2026): carpeta, tablas, funciones seguras y Edge Function `archivos-giralda`; web y panel adaptados; precios por defecto de mercado en Ajustes; seguridad probada (sin sesión, sin rol, instalador con pocos permisos, inyección).
 - Simulador manual con Gemini (28 nov).
-- Tarea A, presupuestador ↔ leads (28 nov, PR #3): al crear o guardar un proyecto, el presupuesto queda en un lead (el de origen si se abrió desde un lead; si no, el último lead abierto de ese teléfono; si no, uno nuevo «Presupuestador»), en «Presupuesto enviado» con su fecha y con su PDF en `lead_pdf_historial`; lead y proyecto, mismo cliente. Los leads «Presupuestador» también pasan a «Reenviar presupuesto» a los 3 días.
+- Tarea A, presupuestador ↔ leads (28 nov, PR #3, fusionado el 29 nov): al crear o guardar un proyecto, el presupuesto queda en un lead (el de origen si se abrió desde un lead; si no, el último lead abierto de ese teléfono; si no, uno nuevo «Presupuestador»), en «Presupuesto enviado» con su fecha y con su PDF en `lead_pdf_historial`; lead y proyecto, mismo cliente. Los leads «Presupuestador» también pasan a «Reenviar presupuesto» a los 3 días.
 - GitHub Pages activado con `sueloslagiralda.es`; DNS pasado de Cloudflare a DonDominio (28 nov, propagándose).
 - Bases comunes (PR #1) y gremio `suelos` (PR #2, 28 nov): `comun` y carpeta aplicados en la base, Edge Function `archivos-suelos` desplegada, web con `*_suelos`; comprobado en la base real (alta, lead, slug equivocado rechazado, Ajustes desde `comun`, cliente enlazado, funciones viejas sin permiso).
 
@@ -78,7 +78,8 @@ Las bases comunes están en PLATAFORMA.md (copia de la maestra de Carloswxht/Aut
 - Quitar «Suelos la Giralda» de la lista de «No tocar» (su base antigua queda parada como respaldo).
 - Añadir `https://sueloslagiralda.es/**` a las Redirect URLs de Supabase.
 
-## Dónde lo dejamos (28 nov 2026)
-- Esperando a que el DNS de `sueloslagiralda.es` deje de apuntar a Cloudflare (comprobar con dnschecker.org: tipo A debe dar 185.199.x.x; luego `sueloslagiralda.es/CLAUDE.md?x=N`). Cuando llegue: HTTPS en GitHub Pages, Carlos se registra en el panel con `backupwxht@gmail.com` y se le marca dueño en `suelos.miembros_suelos`, y Redirect URLs.
-- Gremio `suelos` en marcha en la base; PR #2 fusionado.
-- Carlos registrado en el panel nuevo (`backupwxht@gmail.com`, usuario 34) y marcado como dueño (único) el 28 nov; ya entra y funciona (por `http://` mientras llega el certificado).
+## Dónde lo dejamos (29 nov 2026)
+- Web y panel funcionando desde GitHub por `http://sueloslagiralda.es`; falta que GitHub emita el certificado HTTPS (DNS comprobado correcto) y marcar «Enforce HTTPS».
+- Carlos es dueño del panel nuevo (`backupwxht@gmail.com`, usuario 34) y ya lo usa.
+- PR #1 (bases), #2 (gremio `suelos`) y #3 (presupuestador ↔ leads) fusionados.
+- Idea en estudio, sin decidir: «comentarios» con etiqueta por cliente (estilo contact center), juntando el historial del proyecto (automático), los pendientes (notas con etiqueta) y el historial del cliente (por móvil), con «próximo paso» en Inicio. Necesitaría una tabla nueva en la carpeta `suelos`.
