@@ -112,6 +112,7 @@
     background:var(--oak-deep); color:var(--stone-light);
   }
   .btn-primary:hover{background:var(--walnut); transform:translateY(-1px);}
+  .quiz-panel-dark .btn-primary:hover{background:var(--ocre); color:var(--walnut);}
   .btn-ghost{
     border-color:#CFC5B5; color:var(--stone-light);
   }
@@ -480,6 +481,9 @@
   .quiz-panel-dark .lead-status-error{ color:#E39288; }
   .quiz-panel-dark .quiz-result h3{ color:var(--stone-light); }
   .quiz-panel-dark .quiz-result p{ color:#B9AE9B; }
+  .quiz-consent{ display:flex; align-items:flex-start; gap:10px; margin:2px 0 14px; font-size:0.8rem; line-height:1.45; cursor:pointer; text-align:left; }
+  .quiz-consent input{ width:18px; height:18px; flex-shrink:0; margin-top:1px; accent-color:var(--ocre); }
+  .quiz-consent a{ color:inherit; text-decoration:underline; }
   .quiz-panel-dark .quiz-field label{
     display:block; font-family:'IBM Plex Mono',monospace; font-size:0.72rem; letter-spacing:0.06em;
     text-transform:uppercase; color:#B9AE9B; margin-bottom:8px;
@@ -956,7 +960,7 @@
         <div class="dot"></div>
         <div>
           <h4>Zona de trabajo</h4>
-          <p>Sevilla capital y área metropolitana.</p>
+          <p>Sevilla y los pueblos a menos de una hora.</p>
         </div>
       </div>
       <div class="contact-item">
@@ -1086,7 +1090,7 @@
     <div class="footer-grid">
       <div>
         <div class="footer-brand">Suelos <span class="footer-brand-giralda">La Giralda</span></div>
-        <p>Instalación de tarima, laminado y vinilo / SPC en Sevilla y provincia. Sin obra y sin escombros.</p>
+        <p>Instalación de tarima, laminado y vinilo / SPC en Sevilla y los pueblos a menos de una hora. Sin obra y sin escombros.</p>
       </div>
       <div>
         <h5>Servicios</h5>
@@ -1113,7 +1117,7 @@
     </div>
     <div class="footer-bottom">
       <span>© 2026 Suelos La Giralda · Autónomo dado de alta · Seguro de responsabilidad civil</span>
-      <span>50% al reservar, resto al finalizar · Sevilla, España</span>
+      <span>50% al reservar, resto al finalizar · Sevilla, España · <a href="legal.html">Aviso legal y privacidad</a></span>
     </div>
   </div>
 </footer>
@@ -1358,6 +1362,10 @@
           <label>WhatsApp</label>
           <input type="tel" id="pTelefono" placeholder="600 000 000">
         </div>
+        <label class="quiz-consent">
+          <input type="checkbox" id="pAcepto">
+          <span>He leído y acepto la <a href="legal.html#privacidad" target="_blank" rel="noopener">política de privacidad</a>. Usaremos tus datos solo para responder a tu solicitud.</span>
+        </label>
         <button type="button" class="btn btn-primary" id="pEnviar" style="width:100%; justify-content:center; border:none;">Solicitar presupuesto</button>
         <p id="pStatus" style="font-size:0.82rem; text-align:center; min-height:18px; margin-top:10px;"></p>
         <div id="pCtaExtra"></div>
@@ -1371,6 +1379,11 @@
         const statusEl = document.getElementById('pStatus');
         if(!telefono){
           statusEl.textContent = 'Por favor, indica tu WhatsApp.';
+          statusEl.className = 'lead-status-error';
+          return;
+        }
+        if(!document.getElementById('pAcepto').checked){
+          statusEl.textContent = 'Para enviarlo, marca la casilla de la política de privacidad.';
           statusEl.className = 'lead-status-error';
           return;
         }
@@ -1434,6 +1447,10 @@
           <label>Teléfono</label>
           <input type="tel" id="cTelefono" placeholder="600 000 000">
         </div>
+        <label class="quiz-consent">
+          <input type="checkbox" id="cAcepto">
+          <span>He leído y acepto la <a href="legal.html#privacidad" target="_blank" rel="noopener">política de privacidad</a>. Usaremos tus datos solo para responder a tu solicitud.</span>
+        </label>
         <button type="button" class="btn btn-primary" id="cEnviar" style="width:100%; justify-content:center; border:none;">Solicitar visita técnica</button>
         <p id="cStatus" style="font-size:0.82rem; text-align:center; min-height:18px; margin-top:10px;"></p>
         <div id="cCtaExtra"></div>
@@ -1447,6 +1464,11 @@
         const statusEl = document.getElementById('cStatus');
         if(!nombre || !telefono){
           statusEl.textContent = 'Por favor, indica al menos tu nombre y teléfono.';
+          statusEl.className = 'lead-status-error';
+          return;
+        }
+        if(!document.getElementById('cAcepto').checked){
+          statusEl.textContent = 'Para enviarlo, marca la casilla de la política de privacidad.';
           statusEl.className = 'lead-status-error';
           return;
         }
