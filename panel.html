@@ -2033,7 +2033,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.3 · 29 nov 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.4 · 30 nov 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -2449,7 +2449,7 @@
       <div class="auth-gate-switch">¿No tienes cuenta? <button type="button" id="authIrRegistro">Crear cuenta</button></div>
     `;
     document.getElementById('authBtnLogin').addEventListener('click', async ()=>{
-      const email = document.getElementById('authEmail').value.trim();
+      const email = leerCorreo('authEmail');
       const password = document.getElementById('authPassword').value;
       const errorEl = document.getElementById('authErrorLogin');
       errorEl.innerHTML = '';
@@ -2468,6 +2468,17 @@
     document.getElementById('authIrRecuperar').addEventListener('click', mostrarRecuperar);
   }
 
+  // El dictado a veces añade espacios o un punto al final del correo («…@gmail.com.»): se quitan antes de mandarlo.
+  function limpiarCorreo(texto){
+    return String(texto || '').replace(/\s+/g, '').replace(/[.,;:]+$/, '').toLowerCase();
+  }
+  function leerCorreo(id){
+    const campo = document.getElementById(id);
+    const limpio = limpiarCorreo(campo.value);
+    campo.value = limpio;
+    return limpio;
+  }
+
   function mostrarRecuperar(){
     mostrarGate();
     const card = document.getElementById('authGateCard');
@@ -2483,7 +2494,7 @@
       <div class="auth-gate-switch">¿Ya te acordaste? <button type="button" id="authIrLoginDesdeRecuperar">Iniciar sesión</button></div>
     `;
     document.getElementById('authBtnRecuperar').addEventListener('click', async ()=>{
-      const email = document.getElementById('recuperarEmail').value.trim();
+      const email = leerCorreo('recuperarEmail');
       const errorEl = document.getElementById('authErrorRecuperar');
       const btn = document.getElementById('authBtnRecuperar');
       errorEl.innerHTML = '';
@@ -2579,7 +2590,7 @@
     `;
     document.getElementById('authBtnRegistro').addEventListener('click', async ()=>{
       const nombre = document.getElementById('regNombre').value.trim();
-      const email = document.getElementById('regEmail').value.trim();
+      const email = leerCorreo('regEmail');
       const password = document.getElementById('regPassword').value;
       const password2 = document.getElementById('regPassword2').value;
       const errorEl = document.getElementById('authErrorRegistro');
