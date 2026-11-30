@@ -15,7 +15,7 @@ Las bases comunes están en PLATAFORMA.md (copia de la maestra de Carloswxht/Aut
 - **Honestidad:** nunca mostrar un material donde no puede funcionar (p. ej. laminado en un baño). Vale para recomendaciones, simulaciones, textos e imágenes.
 
 ## Pantallas
-- `index.html`: portada, asesor de suelo (cuestionario), presupuesto, servicios, proceso, visita técnica, quiénes somos, antes/después, opiniones y preguntas. Los formularios crean leads. Las fotos de materiales van dentro del archivo en base64 (por eso pesa ~860 KB).
+- `index.html`: portada, asesor de suelo (cuestionario), presupuesto, servicios, proceso, visita técnica, quiénes somos, por qué elegirnos y preguntas. (El «antes y después» y las opiniones se retiraron el 30 nov porque no eran reales: guardados en `archivo/secciones-retiradas/`; volver a ponerlos solo con fotos de obras y reseñas reales de Carlos.) Los formularios crean leads. Las fotos de materiales van dentro del archivo en base64 (por eso pesa ~860 KB).
 - `simulador.html`: el cliente sube una foto de su habitación y deja su WhatsApp; se crea un lead «Simulador».
 - `simulacion.html?id=<código>`: el cliente ve su antes y después. Lleva `noindex`: dejarlo así.
 - `panel.html` (instalable como app: `manifest.json`, `service-worker.js`, `icons/`): entrar / registrarse / recuperar contraseña, Inicio, Leads, Presupuestador (PDF para el cliente e interno con margen), Proyectos y su ficha, Dinero (ingresos y gastos), Facturación e Informes, Fotos de obra, Pendientes, Ajustes (precios y márgenes) y Equipo (usuarios y roles con permisos).
@@ -70,6 +70,7 @@ Las bases comunes están en PLATAFORMA.md (copia de la maestra de Carloswxht/Aut
 - Seguridad: hechos el 30 nov la 2FA de GitHub (Authenticator, códigos de recuperación descargados; falta apuntarlos en papel) y el cambio de contraseña de DonDominio. También el 30 nov: Authenticator (TOTP) en DonDominio y «Bloqueo de modificaciones» del dominio activado. La renovación del dominio sigue en **Manual** (Carlos no quiso la automática): tarea programada que le avisa el 30 ago 2027 para revisarla.
 - Tarea C (limpieza). (La B, Open Graph, hecha el 30 nov.)
 - Enlace de reseña de Google (`[ENLACE PENDIENTE]`; Carlos aún no tiene ficha de Google Business, 30 nov) e iframe de avisos con URL de ejemplo (`tu-dominio-ia-partner`).
+- **Revisión de la web para clientes (30 nov):** retiradas las reseñas inventadas y el «antes y después» sin fotos, y las promesas de plazo («en un día», «en horas», «esa misma tarde»; Carlos: ni una habitación se garantiza en un día; el plazo se da en la visita). Falta antes de enseñarla: aviso legal, política de privacidad y casilla de «acepto» en los formularios de la portada (necesita nombre y NIF del titular), y que Carlos confirme: garantía de 10 años, seguro de responsabilidad civil y alta de autónomo, «equipo propio, no subcontratado», que el correo info@sueloslagiralda.es existe, y la zona (Sevilla y área metropolitana o provincia). Pendiente también: reseñas reales (ficha de Google Business) y fotos de obras propias.
 - Copias de seguridad y plan Pro: según las bases (Fase 5).
 
 ## Revisión contra las bases (28 nov; corregida y aplicada)
