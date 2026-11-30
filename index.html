@@ -406,6 +406,13 @@
   .compare-label.l{left:10px;}
   .compare-label.r{right:10px;}
   .gallery-caption{padding:16px 18px;}
+  .ejemplo-sim{ max-width:440px; margin:0 auto; }
+  .ejemplo-sim .compare{ aspect-ratio:761/1000; border-radius:4px; box-shadow:var(--shadow); }
+  .ejemplo-sim .compare .before{ background:url(img/ejemplo-simulacion.jpg) center/cover no-repeat; }
+  .ejemplo-sim .compare .before::after{ display:none; }
+  .ejemplo-sim .compare .after{ background:url(img/ejemplo-ahora.jpg) center/cover no-repeat; }
+  .ejemplo-sim-nota{ text-align:center; font-size:0.8rem; color:var(--walnut-soft); margin:12px 0 18px; }
+  .ejemplo-sim-cta{ display:flex; justify-content:center; }
   .gallery-caption h4{font-size:0.98rem; margin-bottom:4px;}
   .gallery-caption p{font-size:0.84rem; color:var(--walnut-soft);}
 
@@ -911,6 +918,30 @@
         </div>
         <p class="service-note">Disponible en varios tonos y acabados — te los mostramos en la visita.</p>
       </div>
+    </div>
+  </div>
+</section>
+
+<div class="plank-seam"></div>
+
+<section class="section" id="ejemplo-simulador">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">Simulador de foto</div>
+      <h2>¿Cómo quedaría tu suelo? Míralo antes de decidir.</h2>
+      <p>Mándanos una foto de tu habitación y te enviamos por WhatsApp cómo quedaría con el suelo nuevo. Gratis y sin compromiso.</p>
+    </div>
+    <div class="ejemplo-sim">
+      <div class="compare" data-compare>
+        <div class="before" role="img" aria-label="La misma habitación con tarima laminada de roble (simulación)"></div>
+        <div class="after" role="img" aria-label="Habitación con su suelo actual de baldosa blanca y negra"></div>
+        <div class="divider"></div>
+        <div class="handle">⇔</div>
+        <div class="compare-label l">Ahora</div>
+        <div class="compare-label r">Simulación</div>
+      </div>
+      <p class="ejemplo-sim-nota">Ejemplo de simulación: arrastra la línea para comparar. Es una imagen orientativa; el resultado real depende del material y del tono elegidos.</p>
+      <div class="ejemplo-sim-cta"><a class="btn btn-primary" href="simulador.html">Probar con mi foto</a></div>
     </div>
   </div>
 </section>
