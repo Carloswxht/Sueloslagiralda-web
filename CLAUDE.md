@@ -64,7 +64,7 @@ Las bases comunes están en PLATAFORMA.md (copia de la maestra de Carloswxht/Aut
 
 ## Pendiente
 - La cuenta que Carlos creó por error en la base antigua (`backupwxht@gmail.com`) se queda allí; no borrar sin su permiso.
-- Seguridad: hechos el 30 nov la 2FA de GitHub (Authenticator, códigos de recuperación descargados; falta apuntarlos en papel) y el cambio de contraseña de DonDominio. Siguiente: 2FA en DonDominio y bloqueo de transferencia del dominio.
+- Seguridad: hechos el 30 nov la 2FA de GitHub (Authenticator, códigos de recuperación descargados; falta apuntarlos en papel) y el cambio de contraseña de DonDominio. También el 30 nov: Authenticator (TOTP) en DonDominio y «Bloqueo de modificaciones» del dominio activado. La renovación del dominio sigue en **Manual** (Carlos no quiso la automática): tarea programada que le avisa el 30 ago 2027 para revisarla.
 - Tareas B (etiquetas Open Graph) y C (limpieza).
 - Enlace de reseña de Google (`[ENLACE PENDIENTE]`), iframe de avisos con URL de ejemplo (`tu-dominio-ia-partner`), número de versión visible en cada entrega, y quitar espacios y puntos finales de los correos en los formularios del panel.
 - Copias de seguridad y plan Pro: según las bases (Fase 5).
