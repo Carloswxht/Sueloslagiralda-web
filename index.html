@@ -1174,6 +1174,14 @@
   });
 
   // Compare slider (before/after)
+  // Mensaje de WhatsApp ya escrito tras pedir presupuesto o visita: así se sabe quién escribe y para qué.
+  function saludoWhatsapp(nombre, resto){
+    const n = (nombre || '').trim();
+    return n && n !== '(no indicado)'
+      ? 'Hola, soy ' + n + '. ' + resto.charAt(0).toUpperCase() + resto.slice(1)
+      : 'Hola, ' + resto;
+  }
+
   document.querySelectorAll('[data-compare]').forEach(el=>{
     const after = el.querySelector('.after');
     const divider = el.querySelector('.divider');
@@ -1432,9 +1440,12 @@
         if(ok){
           btn.style.display = 'none';
           document.getElementById('pBack3').style.display = 'none';
+          const materialMin = pData.materialText ? pData.materialText.charAt(0).toLowerCase() + pData.materialText.slice(1) : '';
+          const detalle = [materialMin, pData.m2 ? 'unos ' + pData.m2 + ' m²' : ''].filter(Boolean).join(', ');
+          const mensaje = saludoWhatsapp(nombre, 'acabo de pedir un presupuesto en la web' + (detalle ? ' (' + detalle + ')' : '') + ' y quería comentar algo: ');
           document.getElementById('pCtaExtra').innerHTML = `
             <p class="quiz-note" style="text-align:center; margin-top:14px;">¿Quieres contarnos algo mientras tanto?</p>
-            <a href="https://wa.me/34605288673" class="btn btn-wa" style="width:100%; justify-content:center; margin-top:8px;">💬 Escríbenos por WhatsApp</a>
+            <a href="https://wa.me/34605288673?text=${encodeURIComponent(mensaje)}" class="btn btn-wa" style="width:100%; justify-content:center; margin-top:8px;">💬 Escríbenos por WhatsApp</a>
           `;
         }
       });
@@ -1512,9 +1523,10 @@
         if(ok){
           btn.style.display = 'none';
           document.getElementById('cBack1').style.display = 'none';
+          const mensaje = saludoWhatsapp(nombre, 'acabo de pedir una visita técnica en la web' + (cData.zona && !/^\(/.test(cData.zona) ? ' (zona: ' + cData.zona + ')' : '') + ' y quería comentar algo: ');
           document.getElementById('cCtaExtra').innerHTML = `
             <p class="quiz-note" style="text-align:center; margin-top:14px;">¿Quieres contarnos algo mientras tanto?</p>
-            <a href="https://wa.me/34605288673" class="btn btn-wa" style="width:100%; justify-content:center; margin-top:8px;">💬 Escríbenos por WhatsApp</a>
+            <a href="https://wa.me/34605288673?text=${encodeURIComponent(mensaje)}" class="btn btn-wa" style="width:100%; justify-content:center; margin-top:8px;">💬 Escríbenos por WhatsApp</a>
           `;
         }
       });
