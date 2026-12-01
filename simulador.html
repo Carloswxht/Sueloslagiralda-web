@@ -132,13 +132,14 @@
   .drop-zone-text{ font-weight:600; margin-bottom:4px; }
   .drop-zone-hint{ font-size:0.82rem; color:var(--walnut-soft); }
   #simFotoInput, #simCamaraInput{ display:none; }
-  .foto-botones{ display:flex; flex-direction:column; gap:10px; margin-top:16px; }
-  .foto-boton{
-    display:flex; align-items:center; justify-content:center; gap:8px; width:100%;
-    padding:14px 16px; border-radius:2px; font-family:'Work Sans',sans-serif; font-size:0.95rem; font-weight:600; cursor:pointer;
+  .drop-zone-opciones{ display:flex; gap:10px; margin-top:18px; }
+  .drop-zone-opcion{
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 8px;
+    border-radius:2px; border:1px solid var(--line); background:var(--card); cursor:pointer;
+    font-family:'Work Sans',sans-serif; font-size:0.86rem; font-weight:600; color:var(--walnut);
   }
-  .foto-boton.principal{ background:var(--oak-deep); color:var(--stone-light); border:none; }
-  .foto-boton.secundario{ background:transparent; color:var(--walnut); border:1px solid var(--line); }
+  .drop-zone-opcion span{ font-size:1.5rem; line-height:1; }
+  .drop-zone-opcion.principal{ background:var(--oak-deep); border-color:var(--oak-deep); color:var(--stone-light); }
 
   .sim-preview{ position:relative; border-radius:6px; overflow:hidden; margin-bottom:18px; }
   .sim-preview img{ width:100%; display:block; max-height:340px; object-fit:cover; }
@@ -333,13 +334,12 @@
       <div class="sim-step-label">Paso 1 de 3</div>
       <h2 class="sim-step-title">Sube una foto de tu salón</h2>
       <div class="drop-zone" id="simDropZone">
-        <div class="drop-zone-icon">📷</div>
-        <div class="drop-zone-text">Haz una foto o elige una de tu galería</div>
+        <div class="drop-zone-text">Sube una foto de tu suelo</div>
         <div class="drop-zone-hint">Cuanto más despejado se vea el suelo, mejor sale la simulación.</div>
-      </div>
-      <div class="foto-botones">
-        <button type="button" class="foto-boton principal" id="simBtnCamara">📷 Hacer una foto ahora</button>
-        <button type="button" class="foto-boton secundario" id="simBtnGaleria">🖼️ Elegir de la galería</button>
+        <div class="drop-zone-opciones">
+          <button type="button" class="drop-zone-opcion principal" id="simBtnCamara"><span>📷</span>Hacer foto</button>
+          <button type="button" class="drop-zone-opcion" id="simBtnGaleria"><span>🖼️</span>Galería</button>
+        </div>
       </div>
       <input type="file" id="simCamaraInput" accept="image/*" capture="environment">
       <input type="file" id="simFotoInput" accept="image/*">
@@ -348,8 +348,8 @@
     const input = document.getElementById('simFotoInput');
     const camara = document.getElementById('simCamaraInput');
     dropZone.addEventListener('click', ()=> input.click());
-    document.getElementById('simBtnGaleria').addEventListener('click', ()=> input.click());
-    document.getElementById('simBtnCamara').addEventListener('click', ()=> camara.click());
+    document.getElementById('simBtnGaleria').addEventListener('click', (e)=>{ e.stopPropagation(); input.click(); });
+    document.getElementById('simBtnCamara').addEventListener('click', (e)=>{ e.stopPropagation(); camara.click(); });
     const alElegir = (origen)=>{
       const file = origen.files[0];
       if(!file) return;
