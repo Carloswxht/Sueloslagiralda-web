@@ -2049,7 +2049,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.8 · 1 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.9 · 1 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -2727,6 +2727,15 @@
 
   /* ---------- NAVEGACION ENTRE VISTAS ---------- */
   const views = ['inicio','leads','clientes','cliente-detalle','presupuestador','facturacion','fotos','proyectos','proyectos-todos','proyecto-detalle','ajustes','equipo','dinero','informes','pendientes'];
+  // Al volver al panel desde otra app, refrescar lo que más cambia (leads e Inicio).
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.visibilityState !== 'visible' || !sesionActual) return;
+    const activa = document.querySelector('.view.active');
+    const id = activa ? activa.id.replace('view-', '') : '';
+    if(id === 'leads' && typeof cargarLeads === 'function') cargarLeads();
+    if(id === 'inicio' && typeof cargarInicioFeed === 'function') cargarInicioFeed();
+  });
+
   function irAVista(nombre, opts){
     opts = opts || {};
     views.forEach(v=>{
@@ -2740,7 +2749,7 @@
     if(typeof cerrarProyFiltro === 'function') cerrarProyFiltro();
     refreshBtn.style.display = (nombre === 'leads') ? 'flex' : 'none';
     window.scrollTo(0,0);
-    if(nombre === 'leads' && !leadsCargados) cargarLeads();
+    if(nombre === 'leads') cargarLeads(); // siempre: así salen los leads que han entrado mientras el panel estaba abierto
     if(nombre === 'informes' && typeof gastosCargados !== 'undefined' && !gastosCargados) cargarGastos();
     if(nombre === 'informes' && typeof cargarMovimientos === 'function') cargarMovimientos();
     if(nombre === 'fotos'){
@@ -4841,7 +4850,7 @@
       const nombresConPendientes = new Set(proyectosConPendientes.map(p => p.nombre));
 
       // 2) Leads que necesitan algo tuyo (se les venció el plazo de enviar o de responder)
-      const leadsAtencion = leadsTodos.filter(l => l.estado === 'Revisar' || l.estado === 'Reenviar presupuesto');
+      const leadsAtencion = leadsTodos.filter(l => l.estado === 'Nuevo' || l.estado === 'Revisar' || l.estado === 'Reenviar presupuesto');
 
       // 3) El resto de proyectos activos, con los más urgentes primero
       const ORDEN_ESTADO_URGENCIA = { urgente:0, enviar_pdf:1, creado:2, espera:3, en_proceso:4 };
@@ -4871,14 +4880,14 @@
         `).join('');
       }
       if(leadsAtencion.length){
-        html += '<div class="inicio-feed-titulo">Leads por resolver</div>';
+        html += '<div class="inicio-feed-titulo">Leads nuevos y por resolver</div>';
         html += leadsAtencion.map(l => `
           <div class="inicio-card atencion" data-goto="leads">
             <div class="inicio-card-info">
               <span class="inicio-card-nombre">${escapeHtml(l.nombre) || '(sin nombre)'}</span>
-              <span class="inicio-card-detalle">${l.formulario || ''}</span>
+              <span class="inicio-card-detalle">${escapeHtml(l.formulario || '')}${l.created_at ? ' · ' + escapeHtml(fechaCorta(l.created_at)) : ''}</span>
             </div>
-            <span class="inicio-card-tag" style="background:#F5DBD8; color:var(--red);">${l.estado}</span>
+            <span class="inicio-card-tag" style="${l.estado === 'Nuevo' ? 'background:#F6E7C4; color:#7A5A12;' : 'background:#F5DBD8; color:var(--red);'}">${escapeHtml(l.estado)}</span>
           </div>
         `).join('');
       }
