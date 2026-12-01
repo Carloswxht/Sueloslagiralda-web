@@ -617,7 +617,6 @@
   }
   .lead-simulacion-ia-btn:disabled{ opacity:0.6; }
   .lead-simulacion-ia-btn.secundario{ background:transparent; color:var(--azulejo); border:none; padding:2px 0; font-family:'Work Sans',sans-serif; font-size:0.8rem; font-weight:500; text-decoration:underline; text-underline-offset:2px; align-self:center; }
-  .lead-simulacion-aviso{ font-family:'Work Sans',sans-serif; font-size:0.78rem; line-height:1.35; color:var(--walnut-soft); margin:-2px 0 0; }
   .lead-simulacion-separador{
     text-align:center; font-size:0.72rem; color:var(--walnut-soft);
     text-transform:uppercase; letter-spacing:0.05em; margin:2px 0 10px;
@@ -2050,7 +2049,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.13 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.14 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -2856,7 +2855,6 @@
           <option value="tarima de madera maciza">Tarima de madera maciza</option>
           <option value="tarima exterior WPC">Tarima exterior WPC</option>
         </select>
-        <p class="lead-simulacion-aviso">⚠️ Baño, cocina o terraza: elige vinílica o exterior.</p>
         <button type="button" class="lead-simulacion-ia-btn lead-simulacion-compartir" data-lead-id="${idLead}">📤 Enviar a Gemini (foto + instrucción)</button>
         <button type="button" class="lead-simulacion-ia-btn secundario" data-lead-id="${idLead}">¿No funciona? Copiar instrucción y abrir Gemini</button>
       </div>
