@@ -2050,7 +2050,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.11 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.12 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -3908,6 +3908,33 @@
     }
   }
 
+  // La foto que mandó el cliente en el simulador pasa sola a las fotos de su obra (como «antes»).
+  // Solo la foto real: la simulación no se copia, para no mezclar imágenes hechas con IA con fotos de obra.
+  async function copiarFotosClienteAObra(nombreProyecto, lead){
+    try{
+      const tel = normalizarTelefono((pTelefonoCliente.value || '').trim() || (lead && lead.telefono) || '');
+      if(!tel) return 0;
+      const proyectos = await db.listar('proyectos', { nombre: nombreProyecto }, 'created_at.desc', 1);
+      const proyecto = proyectos[0];
+      if(!proyecto) return 0;
+      const todos = await db.listar('leads', {}, 'created_at.desc');
+      const urls = [...new Set(todos.filter(l => l.foto_url && normalizarTelefono(l.telefono) === tel).map(l => l.foto_url))];
+      if(!urls.length) return 0;
+      const yaEstan = new Set((await db.listar('fotos_obra', { proyecto_id: proyecto.id })).map(f => f.url));
+      let n = 0;
+      for(const url of urls){
+        if(yaEstan.has(url)) continue;
+        await db.crear('fotos_obra', { proyecto_id: proyecto.id, url });
+        n++;
+      }
+      if(n && typeof fotosObraCargadas !== 'undefined') fotosObraCargadas = false;
+      return n;
+    } catch(err){
+      console.warn('copiarFotosClienteAObra', err.codigo || err.message);
+      return 0;
+    }
+  }
+
   function actualizarBotonCrearProyecto(){
     document.getElementById('btnCrearProyecto').textContent = proyectoEditandoId ? '💾 Guardar cambios' : '✅ Crear proyecto';
   }
@@ -4005,7 +4032,9 @@
       );
       if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[nombreProyecto];
       const leadEnlazado = await enlazarLeadPresupuesto(d, pdfUrl);
-      const textoLead = leadEnlazado ? ` Lead: ${leadEnlazado.nombre || 'sin nombre'} → «Presupuesto enviado».` : '';
+      const fotosCopiadas = await copiarFotosClienteAObra(nombreProyecto, leadEnlazado);
+      const textoLead = (leadEnlazado ? ` Lead: ${leadEnlazado.nombre || 'sin nombre'} → «Presupuesto enviado».` : '')
+        + (fotosCopiadas ? ` Su foto del simulador queda en las fotos de la obra.` : '');
       toast((proyectoEditandoId ? `Cambios guardados en "${nombreProyecto}", con su nuevo PDF.` : `Proyecto "${nombreProyecto}" creado, con su PDF.`) + textoLead);
       proyectoEditandoId = null;
       leadPresupuestoId = null;
