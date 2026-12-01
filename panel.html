@@ -2049,7 +2049,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.9 · 1 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.10 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -4359,6 +4359,14 @@
   }
 
   /* ---------- PROYECTOS ---------- */
+  // Mismos colores que las etiquetas de estado de Proyectos (urgente en rojo, etc.), para Inicio.
+  const ESTILO_ESTADO_PROYECTO = {
+    urgente:'background:var(--red); color:#fff;', enviar_pdf:'background:#E3DCF0; color:#5B3E8A;',
+    en_proceso:'background:#DCE8F0; color:#2F5A73;', finalizado:'background:#DCEEDD; color:#2C6B3F;',
+    cancelado:'background:#F5DBD8; color:var(--red);', espera:'background:#FBEFD3; color:#8A6A1E;',
+    rechazado:'background:#F0DCE4; color:#8A2F4E;', creado:'background:var(--stone); color:var(--walnut-soft);'
+  };
+  function estiloEstadoProyecto(estado){ return ESTILO_ESTADO_PROYECTO[estado] || 'background:var(--stone); color:var(--walnut-soft);'; }
   const ESTADO_PROYECTO_LABEL = { enviar_pdf:'Enviar PDF', urgente:'Urgente', creado:'Creado', en_proceso:'En proceso', finalizado:'Finalizado', cancelado:'Cancelado', espera:'En espera', rechazado:'Rechazado' };
   const ESTADOS_QUE_CUENTAN_INGRESO = ['en_proceso','finalizado'];
   let proyectosVista = [];
@@ -4752,7 +4760,7 @@
             <span class="inicio-card-nombre">${escapeHtml(p.nombre)}</span>
             <span class="inicio-card-detalle">${escapeHtml(p.direccion) || p.tipo_suelo || 'Ver detalle'}</span>
           </div>
-          <span class="inicio-card-tag" style="background:var(--stone); color:var(--walnut-soft);">${ESTADO_PROYECTO_LABEL[p.estado] || p.estado}</span>
+          <span class="inicio-card-tag" style="${estiloEstadoProyecto(p.estado)}">${ESTADO_PROYECTO_LABEL[p.estado] || p.estado}</span>
         </div>
         <div class="inicio-obra-pendientes" id="inicioPendientes-${p.id}"><div class="loading" style="padding:8px 4px;">Cargando pendientes…</div></div>
         <div class="dinero-panel-row">
@@ -4875,7 +4883,7 @@
               <span class="inicio-card-nombre">${escapeHtml(p.nombre)}</span>
               <span class="inicio-card-detalle">${conteoPendientes[p.nombre]} pendiente${conteoPendientes[p.nombre] === 1 ? '' : 's'} por resolver</span>
             </div>
-            <span class="inicio-card-tag" style="background:#F5DBD8; color:var(--red);">${ESTADO_PROYECTO_LABEL[p.estado] || p.estado}</span>
+            <span class="inicio-card-tag" style="${estiloEstadoProyecto(p.estado)}">${ESTADO_PROYECTO_LABEL[p.estado] || p.estado}</span>
           </div>
         `).join('');
       }
@@ -4894,12 +4902,12 @@
       if(restoProyectos.length){
         html += '<div class="inicio-feed-titulo">Resto de proyectos activos</div>';
         html += restoProyectos.map(p => `
-          <div class="inicio-card" data-goto="proyectos">
+          <div class="inicio-card${p.estado === 'urgente' ? ' atencion' : ''}" data-goto="proyectos">
             <div class="inicio-card-info">
               <span class="inicio-card-nombre">${escapeHtml(p.nombre)}</span>
               <span class="inicio-card-detalle">${p.tipo_suelo || 'Sin especificar'}</span>
             </div>
-            <span class="inicio-card-tag" style="background:var(--stone); color:var(--walnut-soft);">${ESTADO_PROYECTO_LABEL[p.estado] || p.estado}</span>
+            <span class="inicio-card-tag" style="${estiloEstadoProyecto(p.estado)}">${ESTADO_PROYECTO_LABEL[p.estado] || p.estado}</span>
           </div>
         `).join('');
       }
@@ -6025,7 +6033,7 @@
               <span class="inicio-card-nombre">${escapeHtml(p.nombre)}</span>
               <span class="inicio-card-detalle">${escapeHtml(textoFechasObra(p))}${p.tipo_suelo ? ' · ' + escapeHtml(p.tipo_suelo) : ''}</span>
             </div>
-            <span class="inicio-card-tag" style="background:var(--stone); color:var(--walnut-soft);">${ESTADO_PROYECTO_LABEL[p.estado] || escapeHtml(p.estado)}</span>
+            <span class="inicio-card-tag" style="${estiloEstadoProyecto(p.estado)}">${ESTADO_PROYECTO_LABEL[p.estado] || escapeHtml(p.estado)}</span>
           </div>`).join('');
     }
     const bloque = document.createElement('div');
