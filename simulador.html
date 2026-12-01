@@ -208,6 +208,8 @@
   .sim-exito-icon{ font-size:2.6rem; margin-bottom:14px; }
   .sim-exito h3{ font-size:1.3rem; margin-bottom:10px; }
   .sim-exito p{ color:var(--walnut-soft); margin-bottom:6px; }
+  .sim-exito .sim-exito-wa-texto{ margin-top:18px; color:var(--walnut); font-weight:600; }
+  .sim-exito-wa{ width:100%; justify-content:center; margin-top:8px; }
 
   /* ---------- SEGUIMIENTO: un solo bloque, tres caminos ---------- */
   .sim-avance-eyebrow{
@@ -492,6 +494,13 @@
     });
   }
 
+  // Mensaje de WhatsApp ya escrito al terminar: así Carlos sabe quién escribe y que espera su simulación.
+  function mensajeWhatsappSimulacion(){
+    const n = (simNombreValor || '').trim();
+    return n ? 'Hola, soy ' + n + '. Acabo de mandar una foto para la simulación de mi suelo y quería comentar algo: '
+             : 'Hola, acabo de mandar una foto para la simulación de mi suelo y quería comentar algo: ';
+  }
+
   function renderPasoExito(){
     window.scrollTo({ top: 0, behavior: 'smooth' });
     mostrarTituloHero(false);
@@ -502,18 +511,13 @@
         <div class="sim-exito-icon">🏡</div>
         <h3>¡Recibido!</h3>
         <p>En menos de 24h te enviamos por WhatsApp el enlace con la simulación de tu suelo, lista para ver.</p>
+        <p class="sim-exito-wa-texto">¿Quieres contarnos algo mientras tanto?</p>
+        <a href="https://wa.me/34605288673?text=${encodeURIComponent(mensajeWhatsappSimulacion())}" class="btn btn-wa sim-exito-wa" target="_blank" rel="noopener">💬 Escríbenos por WhatsApp</a>
       </div>
     `;
     document.getElementById('simLinks').innerHTML = `
       <div class="sim-avance-eyebrow">Mientras tanto</div>
       <div class="sim-avance-bloque">
-        <a href="index.html#asesor" class="sim-avance-fila sim-avance-principal">
-          <div class="sim-avance-texto">
-            <span class="sim-avance-pregunta">¿Aún tienes dudas de qué suelo elegir?</span>
-            <span class="sim-avance-sub">Resuélvelo en 1 minuto con nuestro Asesor de Suelo en línea, totalmente gratuito.</span>
-          </div>
-          <span class="sim-avance-flecha">→</span>
-        </a>
         <a href="index.html#presupuesto" class="sim-avance-fila">
           <div class="sim-avance-texto">
             <span class="sim-avance-pregunta">¿Quieres saber cuánto te costaría?</span>
