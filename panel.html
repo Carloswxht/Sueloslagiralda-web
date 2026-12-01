@@ -616,8 +616,8 @@
     cursor:pointer;
   }
   .lead-simulacion-ia-btn:disabled{ opacity:0.6; }
-  .lead-simulacion-ia-btn.secundario{ background:transparent; color:var(--azulejo); border:1px solid var(--azulejo); }
-  .lead-simulacion-pasos{ font-family:'Work Sans',sans-serif; font-size:0.76rem; line-height:1.4; color:var(--walnut-soft); margin:2px 0 0; }
+  .lead-simulacion-ia-btn.secundario{ background:transparent; color:var(--azulejo); border:none; padding:2px 0; font-family:'Work Sans',sans-serif; font-size:0.8rem; font-weight:500; text-decoration:underline; text-underline-offset:2px; align-self:center; }
+  .lead-simulacion-aviso{ font-family:'Work Sans',sans-serif; font-size:0.78rem; line-height:1.35; color:var(--walnut-soft); margin:-2px 0 0; }
   .lead-simulacion-separador{
     text-align:center; font-size:0.72rem; color:var(--walnut-soft);
     text-transform:uppercase; letter-spacing:0.05em; margin:2px 0 10px;
@@ -2050,7 +2050,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.12 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.13 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -2856,9 +2856,9 @@
           <option value="tarima de madera maciza">Tarima de madera maciza</option>
           <option value="tarima exterior WPC">Tarima exterior WPC</option>
         </select>
+        <p class="lead-simulacion-aviso">⚠️ Baño, cocina o terraza: elige vinílica o exterior.</p>
         <button type="button" class="lead-simulacion-ia-btn lead-simulacion-compartir" data-lead-id="${idLead}">📤 Enviar a Gemini (foto + instrucción)</button>
-        <button type="button" class="lead-simulacion-ia-btn secundario" data-lead-id="${idLead}">📋 Solo copiar instrucción y abrir Gemini</button>
-        <p class="lead-simulacion-pasos">1. Toca «Enviar a Gemini» y elige <b>Gemini</b> en el menú de compartir: la foto va adjunta. Si el texto no aparece, mantén el dedo en la caja de escribir y toca Pegar (ya está copiado) · 2. Cuando Gemini termine, guarda la imagen · 3. Sube aquí el resultado.<br>Elige un material que sirva para esa estancia: nada de laminado en baños, cocinas o zonas con agua.</p>
+        <button type="button" class="lead-simulacion-ia-btn secundario" data-lead-id="${idLead}">¿No funciona? Copiar instrucción y abrir Gemini</button>
       </div>
     ` : '';
     return `
@@ -2900,7 +2900,7 @@
     const copiado = navigator.clipboard ? navigator.clipboard.writeText(texto).then(()=>true, ()=>false) : Promise.resolve(false);
     if(!navigator.share || !navigator.canShare){
       await copiado;
-      toast('Este navegador no permite compartir fotos. Usa «Solo copiar instrucción y abrir Gemini».');
+      toast('Este navegador no permite compartir fotos. Usa «Copiar instrucción y abrir Gemini».');
       return;
     }
     const textoBoton = boton.textContent;
@@ -2915,7 +2915,7 @@
       await navigator.share({ files: [archivo], text: texto });
     } catch(err){
       if(err && err.name === 'AbortError'){ /* cerró el menú de compartir */ }
-      else toast('No se pudo compartir la foto. Usa «Solo copiar instrucción y abrir Gemini».');
+      else toast('No se pudo compartir la foto. Usa «Copiar instrucción y abrir Gemini».');
     } finally {
       boton.disabled = false; boton.textContent = textoBoton;
     }
