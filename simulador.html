@@ -131,14 +131,7 @@
   .drop-zone-icon{ font-size:2.2rem; margin-bottom:10px; }
   .drop-zone-text{ font-weight:600; margin-bottom:4px; }
   .drop-zone-hint{ font-size:0.82rem; color:var(--walnut-soft); }
-  #simFotoInput, #simCamaraInput{ display:none; }
-  .foto-botones{ display:flex; flex-direction:column; gap:10px; margin-top:16px; }
-  .foto-boton{
-    display:flex; align-items:center; justify-content:center; gap:8px; width:100%;
-    padding:14px 16px; border-radius:2px; font-family:'Work Sans',sans-serif; font-size:0.95rem; font-weight:600; cursor:pointer;
-  }
-  .foto-boton.principal{ background:var(--oak-deep); color:var(--stone-light); border:none; }
-  .foto-boton.secundario{ background:transparent; color:var(--walnut); border:1px solid var(--line); }
+  #simFotoInput{ display:none; }
 
   .sim-preview{ position:relative; border-radius:6px; overflow:hidden; margin-bottom:18px; }
   .sim-preview img{ width:100%; display:block; max-height:340px; object-fit:cover; }
@@ -334,24 +327,16 @@
       <h2 class="sim-step-title">Sube una foto de tu salón</h2>
       <div class="drop-zone" id="simDropZone">
         <div class="drop-zone-icon">📷</div>
-        <div class="drop-zone-text">Haz una foto o elige una de tu galería</div>
+        <div class="drop-zone-text">Toca para elegir una foto</div>
         <div class="drop-zone-hint">Cuanto más despejado se vea el suelo, mejor sale la simulación.</div>
       </div>
-      <div class="foto-botones">
-        <button type="button" class="foto-boton principal" id="simBtnCamara">📷 Hacer una foto ahora</button>
-        <button type="button" class="foto-boton secundario" id="simBtnGaleria">🖼️ Elegir de la galería</button>
-      </div>
-      <input type="file" id="simCamaraInput" accept="image/*" capture="environment">
       <input type="file" id="simFotoInput" accept="image/*">
     `;
     const dropZone = document.getElementById('simDropZone');
     const input = document.getElementById('simFotoInput');
-    const camara = document.getElementById('simCamaraInput');
     dropZone.addEventListener('click', ()=> input.click());
-    document.getElementById('simBtnGaleria').addEventListener('click', ()=> input.click());
-    document.getElementById('simBtnCamara').addEventListener('click', ()=> camara.click());
-    const alElegir = (origen)=>{
-      const file = origen.files[0];
+    input.addEventListener('change', ()=>{
+      const file = input.files[0];
       if(!file) return;
       const hint = dropZone.querySelector('.drop-zone-text');
       if(hint) hint.textContent = 'Cargando foto…';
@@ -366,9 +351,7 @@
           if(hint) hint.textContent = 'No se pudo leer esa foto, prueba con otra.';
         }
       );
-    };
-    input.addEventListener('change', ()=> alElegir(input));
-    camara.addEventListener('change', ()=> alElegir(camara));
+    });
   }
 
   // Lee la foto sin cargar el archivo original completo en memoria (que puede
