@@ -616,6 +616,7 @@
     cursor:pointer;
   }
   .lead-simulacion-ia-btn:disabled{ opacity:0.6; }
+  .lead-simulacion-ia-btn.secundario{ background:transparent; color:var(--azulejo); border:1px solid var(--azulejo); }
   .lead-simulacion-pasos{ font-family:'Work Sans',sans-serif; font-size:0.76rem; line-height:1.4; color:var(--walnut-soft); margin:2px 0 0; }
   .lead-simulacion-separador{
     text-align:center; font-size:0.72rem; color:var(--walnut-soft);
@@ -2049,7 +2050,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.10 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.11 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -2855,8 +2856,9 @@
           <option value="tarima de madera maciza">Tarima de madera maciza</option>
           <option value="tarima exterior WPC">Tarima exterior WPC</option>
         </select>
-        <button type="button" class="lead-simulacion-ia-btn" data-lead-id="${idLead}">📋 Copiar instrucción y abrir Gemini</button>
-        <p class="lead-simulacion-pasos">1. Descarga la foto del cliente · 2. En Gemini, adjúntala y pega la instrucción · 3. Sube aquí el resultado.<br>Elige un material que sirva para esa estancia: nada de laminado en baños, cocinas o zonas con agua.</p>
+        <button type="button" class="lead-simulacion-ia-btn lead-simulacion-compartir" data-lead-id="${idLead}">📤 Enviar a Gemini (foto + instrucción)</button>
+        <button type="button" class="lead-simulacion-ia-btn secundario" data-lead-id="${idLead}">📋 Solo copiar instrucción y abrir Gemini</button>
+        <p class="lead-simulacion-pasos">1. Toca «Enviar a Gemini» y elige <b>Gemini</b> en el menú de compartir: la foto va adjunta. Si el texto no aparece, mantén el dedo en la caja de escribir y toca Pegar (ya está copiado) · 2. Cuando Gemini termine, guarda la imagen · 3. Sube aquí el resultado.<br>Elige un material que sirva para esa estancia: nada de laminado en baños, cocinas o zonas con agua.</p>
       </div>
     ` : '';
     return `
@@ -2885,6 +2887,38 @@
   // Simulación manual: Carlos la hace él mismo en Gemini (sin coste y con trato directo con el cliente).
   function instruccionGemini(material){
     return `Reemplaza únicamente el suelo de esta fotografía por ${material}, manteniendo exactamente iguales las paredes, los muebles, la iluminación, la perspectiva y todo lo demás de la habitación. El resultado debe ser fotorrealista. El suelo nuevo debe llenar por completo el área visible de suelo, sin bordes, marcos ni márgenes en blanco.`;
+  }
+
+  // Abre el menú de compartir del móvil con la foto del cliente y la instrucción, para elegir Gemini.
+  // La instrucción también se copia, por si Gemini no recoge el texto compartido.
+  async function enviarAGemini(boton){
+    const leadId = boton.dataset.leadId;
+    const lead = (typeof leads !== 'undefined' ? leads : []).find(l => String(l.id) === String(leadId));
+    const selectMaterial = document.getElementById('materialIa' + leadId);
+    const texto = instruccionGemini(selectMaterial ? selectMaterial.value : 'tarima laminada');
+    if(!lead || !lead.foto_url){ toast('Este lead no tiene foto.'); return; }
+    const copiado = navigator.clipboard ? navigator.clipboard.writeText(texto).then(()=>true, ()=>false) : Promise.resolve(false);
+    if(!navigator.share || !navigator.canShare){
+      await copiado;
+      toast('Este navegador no permite compartir fotos. Usa «Solo copiar instrucción y abrir Gemini».');
+      return;
+    }
+    const textoBoton = boton.textContent;
+    boton.disabled = true; boton.textContent = 'Preparando la foto…';
+    try{
+      const res = await fetch(lead.foto_url);
+      if(!res.ok) throw new Error('foto');
+      const blob = await res.blob();
+      const archivo = new File([blob], 'foto-cliente.jpg', { type: blob.type || 'image/jpeg' });
+      await copiado;
+      if(!navigator.canShare({ files: [archivo] })) throw new Error('no-archivos');
+      await navigator.share({ files: [archivo], text: texto });
+    } catch(err){
+      if(err && err.name === 'AbortError'){ /* cerró el menú de compartir */ }
+      else toast('No se pudo compartir la foto. Usa «Solo copiar instrucción y abrir Gemini».');
+    } finally {
+      boton.disabled = false; boton.textContent = textoBoton;
+    }
   }
 
   async function subirFotoSimulada(leadId, archivo){
@@ -3195,7 +3229,11 @@
           }).catch(()=>{});
         });
       }
-      const btnGemini = card.querySelector('.lead-simulacion-ia-btn');
+      const btnCompartir = card.querySelector('.lead-simulacion-compartir');
+      if(btnCompartir){
+        btnCompartir.addEventListener('click', ()=> enviarAGemini(btnCompartir));
+      }
+      const btnGemini = card.querySelector('.lead-simulacion-ia-btn.secundario');
       if(btnGemini){
         btnGemini.addEventListener('click', async ()=>{
           const selectMaterial = document.getElementById('materialIa' + btnGemini.dataset.leadId);
