@@ -53,7 +53,9 @@
   .compare .before, .compare .after{ position:absolute; inset:0; background-size:cover; background-position:center; }
   .compare .after{ z-index:1; }
   .compare .before{ z-index:2; clip-path: inset(0 50% 0 0); background:var(--card); }
-  .compare .before-img{ position:absolute; inset:16px; background-size:cover; background-position:center; border-radius:2px; box-shadow:0 2px 8px rgba(42,33,24,0.18); }
+  .compare .before-img{ position:absolute; inset:0; background-size:cover; background-position:center; }
+  /* La forma del comparador sigue a la de la foto (alta si es del móvil), para no cortar el suelo. */
+  .compare.ajustada{ margin:0 auto; }
   .compare .divider{
     position:absolute; top:0; bottom:0; left:50%; width:3px; background:var(--stone-light);
     box-shadow:0 0 0 1px rgba(0,0,0,0.2); z-index:3;
@@ -161,6 +163,19 @@
       .replace(/"/g, '&quot;');
   }
 
+  // Da al comparador la misma forma que la foto (sin pasar del 72 % del alto de la pantalla).
+  function ajustarComparadorAFoto(el, url){
+    const img = new Image();
+    img.onload = ()=>{
+      if(!img.naturalWidth || !img.naturalHeight) return;
+      const proporcion = img.naturalWidth / img.naturalHeight;
+      el.style.aspectRatio = img.naturalWidth + ' / ' + img.naturalHeight;
+      el.style.maxWidth = 'calc(72vh * ' + proporcion.toFixed(4) + ')';
+      el.classList.add('ajustada');
+    };
+    img.src = url;
+  }
+
   function iniciarComparador(el){
     const before = el.querySelector('.before');
     const divider = el.querySelector('.divider');
@@ -259,7 +274,9 @@
         </div>
         <div class="sim-section-espacio"></div>
       `;
-      iniciarComparador(document.querySelector('[data-compare]'));
+      const comparador = document.querySelector('[data-compare]');
+      ajustarComparadorAFoto(comparador, lead.foto_resultado_url);
+      iniciarComparador(comparador);
     } catch(err){
       renderNoEncontrado();
     }
