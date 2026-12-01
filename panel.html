@@ -1678,6 +1678,10 @@
         <label>Presupuesto válido por <span class="opt">(días)</span></label>
         <input type="number" id="aValidezDias" placeholder="15" min="1">
       </div>
+      <div class="presu-group">
+        <label>Enlace para pedir reseñas en Google <span class="opt">(Google Business → «Pedir reseñas»)</span></label>
+        <input type="url" id="aEnlaceResenas" placeholder="https://g.page/r/.../review">
+      </div>
 
       <div class="presu-divider">Suelo — precios por defecto</div>
       <p class="presu-hint">Estos valores aparecerán ya rellenos cada vez que abras el Presupuestador, para no escribirlos cada vez.</p>
@@ -2045,7 +2049,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.6 · 30 nov 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.7 · 1 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -2808,6 +2812,12 @@
       'Ganado':'ganado', 'Perdido':'perdido', 'Presupuesto enviado':'presupuestado',
       'Revisar':'revisar', 'Reenviar presupuesto':'reenviar'
     }[estado] || 'nuevo';
+  }
+
+  // Mensaje de WhatsApp para pedir la reseña, con el enlace de Google guardado en Ajustes.
+  function textoPedirResena(){
+    const enlace = ajustesConfig && ajustesConfig.enlace_resenas;
+    return '¡Qué bueno! Si quieres ayudarnos, una reseña en Google nos vendría genial' + (enlace ? ': ' + enlace : '. ¡Gracias!');
   }
 
   function renderBloqueSimulacion(l){
@@ -4955,7 +4965,7 @@
 
     // Paso 2: ya se preguntó cómo le fue, falta pedir la reseña
     if(p.feedback_enviado_at && !p.resena_solicitada_at){
-      const mensajeResena = encodeURIComponent(`Qué bueno! Si quieres ayudarnos, una reseña en Google nos vendría genial: [ENLACE PENDIENTE]`);
+      const mensajeResena = encodeURIComponent(textoPedirResena());
       return `
         <div class="feedback-cuadro">
           <p class="feedback-cuadro-texto">Ya le preguntaste cómo le fue. Si te contestó bien, pídele la reseña:</p>
@@ -5036,7 +5046,7 @@
     }
 
     if(p.feedback_enviado_at){
-      const mensajeResena = encodeURIComponent(`Qué bueno! Si quieres ayudarnos, una reseña en Google nos vendría genial: [ENLACE PENDIENTE]`);
+      const mensajeResena = encodeURIComponent(textoPedirResena());
       return `
         <div class="proy-card-feedback">
           <p class="proy-card-feedback-texto">Ya le preguntaste cómo le fue. Si te contestó bien, pídele la reseña:</p>
@@ -7080,6 +7090,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     document.getElementById('aWeb').value = ajustesConfig.negocio_web || '';
     actualizarVistaPreviaWeb();
     document.getElementById('aValidezDias').value = ajustesConfig.validez_dias ?? 15;
+    document.getElementById('aEnlaceResenas').value = ajustesConfig.enlace_resenas || '';
     document.getElementById('aPrecioLaminada').value = ajustesConfig.precio_laminada ?? PRECIOS_DEFECTO.laminada;
     document.getElementById('aPrecioVinilicaLvt').value = ajustesConfig.precio_vinilica_lvt ?? PRECIOS_DEFECTO.vinilica_lvt;
     document.getElementById('aPrecioVinilicaSpc').value = ajustesConfig.precio_vinilica_spc ?? PRECIOS_DEFECTO.vinilica_spc;
@@ -7119,9 +7130,15 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       toast('⚠️ El margen no puede ser 100% o más (el precio quedaría infinito). Ajústalo antes de guardar.');
       return;
     }
+    const enlaceResenas = (document.getElementById('aEnlaceResenas').value || '').trim();
+    if(enlaceResenas && !/^https:\/\/\S+$/.test(enlaceResenas)){
+      toast('El enlace de reseñas debe empezar por https:// y no llevar espacios. Cópialo tal cual de Google Business.');
+      return;
+    }
     const payload = {
       responsable: document.getElementById('aResponsable').value.trim(),
       validez_dias: parseInt(document.getElementById('aValidezDias').value) || 15,
+      enlace_resenas: (document.getElementById('aEnlaceResenas').value || '').trim() || null,
       precio_laminada: parseFloat(document.getElementById('aPrecioLaminada').value) || 0,
       precio_vinilica_lvt: parseFloat(document.getElementById('aPrecioVinilicaLvt').value) || 0,
       precio_vinilica_spc: parseFloat(document.getElementById('aPrecioVinilicaSpc').value) || 0,
