@@ -132,6 +132,7 @@
   .drop-zone-text{ font-weight:600; margin-bottom:4px; }
   .drop-zone-hint{ font-size:0.82rem; color:var(--walnut-soft); }
   #simFotoInput, #simCamaraInput{ display:none; }
+  .sim-preview.sim-preview-compacta img{ max-height:200px; }
   .drop-zone-opciones{ display:flex; gap:10px; margin-top:18px; }
   .drop-zone-opcion{
     flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 8px;
@@ -412,6 +413,10 @@
     const opciones = ['Todavía lo estoy pensando', 'En los próximos meses', 'Lo antes posible'];
     card.innerHTML = `
       <div class="sim-step-label">Paso 2 de 3</div>
+      <div class="sim-preview sim-preview-compacta">
+        <img src="${simFotoDataUrl}" alt="Tu foto">
+        <button type="button" class="sim-preview-cambiar" id="simCambiarFotoTiempo">Cambiar foto</button>
+      </div>
       <h2 class="sim-step-title">¿Para cuándo te gustaría cambiarlo?</h2>
       ${opciones.map(op => `
         <button type="button" class="sim-opcion ${simPlazo === op ? 'activa' : ''}" data-plazo="${escapeHtml(op)}">
@@ -431,6 +436,7 @@
       });
     });
     document.getElementById('simVolverFoto').addEventListener('click', renderPasoFoto);
+    document.getElementById('simCambiarFotoTiempo').addEventListener('click', renderPasoFoto);
     document.getElementById('simContinuar').addEventListener('click', ()=>{
       const statusEl = document.getElementById('simStatus');
       if(!simPlazo){
