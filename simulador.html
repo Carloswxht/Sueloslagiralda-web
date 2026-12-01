@@ -132,7 +132,17 @@
   .drop-zone-text{ font-weight:600; margin-bottom:4px; }
   .drop-zone-hint{ font-size:0.82rem; color:var(--walnut-soft); }
   #simFotoInput, #simCamaraInput{ display:none; }
-  .sim-preview.sim-preview-compacta img{ max-height:200px; }
+  .sim-preview.sim-preview-compacta{ margin-bottom:14px; }
+  .sim-preview.sim-preview-compacta img{ max-height:190px; }
+  /* Pasos 2 y 3: menos espacio arriba para que el paso entre en una pantalla */
+  body.sim-pasos .sim-hero{ padding:16px 0 0; }
+  body.sim-pasos .sim-eyebrow{ margin-bottom:0; }
+  body.sim-pasos .sim-card{ margin-top:12px; padding-top:18px; }
+  .sim-pregunta .sim-step-title{ margin-bottom:12px; }
+  .sim-pregunta .sim-opcion{ padding:13px 15px; margin-bottom:8px; }
+  body.sim-pasos .sim-step-title{ margin-bottom:12px; }
+  body.sim-pasos .sim-group{ margin-bottom:10px; }
+  .sim-preview.sim-preview-mini img{ max-height:140px; }
   .drop-zone-opciones{ display:flex; gap:10px; margin-top:18px; }
   .drop-zone-opcion{
     flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 8px;
@@ -324,6 +334,7 @@
   }
 
   function mostrarTituloHero(mostrar){
+    document.body.classList.toggle('sim-pasos', !mostrar);
     const heroTitulo = document.getElementById('simHeroTitulo');
     if(heroTitulo) heroTitulo.style.display = mostrar ? '' : 'none';
   }
@@ -412,6 +423,7 @@
     const card = document.getElementById('simCard');
     const opciones = ['Todavía lo estoy pensando', 'En los próximos meses', 'Lo antes posible'];
     card.innerHTML = `
+      <div class="sim-pregunta">
       <div class="sim-step-label">Paso 2 de 3</div>
       <div class="sim-preview sim-preview-compacta">
         <img src="${simFotoDataUrl}" alt="Tu foto">
@@ -424,28 +436,18 @@
           <span>${escapeHtml(op)}</span>
         </button>
       `).join('')}
-      <button type="button" class="btn btn-primary sim-btn-enviar" id="simContinuar" style="margin-top:8px;">Continuar</button>
-      <p class="sim-status" id="simStatus"></p>
-      <button type="button" class="sim-back" id="simVolverFoto">← Elegir otra foto</button>
+      </div>
     `;
+    // Al elegir una opción se marca un momento y se pasa sola al paso 3 (sin botón «Continuar»).
     card.querySelectorAll('.sim-opcion').forEach(op=>{
       op.addEventListener('click', ()=>{
         card.querySelectorAll('.sim-opcion').forEach(o => o.classList.remove('activa'));
         op.classList.add('activa');
         simPlazo = op.dataset.plazo;
+        setTimeout(renderPasoDatos, 250);
       });
     });
-    document.getElementById('simVolverFoto').addEventListener('click', renderPasoFoto);
     document.getElementById('simCambiarFotoTiempo').addEventListener('click', renderPasoFoto);
-    document.getElementById('simContinuar').addEventListener('click', ()=>{
-      const statusEl = document.getElementById('simStatus');
-      if(!simPlazo){
-        statusEl.textContent = 'Elige una opción para continuar.';
-        statusEl.className = 'sim-status sim-status-error';
-        return;
-      }
-      renderPasoDatos();
-    });
   }
 
   function renderPasoDatos(){
@@ -454,7 +456,7 @@
     card.innerHTML = `
       <div class="sim-step-label">Paso 3 de 3</div>
       <h2 class="sim-step-title">¿A quién le enviamos la simulación?</h2>
-      <div class="sim-preview">
+      <div class="sim-preview sim-preview-compacta sim-preview-mini">
         <img src="${simFotoDataUrl}" alt="Foto de tu salón">
         <button type="button" class="sim-preview-cambiar" id="simCambiarFoto">Cambiar foto</button>
       </div>
