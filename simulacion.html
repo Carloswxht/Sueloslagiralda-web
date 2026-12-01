@@ -68,7 +68,7 @@
   }
   .compare-label{
     position:absolute; bottom:12px; font-family:'IBM Plex Mono',monospace; font-size:0.68rem;
-    padding:4px 9px; background:rgba(42,33,24,0.75); color:#fff; border-radius:2px;
+    padding:4px 9px; background:rgba(42,33,24,0.75); color:#fff; border-radius:2px; z-index:5;
   }
   .compare-label.l{left:12px;} .compare-label.r{right:12px;}
   .res-arrastra{ text-align:center; font-size:0.78rem; color:var(--walnut-soft); margin-top:10px; }
@@ -228,7 +228,7 @@
           <div class="res-hero">
             ${nombre ? `<p class="res-saludo">Hola ${escapeHtml(nombre)},</p>` : ''}
             <h1 class="res-titulo">Así quedaría tu <em>suelo nuevo</em></h1>
-            <p class="res-hint">Arrastra para comparar antes y después.</p>
+            <p class="res-hint">Arrastra la línea para comparar tu suelo de ahora con la simulación.</p>
           </div>
 
           <div class="compare" data-compare>
@@ -238,8 +238,8 @@
             <div class="after" style="background-image:url('${escapeHtml(lead.foto_resultado_url)}')"></div>
             <div class="divider"></div>
             <div class="handle">⇔</div>
-            <div class="compare-label l">Antes</div>
-            <div class="compare-label r">Después</div>
+            <div class="compare-label l">Ahora</div>
+            <div class="compare-label r">Simulación</div>
           </div>
           <p class="res-arrastra">👆 Desliza la línea para ver el cambio</p>
 
