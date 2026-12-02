@@ -464,6 +464,73 @@
   .avisos-push-activar{ flex:1; padding:10px 14px; border:none; border-radius:8px; background:var(--walnut,#2A2118); color:#F4EFE4; font-family:'Work Sans',sans-serif; font-size:0.86rem; font-weight:600; cursor:pointer; flex-shrink:0; }
   .avisos-push-activar.secundario{ background:transparent; color:var(--walnut); border:1px solid var(--line); }
   .avisos-push-luego{ padding:10px 14px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--walnut-soft); font-family:'Work Sans',sans-serif; font-size:0.86rem; cursor:pointer; }
+  /* ---------- AGENDA (v2.29) ---------- */
+  .inicio-acciones{ gap:8px; }
+  .inicio-accion{ padding:14px 4px !important; }
+  .agenda-wrap{ padding-top:20px; }
+  .agenda-cabecera{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
+  .agenda-cabecera h2{ font-family:'Fraunces',serif; font-size:1.28rem; margin:0; }
+  .agenda-modos{ display:flex; background:var(--stone,#E7E0D2); border-radius:20px; padding:3px; }
+  .agenda-modo{ border:none; background:transparent; padding:6px 14px; border-radius:16px; font-family:'Work Sans',sans-serif; font-size:0.82rem; font-weight:600; color:var(--walnut-soft); cursor:pointer; }
+  .agenda-modo.activo{ background:var(--card,#FBF8F1); color:var(--walnut); box-shadow:0 1px 2px rgba(0,0,0,0.08); }
+  .agenda-nav{ display:flex; align-items:center; gap:6px; margin-bottom:10px; }
+  .agenda-flecha{ width:36px; height:36px; border-radius:50%; border:1px solid var(--line); background:var(--card); font-size:1.2rem; color:var(--walnut); cursor:pointer; flex-shrink:0; }
+  .agenda-rango{ flex:1; text-align:center; font-family:'Work Sans',sans-serif; font-size:0.9rem; font-weight:600; color:var(--walnut); }
+  .agenda-hoy-btn{ border:1px solid var(--line); background:var(--card); border-radius:18px; padding:7px 12px; font-family:'Work Sans',sans-serif; font-size:0.8rem; font-weight:600; color:var(--walnut); cursor:pointer; }
+  .agenda-filtros{ display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; margin-bottom:10px; }
+  .agenda-filtros::-webkit-scrollbar{ display:none; }
+  .agenda-filtro{ flex-shrink:0; border:1px solid var(--line); background:var(--card); border-radius:18px; padding:6px 11px; font-family:'Work Sans',sans-serif; font-size:0.78rem; font-weight:600; color:var(--walnut-soft); cursor:pointer; }
+  .agenda-filtro.activo{ background:var(--walnut); border-color:var(--walnut); color:#fff; }
+  .agenda-nueva{ width:100%; padding:11px; border-radius:10px; border:1px dashed var(--line); background:var(--stone-light); font-family:'Work Sans',sans-serif; font-size:0.86rem; font-weight:600; color:var(--walnut); cursor:pointer; margin-bottom:14px; }
+  .agenda-nueva[hidden]{ display:none; }
+  .agenda-dia{ margin-bottom:14px; }
+  .agenda-dia-cab{ display:flex; align-items:center; gap:8px; font-family:'IBM Plex Mono',monospace; font-size:0.72rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--walnut-soft); margin:0 2px 6px; }
+  .agenda-dia.hoy .agenda-dia-cab{ color:var(--walnut); font-weight:600; }
+  .agenda-dia-hoy{ background:var(--ocre,#C0932E); color:#2A2118; border-radius:10px; padding:1px 7px; font-size:0.64rem; }
+  .agenda-vacio{ font-family:'Work Sans',sans-serif; font-size:0.78rem; color:#A89B88; margin:0 2px; }
+  .agenda-item{ display:flex; gap:10px; width:100%; overflow:hidden; box-sizing:border-box; text-align:left; background:var(--card,#FBF8F1); border:1px solid var(--line); border-left:4px solid #33544D; border-radius:10px; padding:10px 12px; margin-bottom:6px; cursor:pointer; font-family:'Work Sans',sans-serif; }
+  .agenda-item.obra{ border-left-color:var(--ocre,#C0932E); }
+  .agenda-item.paso{ border-left-color:#8A7B66; }
+  .agenda-item.paso.atrasado{ border-left-color:#B3261E; }
+  .agenda-item.hecha{ opacity:0.6; }
+  .agenda-item.cancelada{ opacity:0.5; }
+  .agenda-item.cancelada .agenda-item-titulo{ text-decoration:line-through; }
+  .agenda-item-hora{ flex-shrink:0; width:44px; font-family:'IBM Plex Mono',monospace; font-size:0.8rem; font-weight:600; color:var(--walnut); padding-top:1px; }
+  .agenda-item-cuerpo{ min-width:0; flex:1; }
+  .agenda-item-titulo{ font-size:0.88rem; font-weight:600; color:var(--walnut); }
+  .agenda-item-sub{ display:block; font-size:0.76rem; color:var(--walnut-soft); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .agenda-item-titulo{ display:block; }
+  .agenda-mes{ display:grid; grid-template-columns:repeat(7, 1fr); gap:3px; margin-bottom:14px; }
+  .agenda-mes-cab{ text-align:center; font-family:'IBM Plex Mono',monospace; font-size:0.66rem; color:var(--walnut-soft); padding:4px 0; }
+  .agenda-mes-dia{ aspect-ratio:1; border:1px solid var(--line); background:var(--card); border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding-top:5px; gap:4px; font-family:'Work Sans',sans-serif; font-size:0.8rem; color:var(--walnut); cursor:pointer; }
+  .agenda-mes-dia.fuera{ opacity:0.35; }
+  .agenda-mes-dia.hoy{ border-color:var(--ocre,#C0932E); border-width:2px; font-weight:700; }
+  .agenda-mes-dia.sel{ background:var(--walnut); color:#fff; }
+  .agenda-puntos{ display:flex; gap:3px; }
+  .agenda-punto{ width:6px; height:6px; border-radius:50%; background:#33544D; }
+  .agenda-punto.obra{ background:var(--ocre,#C0932E); }
+  .agenda-punto.paso{ background:#8A7B66; }
+  .agenda-hoy{ margin-bottom:18px; }
+  .agenda-hoy[hidden]{ display:none; }
+  .agenda-hoy-titulo{ display:flex; justify-content:space-between; align-items:baseline; font-family:'IBM Plex Mono',monospace; font-size:0.72rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--walnut-soft); margin:0 2px 8px; }
+  .agenda-hoy-titulo button{ border:none; background:none; font-family:'Work Sans',sans-serif; font-size:0.78rem; font-weight:600; color:var(--ocre,#A0720F); text-transform:none; letter-spacing:0; cursor:pointer; }
+  .cita-box label{ display:block; font-family:'Work Sans',sans-serif; font-size:0.8rem; font-weight:600; color:var(--walnut); margin-bottom:10px; }
+  .cita-box input, .cita-box select, .cita-box textarea{ display:block; margin-top:4px; font-family:'Work Sans',sans-serif; font-size:0.92rem; font-weight:400; padding:10px 11px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--walnut); width:100%; box-sizing:border-box; }
+  .cita-opc{ font-weight:400; color:var(--walnut-soft); }
+  .cita-fila{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .cita-tipos{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+  .cita-tipo{ border:1px solid var(--line); background:var(--stone-light); border-radius:18px; padding:7px 11px; font-family:'Work Sans',sans-serif; font-size:0.8rem; color:var(--walnut); cursor:pointer; }
+  .cita-tipo.activo{ background:var(--walnut); color:#fff; border-color:var(--walnut); }
+  .cita-etiqueta{ font-family:'Work Sans',sans-serif; font-size:0.8rem; font-weight:600; color:var(--walnut); margin-bottom:6px; }
+  .cita-asignados{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+  .cita-asignado{ border:1px solid var(--line); background:var(--stone-light); border-radius:18px; padding:7px 11px; font-family:'Work Sans',sans-serif; font-size:0.8rem; color:var(--walnut); cursor:pointer; }
+  .cita-asignado.activo{ background:#33544D; border-color:#33544D; color:#fff; }
+  .cita-acciones{ display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:4px 0 12px; }
+  .cita-acciones[hidden]{ display:none; }
+  .cita-accion{ display:flex; align-items:center; justify-content:center; padding:10px 6px; border-radius:8px; border:1px solid var(--line); background:var(--stone-light); font-family:'Work Sans',sans-serif; font-size:0.8rem; font-weight:600; color:var(--walnut); text-decoration:none; cursor:pointer; text-align:center; }
+  .cita-accion:first-child{ grid-column:1 / span 2; background:#25D366; border-color:#25D366; color:#fff; }
+  .cita-accion.peligro{ color:#B3261E; }
+  .cita-accion.inactivo{ opacity:0.35; pointer-events:none; }
   .barra-sin-red{ position:sticky; top:0; z-index:9; background:#5B4636; color:#F4EFE4; font-family:'Work Sans',sans-serif; font-size:0.8rem; font-weight:600; text-align:center; padding:8px 14px; }
   .barra-sin-red[hidden]{ display:none; }
   .auth-firma{ font-family:'Work Sans',sans-serif; font-size:0.78rem; color:var(--walnut-soft,#6e4626); text-decoration:none; }
@@ -1284,6 +1351,10 @@
         <span class="inicio-accion-icono">📋</span>
         <span class="inicio-accion-texto">Nuevo presupuesto</span>
       </button>
+      <button type="button" class="inicio-accion" data-goto="agenda">
+        <span class="inicio-accion-icono">📅</span>
+        <span class="inicio-accion-texto">Agenda</span>
+      </button>
       <button type="button" class="inicio-accion" data-goto="leads">
         <span class="inicio-accion-icono">👤</span>
         <span class="inicio-accion-texto">Ver leads</span>
@@ -1293,6 +1364,8 @@
         <span class="inicio-accion-texto">Pendientes</span>
       </button>
     </div>
+
+    <div class="agenda-hoy" id="inicioHoy" hidden></div>
 
     <div class="inicio-feed" id="inicioFeed">
       <div class="loading">Cargando…</div>
@@ -1980,6 +2053,32 @@
   </div>
 </section>
 
+<section class="view" id="view-agenda">
+  <div class="presu-wrap agenda-wrap">
+    <div class="agenda-cabecera">
+      <h2>Agenda</h2>
+      <div class="agenda-modos">
+        <button type="button" class="agenda-modo activo" data-modo="semana">Semana</button>
+        <button type="button" class="agenda-modo" data-modo="mes">Mes</button>
+      </div>
+    </div>
+    <div class="agenda-nav">
+      <button type="button" class="agenda-flecha" id="agendaAnterior" aria-label="Anterior">‹</button>
+      <div class="agenda-rango" id="agendaRango"></div>
+      <button type="button" class="agenda-flecha" id="agendaSiguiente" aria-label="Siguiente">›</button>
+      <button type="button" class="agenda-hoy-btn" id="agendaIrHoy">Hoy</button>
+    </div>
+    <div class="agenda-filtros" id="agendaFiltros">
+      <button type="button" class="agenda-filtro activo" data-filtro="todo">Todo</button>
+      <button type="button" class="agenda-filtro" data-filtro="cita">📍 Citas</button>
+      <button type="button" class="agenda-filtro" data-filtro="obra">🔨 Obras</button>
+      <button type="button" class="agenda-filtro" data-filtro="paso">⏭️ Pasos y reenvíos</button>
+    </div>
+    <button type="button" class="agenda-nueva" id="btnNuevaCita">➕ Nueva cita</button>
+    <div id="agendaContenido"><div class="loading">Cargando…</div></div>
+  </div>
+</section>
+
 <section class="view" id="view-pendientes">
   <div class="presu-wrap">
     <div class="presu-header">
@@ -1991,6 +2090,49 @@
     </div>
   </div>
 </section>
+
+<!-- CITA DE LA AGENDA (v2.29) -->
+<div class="foto-modal" id="citaSheet">
+  <div class="foto-modal-box cita-box">
+    <h3 id="citaTitulo">Nueva cita</h3>
+    <div class="cita-acciones" id="citaAcciones" hidden>
+      <a class="cita-accion" id="citaWhatsapp" href="#" target="_blank" rel="noopener">💬 Confirmar por WhatsApp</a>
+      <a class="cita-accion" id="citaLlamar" href="#">📞 Llamar</a>
+      <a class="cita-accion" id="citaMapa" href="#" target="_blank" rel="noopener">📍 Cómo llegar</a>
+      <button type="button" class="cita-accion" id="citaHecha">✓ Marcar hecha</button>
+      <button type="button" class="cita-accion peligro" id="citaCancelar">✕ Cancelar cita</button>
+    </div>
+    <div class="cita-tipos" id="citaTipos">
+      <button type="button" class="cita-tipo activo" data-tipo="visita">📍 Visita técnica</button>
+      <button type="button" class="cita-tipo" data-tipo="medicion">📏 Medición</button>
+      <button type="button" class="cita-tipo" data-tipo="reunion">🤝 Reunión</button>
+      <button type="button" class="cita-tipo" data-tipo="otro">📅 Otra</button>
+    </div>
+    <div class="cita-fila">
+      <label>Día<input type="date" id="citaFecha"></label>
+      <label>Hora<input type="time" id="citaHora"></label>
+    </div>
+    <label>Duración
+      <select id="citaDuracion">
+        <option value="">Sin indicar</option>
+        <option value="30">30 minutos</option>
+        <option value="60">1 hora</option>
+        <option value="120">2 horas</option>
+        <option value="240">Media jornada</option>
+        <option value="480">Jornada completa</option>
+      </select>
+    </label>
+    <label>Cliente<input type="text" id="citaCliente" maxlength="200" placeholder="Nombre del cliente"></label>
+    <label>Teléfono<input type="tel" id="citaTelefono" maxlength="40" placeholder="600 000 000"></label>
+    <label>Dirección<input type="text" id="citaDireccion" maxlength="300" placeholder="Calle, número, localidad"></label>
+    <label>Asunto <span class="cita-opc">(opcional)</span><input type="text" id="citaAsunto" maxlength="200" placeholder="Ej.: medir salón y pasillo"></label>
+    <div class="cita-etiqueta">Quién va</div>
+    <div class="cita-asignados" id="citaAsignados"></div>
+    <label>Nota <span class="cita-opc">(opcional)</span><textarea id="citaNota" rows="2" maxlength="2000"></textarea></label>
+    <button type="button" class="presu-btn-generar" id="btnGuardarCita">Guardar cita</button>
+    <button type="button" class="foto-modal-cancelar" id="btnCerrarCita">Cerrar</button>
+  </div>
+</div>
 
 <!-- CÁMARA DENTRO DEL PANEL (v2.17) -->
 <div class="camara-obra" id="camaraObra" role="dialog" aria-label="Cámara">
@@ -2127,6 +2269,10 @@
     <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10a1 1 0 001 1h4v-6h4v6h4a1 1 0 001-1V10"/></svg>
     Inicio
   </button>
+  <button class="nav-more-item" data-view="agenda">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/></svg>
+    Agenda
+  </button>
   <button class="nav-more-item" data-view="leads">
     <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 12h6M9 16h6"/></svg>
     Leads
@@ -2186,7 +2332,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.28 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.29 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -2293,8 +2439,8 @@
 
   const RPC_LECTURA = ['listar_suelos', 'yo_suelos', 'equipo_suelos'];
   // Lo que se puede guardar sin cobertura y mandar después.
-  const COLA_CREAR = ['proyecto_historial', 'pendientes', 'materiales_obra', 'notas_cliente', 'abonos', 'gastos', 'fotos_obra'];
-  const COLA_ACTUALIZAR = ['pendientes', 'materiales_obra'];
+  const COLA_CREAR = ['proyecto_historial', 'pendientes', 'materiales_obra', 'notas_cliente', 'abonos', 'gastos', 'fotos_obra', 'citas'];
+  const COLA_ACTUALIZAR = ['pendientes', 'materiales_obra', 'citas'];
   const CAMPOS_PROYECTO_COLA = ['ultima_actividad_at', 'ultima_actividad_texto', 'proximo_paso', 'proximo_paso_fecha', 'direccion', 'fecha_inicio', 'fecha_fin'];
   let sinRed = false;
   let enCola = 0;
@@ -2780,6 +2926,363 @@
     }
   }
 
+  // ===================== AGENDA (v2.29) =====================
+  // Junta en un calendario las citas (tabla citas), las obras (fecha de inicio a fin) y los
+  // próximos pasos con fecha de obras y clientes. Cada instalador ve solo lo suyo (lo filtra la base).
+  const TIPOS_CITA = { visita: 'Visita técnica', medicion: 'Medición', reunion: 'Reunión', otro: 'Cita' };
+  const ICONO_CITA = { visita: '📍', medicion: '📏', reunion: '🤝', otro: '📅' };
+  let agendaModo = 'semana';
+  let agendaFecha = null;        // día de referencia (AAAA-MM-DD)
+  let agendaDiaSel = null;       // día elegido en la vista mes
+  let agendaFiltro = 'todo';
+  let agendaDatos = { citas: [], obras: [], pasos: [] };
+  let agendaEventosPintados = [];
+  let citaEditando = null;       // la cita abierta (o null si es nueva)
+  let citaExtra = {};            // lead_id / proyecto_id de donde viene una cita nueva
+  let citaAsignadosSel = new Set();
+  let citaTipoSel = 'visita';
+
+  function puedeAgendar(){ return tienePermiso('gestionar_leads') || tienePermiso('editar_presupuesto') || tienePermiso('cambiar_estado_proyecto'); }
+  function fechaDeISO(iso){ return new Date(iso + 'T12:00:00'); }
+  function lunesDe(iso){ return sumarDiasISO(iso, -((fechaDeISO(iso).getDay() + 6) % 7)); }
+  function textoDiaAgenda(iso, largo){
+    return fechaDeISO(iso).toLocaleDateString('es-ES', largo ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  function horaCorta(h){ return h ? String(h).slice(0, 5) : ''; }
+  function diasEntreISO(a, b){ return Math.round((fechaDeISO(b) - fechaDeISO(a)) / 86400000); }
+
+  async function cargarDatosAgenda(){
+    if(equipoParaAsignarCache.length === 0){
+      try{
+        const resEquipo = await dbFetch('/rest/v1/usuarios_perfil?select=id,nombre&activo=eq.true&order=nombre.asc');
+        equipoParaAsignarCache = resEquipo.ok ? await resEquipo.json() : [];
+      } catch(err){ /* sin nombres, la agenda sale igual */ }
+    }
+    const puedeLeads = tienePermiso('gestionar_leads') || tienePermiso('enviar_mensajes') || tienePermiso('editar_presupuesto');
+    const [citas, proyectos, clientes, leadsAgenda] = await Promise.all([
+      db.listar('citas', {}, 'fecha.asc').catch(()=> []),
+      fetchProyectos().catch(()=> []),
+      puedeAbrirClientes() ? db.listar('clientes', {}).catch(()=> []) : Promise.resolve([]),
+      puedeLeads ? db.listar('leads', {}).catch(()=> []) : Promise.resolve([])
+    ]);
+    const obras = (proyectos || []).filter(p => p.fecha_inicio && !['cancelado', 'rechazado'].includes(p.estado));
+    const pasos = [];
+    (proyectos || []).forEach(p => {
+      if(p.proximo_paso && p.proximo_paso_fecha && !['cancelado', 'rechazado', 'finalizado'].includes(p.estado))
+        pasos.push({ fecha: p.proximo_paso_fecha, texto: p.proximo_paso, quien: p.cliente || p.nombre, proyecto: p });
+    });
+    (clientes || []).forEach(c => {
+      if(c.proximo_paso && c.proximo_paso_fecha) pasos.push({ fecha: c.proximo_paso_fecha, texto: c.proximo_paso, quien: c.nombre || c.telefono, cliente: c });
+    });
+    // Presupuestos para reenviar: 3 días después de mandarlos, mientras el cliente no haya contestado.
+    (leadsAgenda || []).forEach(l => {
+      if(!l.presupuesto_enviado_at || !['Presupuesto enviado', 'Reenviar presupuesto'].includes(l.estado)) return;
+      const d = new Date(l.presupuesto_enviado_at);
+      const enviado = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const nombre = l.nombre && l.nombre !== '(no indicado)' ? l.nombre : (l.telefono || 'cliente');
+      pasos.push({ fecha: sumarDiasISO(enviado, 3), texto: 'Reenviar presupuesto a ' + nombre, quien: nombre, lead: l, reenviar: true });
+    });
+    agendaDatos = { citas: citas || [], obras, pasos };
+  }
+
+  // Lo que hay un día, ya ordenado: citas con hora, luego obras, pasos y citas sin hora.
+  function eventosDelDia(iso, filtro){
+    const ev = [];
+    if(filtro === 'todo' || filtro === 'cita'){
+      agendaDatos.citas.filter(c => c.fecha === iso).forEach(c => ev.push({ clase: 'cita', orden: c.hora ? '0' + horaCorta(c.hora) : '3', cita: c }));
+    }
+    if(filtro === 'todo' || filtro === 'obra'){
+      agendaDatos.obras.forEach(p => {
+        const fin = p.fecha_fin && p.fecha_fin >= p.fecha_inicio ? p.fecha_fin : p.fecha_inicio;
+        if(iso >= p.fecha_inicio && iso <= fin) ev.push({ clase: 'obra', orden: '1', obra: p, dia: diasEntreISO(p.fecha_inicio, iso) + 1, total: diasEntreISO(p.fecha_inicio, fin) + 1 });
+      });
+    }
+    if(filtro === 'todo' || filtro === 'paso'){
+      agendaDatos.pasos.filter(x => x.fecha === iso).forEach(x => ev.push({ clase: 'paso', orden: '2', paso: x }));
+    }
+    return ev.sort((a, b) => a.orden.localeCompare(b.orden));
+  }
+
+  function htmlEvento(e){
+    const i = agendaEventosPintados.push(e) - 1;
+    if(e.clase === 'cita'){
+      const c = e.cita;
+      const quien = nombresInstaladores(c.asignados_ids);
+      const sub = [c.direccion, quien ? '👷 ' + quien : ''].filter(Boolean).join(' · ');
+      const titulo = `${ICONO_CITA[c.tipo] || '📅'} ${TIPOS_CITA[c.tipo] || 'Cita'}${c.cliente_nombre ? ' · ' + c.cliente_nombre : ''}`;
+      const estado = c.estado === 'hecha' ? ' ✓' : (c.estado === 'cancelada' ? ' (cancelada)' : '');
+      return `<button type="button" class="agenda-item cita ${escapeHtml(c.estado || '')}" data-ev="${i}">
+        <span class="agenda-item-hora">${escapeHtml(horaCorta(c.hora)) || '—'}</span>
+        <span class="agenda-item-cuerpo"><span class="agenda-item-titulo">${escapeHtml(titulo + estado)}</span>
+        ${c.titulo ? `<span class="agenda-item-sub">${escapeHtml(c.titulo)}</span>` : ''}
+        ${sub ? `<span class="agenda-item-sub">${escapeHtml(sub)}</span>` : ''}</span>
+      </button>`;
+    }
+    if(e.clase === 'obra'){
+      const p = e.obra;
+      const quien = nombresInstaladores(p.instaladores_ids);
+      const sub = [p.direccion, quien ? '👷 ' + quien : ''].filter(Boolean).join(' · ');
+      return `<button type="button" class="agenda-item obra" data-ev="${i}">
+        <span class="agenda-item-hora">🔨</span>
+        <span class="agenda-item-cuerpo"><span class="agenda-item-titulo">${escapeHtml('Obra · ' + (p.cliente || p.nombre))}${e.total > 1 ? escapeHtml(` · día ${e.dia} de ${e.total}`) : ''}</span>
+        ${sub ? `<span class="agenda-item-sub">${escapeHtml(sub)}</span>` : ''}</span>
+      </button>`;
+    }
+    const x = e.paso;
+    const atrasado = estadoFechaPaso(x.fecha) === 'vencido';
+    return `<button type="button" class="agenda-item paso${atrasado ? ' atrasado' : ''}" data-ev="${i}">
+      <span class="agenda-item-hora">${x.reenviar ? '🧾' : '⏭️'}</span>
+      <span class="agenda-item-cuerpo"><span class="agenda-item-titulo">${escapeHtml(x.texto)}</span>
+      <span class="agenda-item-sub">${escapeHtml((atrasado ? 'Atrasado · ' : '') + (x.reenviar ? 'Sin respuesta al presupuesto · toca para abrir el lead' : 'Próximo paso · ' + (x.quien || '')))}</span></span>
+    </button>`;
+  }
+
+  function conectarEventos(contenedor){
+    contenedor.querySelectorAll('[data-ev]').forEach(b => b.addEventListener('click', ()=>{
+      const e = agendaEventosPintados[parseInt(b.dataset.ev)];
+      if(!e) return;
+      if(e.clase === 'cita') abrirCita(e.cita);
+      else if(e.clase === 'obra') abrirProyectoDetalle(e.obra);
+      else if(e.paso.lead) verLeadEnLista(e.paso.lead.id);
+      else if(e.paso.proyecto) abrirProyectoDetalle(e.paso.proyecto);
+      else if(e.paso.cliente) abrirClientePorId(e.paso.cliente.id);
+    }));
+  }
+
+  function pintarAgenda(){
+    const cont = document.getElementById('agendaContenido');
+    const rango = document.getElementById('agendaRango');
+    agendaEventosPintados = [];
+    const hoy = hoyISO();
+    document.querySelectorAll('.agenda-modo').forEach(b => b.classList.toggle('activo', b.dataset.modo === agendaModo));
+    document.querySelectorAll('.agenda-filtro').forEach(b => b.classList.toggle('activo', b.dataset.filtro === agendaFiltro));
+    document.getElementById('btnNuevaCita').hidden = !puedeAgendar();
+    if(agendaModo === 'semana'){
+      const lunes = lunesDe(agendaFecha);
+      const domingo = sumarDiasISO(lunes, 6);
+      const fmt = (iso, conMes) => fechaDeISO(iso).toLocaleDateString('es-ES', conMes ? { day: 'numeric', month: 'short' } : { day: 'numeric' });
+      rango.textContent = (lunes.slice(5, 7) === domingo.slice(5, 7) ? fmt(lunes) : fmt(lunes, true)) + ' – ' + fmt(domingo, true) + ' ' + domingo.slice(0, 4);
+      let html = '';
+      for(let d = 0; d < 7; d++){
+        const iso = sumarDiasISO(lunes, d);
+        const ev = eventosDelDia(iso, agendaFiltro);
+        html += `<div class="agenda-dia${iso === hoy ? ' hoy' : ''}">
+          <div class="agenda-dia-cab">${escapeHtml(textoDiaAgenda(iso))}${iso === hoy ? '<span class="agenda-dia-hoy">Hoy</span>' : ''}</div>
+          ${ev.length ? ev.map(htmlEvento).join('') : '<p class="agenda-vacio">Nada previsto</p>'}
+        </div>`;
+      }
+      cont.innerHTML = html;
+    } else {
+      const primero = agendaFecha.slice(0, 8) + '01';
+      const mesTexto = fechaDeISO(primero).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }).replace(' de ', ' ');
+      rango.textContent = mesTexto.charAt(0).toUpperCase() + mesTexto.slice(1);
+      const inicio = lunesDe(primero);
+      const mes = primero.slice(0, 7);
+      if(!agendaDiaSel || agendaDiaSel.slice(0, 7) !== mes) agendaDiaSel = hoy.slice(0, 7) === mes ? hoy : primero;
+      let html = '<div class="agenda-mes">' + ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(d => `<div class="agenda-mes-cab">${d}</div>`).join('');
+      for(let d = 0; d < 42; d++){
+        const iso = sumarDiasISO(inicio, d);
+        if(d >= 35 && iso.slice(0, 7) !== mes) break;
+        const ev = eventosDelDia(iso, agendaFiltro);
+        const clases = [...new Set(ev.map(e => e.clase))].slice(0, 3);
+        html += `<button type="button" class="agenda-mes-dia${iso.slice(0, 7) !== mes ? ' fuera' : ''}${iso === hoy ? ' hoy' : ''}${iso === agendaDiaSel ? ' sel' : ''}" data-dia="${iso}">
+          ${parseInt(iso.slice(8), 10)}<span class="agenda-puntos">${clases.map(c => `<span class="agenda-punto ${c}"></span>`).join('')}</span></button>`;
+      }
+      html += '</div>';
+      const ev = eventosDelDia(agendaDiaSel, agendaFiltro);
+      html += `<div class="agenda-dia${agendaDiaSel === hoy ? ' hoy' : ''}">
+        <div class="agenda-dia-cab">${escapeHtml(textoDiaAgenda(agendaDiaSel, true))}${agendaDiaSel === hoy ? '<span class="agenda-dia-hoy">Hoy</span>' : ''}</div>
+        ${ev.length ? ev.map(htmlEvento).join('') : '<p class="agenda-vacio">Nada previsto</p>'}
+      </div>`;
+      cont.innerHTML = html;
+      cont.querySelectorAll('[data-dia]').forEach(b => b.addEventListener('click', ()=>{ agendaDiaSel = b.dataset.dia; pintarAgenda(); }));
+    }
+    conectarEventos(cont);
+  }
+
+  async function cargarAgenda(){
+    if(!agendaFecha) agendaFecha = hoyISO();
+    const cont = document.getElementById('agendaContenido');
+    if(!agendaDatos.citas.length && !agendaDatos.obras.length) cont.innerHTML = '<div class="loading">Cargando…</div>';
+    try{ await cargarDatosAgenda(); } catch(err){ /* se pinta lo que haya */ }
+    pintarAgenda();
+  }
+
+  document.querySelectorAll('.agenda-modo').forEach(b => b.addEventListener('click', ()=>{ agendaModo = b.dataset.modo; pintarAgenda(); }));
+  document.querySelectorAll('.agenda-filtro').forEach(b => b.addEventListener('click', ()=>{ agendaFiltro = b.dataset.filtro; pintarAgenda(); }));
+  document.getElementById('agendaAnterior').addEventListener('click', ()=>{
+    if(!agendaFecha) agendaFecha = hoyISO();
+    if(agendaModo === 'semana') agendaFecha = sumarDiasISO(agendaFecha, -7);
+    else { const d = fechaDeISO(agendaFecha.slice(0, 8) + '01'); d.setMonth(d.getMonth() - 1); agendaFecha = d.toISOString().slice(0, 10).slice(0, 8) + '15'; agendaDiaSel = null; }
+    pintarAgenda();
+  });
+  document.getElementById('agendaSiguiente').addEventListener('click', ()=>{
+    if(!agendaFecha) agendaFecha = hoyISO();
+    if(agendaModo === 'semana') agendaFecha = sumarDiasISO(agendaFecha, 7);
+    else { const d = fechaDeISO(agendaFecha.slice(0, 8) + '01'); d.setMonth(d.getMonth() + 1); agendaFecha = d.toISOString().slice(0, 10).slice(0, 8) + '15'; agendaDiaSel = null; }
+    pintarAgenda();
+  });
+  document.getElementById('agendaIrHoy').addEventListener('click', ()=>{ agendaFecha = hoyISO(); agendaDiaSel = hoyISO(); pintarAgenda(); });
+  document.getElementById('btnNuevaCita').addEventListener('click', ()=>{
+    const dia = agendaModo === 'mes' && agendaDiaSel ? agendaDiaSel : (agendaFecha && agendaFecha >= hoyISO() ? agendaFecha : hoyISO());
+    abrirCita(null, { fecha: dia });
+  });
+
+  // ---------- Hoy, en Inicio ----------
+  async function pintarHoyInicio(){
+    const caja = document.getElementById('inicioHoy');
+    if(!caja) return;
+    try{ await cargarDatosAgenda(); } catch(err){ caja.hidden = true; return; }
+    agendaEventosPintados = [];
+    const hoy = hoyISO();
+    const ev = eventosDelDia(hoy, 'todo').filter(e => e.clase !== 'paso' && !(e.clase === 'cita' && e.cita.estado === 'cancelada'));
+    if(!ev.length){ caja.hidden = true; return; }
+    caja.innerHTML = `<div class="agenda-hoy-titulo"><span>Hoy · ${escapeHtml(textoDiaAgenda(hoy, true))}</span><button type="button" id="btnHoyAgenda">Ver agenda ›</button></div>` + ev.map(htmlEvento).join('');
+    caja.hidden = false;
+    conectarEventos(caja);
+    document.getElementById('btnHoyAgenda').addEventListener('click', ()=> irAVista('agenda'));
+  }
+
+  // ---------- Ficha de una cita (nueva o existente) ----------
+  const citaSheet = document.getElementById('citaSheet');
+  function textoConfirmacionCita(c){
+    const responsable = (ajustesConfig && ajustesConfig.responsable) || '';
+    const negocio = (ajustesConfig && ajustesConfig.negocio_nombre) || 'Suelos La Giralda';
+    const nombre = (c.cliente_nombre || '').trim();
+    const que = { visita: 'la visita técnica', medicion: 'la visita para medir', reunion: 'nuestra cita', otro: 'nuestra cita' }[c.tipo] || 'nuestra cita';
+    const dia = textoDiaAgenda(c.fecha, true);
+    return `Hola${nombre ? ' ' + nombre : ''}, ${responsable ? `soy ${responsable} de ${negocio}` : `te escribo de ${negocio}`}. Te confirmo ${que} el ${dia}`
+      + (c.hora ? ` a las ${horaCorta(c.hora)}` : '') + (c.direccion ? ` en ${c.direccion}` : '') + '. Cualquier cosa, me dices por aquí. ¡Un saludo!';
+  }
+  function pintarAsignadosCita(){
+    const cont = document.getElementById('citaAsignados');
+    const lista = equipoParaAsignarCache || [];
+    cont.innerHTML = lista.length
+      ? lista.map(u => `<button type="button" class="cita-asignado${citaAsignadosSel.has(u.id) ? ' activo' : ''}" data-id="${escapeHtml(u.id)}">${citaAsignadosSel.has(u.id) ? '✓ ' : ''}${escapeHtml(u.nombre || '(sin nombre)')}</button>`).join('')
+      : '<span class="agenda-vacio">Sin equipo cargado</span>';
+    cont.querySelectorAll('.cita-asignado').forEach(b => b.addEventListener('click', ()=>{
+      if(citaAsignadosSel.has(b.dataset.id)) citaAsignadosSel.delete(b.dataset.id); else citaAsignadosSel.add(b.dataset.id);
+      pintarAsignadosCita();
+    }));
+  }
+  function pintarTipoCita(){
+    document.querySelectorAll('.cita-tipo').forEach(b => b.classList.toggle('activo', b.dataset.tipo === citaTipoSel));
+  }
+  function datosFormCita(){
+    return {
+      tipo: citaTipoSel,
+      fecha: document.getElementById('citaFecha').value,
+      hora: document.getElementById('citaHora').value || null,
+      duracion_min: parseInt(document.getElementById('citaDuracion').value, 10) || null,
+      cliente_nombre: document.getElementById('citaCliente').value.trim() || null,
+      telefono: document.getElementById('citaTelefono').value.trim() || null,
+      direccion: document.getElementById('citaDireccion').value.trim() || null,
+      titulo: document.getElementById('citaAsunto').value.trim() || null,
+      nota: document.getElementById('citaNota').value.trim() || null,
+      asignados_ids: [...citaAsignadosSel]
+    };
+  }
+  function pintarAccionesCita(c){
+    const acciones = document.getElementById('citaAcciones');
+    acciones.hidden = !c;
+    if(!c) return;
+    const numero = normalizarTelefonoWhatsapp(c.telefono || '');
+    const mapa = enlaceMapa((c.direccion || '').trim());
+    const wa = document.getElementById('citaWhatsapp');
+    wa.href = numero ? `https://wa.me/${numero}?text=${encodeURIComponent(textoConfirmacionCita(c))}` : '#';
+    wa.classList.toggle('inactivo', !numero);
+    const tel = document.getElementById('citaLlamar');
+    tel.href = numero ? 'tel:+' + numero : '#';
+    tel.classList.toggle('inactivo', !numero);
+    const m = document.getElementById('citaMapa');
+    m.href = mapa || '#';
+    m.classList.toggle('inactivo', !mapa);
+    document.getElementById('citaHecha').textContent = c.estado === 'hecha' ? '↺ Marcar pendiente' : '✓ Marcar hecha';
+    document.getElementById('citaCancelar').hidden = c.estado === 'cancelada';
+  }
+  async function abrirCita(cita, valores){
+    if(equipoParaAsignarCache.length === 0){
+      try{
+        const resEquipo = await dbFetch('/rest/v1/usuarios_perfil?select=id,nombre&activo=eq.true&order=nombre.asc');
+        equipoParaAsignarCache = resEquipo.ok ? await resEquipo.json() : [];
+      } catch(err){}
+    }
+    citaEditando = cita || null;
+    const v = Object.assign({ tipo: 'visita', fecha: hoyISO() }, valores || {}, cita || {});
+    citaExtra = cita ? {} : { lead_id: v.lead_id || null, proyecto_id: v.proyecto_id || null };
+    citaTipoSel = TIPOS_CITA[v.tipo] ? v.tipo : 'visita';
+    citaAsignadosSel = new Set(Array.isArray(v.asignados_ids) ? v.asignados_ids
+      : (perfilActual && perfilActual.id && !perfilActual.es_dueno ? [perfilActual.id] : []));
+    document.getElementById('citaTitulo').textContent = cita ? (TIPOS_CITA[citaTipoSel] + (cita.cliente_nombre ? ' · ' + cita.cliente_nombre : '')) : 'Nueva cita';
+    document.getElementById('citaFecha').value = v.fecha || '';
+    document.getElementById('citaHora').value = horaCorta(v.hora);
+    document.getElementById('citaDuracion').value = v.duracion_min ? String(v.duracion_min) : '';
+    document.getElementById('citaCliente').value = v.cliente_nombre || '';
+    document.getElementById('citaTelefono').value = v.telefono || '';
+    document.getElementById('citaDireccion').value = v.direccion || '';
+    document.getElementById('citaAsunto').value = v.titulo || '';
+    document.getElementById('citaNota').value = v.nota || '';
+    const editable = puedeAgendar();
+    citaSheet.querySelectorAll('input, select, textarea').forEach(el => { el.disabled = !editable; });
+    document.getElementById('btnGuardarCita').hidden = !editable;
+    pintarTipoCita();
+    pintarAsignadosCita();
+    pintarAccionesCita(cita);
+    citaSheet.classList.add('active');
+    const caja = citaSheet.querySelector('.foto-modal-box');
+    if(caja) caja.scrollTop = 0;
+  }
+  function cerrarCita(){ citaSheet.classList.remove('active'); citaEditando = null; }
+  async function refrescarTrasCita(){
+    try{ await cargarDatosAgenda(); } catch(err){}
+    if(document.getElementById('view-agenda').classList.contains('active')) pintarAgenda();
+    if(document.getElementById('view-inicio').classList.contains('active')) pintarHoyInicio();
+  }
+  document.querySelectorAll('.cita-tipo').forEach(b => b.addEventListener('click', ()=>{ if(puedeAgendar()){ citaTipoSel = b.dataset.tipo; pintarTipoCita(); } }));
+  document.getElementById('btnCerrarCita').addEventListener('click', cerrarCita);
+  document.getElementById('btnGuardarCita').addEventListener('click', async ()=>{
+    const datos = datosFormCita();
+    if(!datos.fecha){ toast('Elige el día de la cita.'); return; }
+    const btn = document.getElementById('btnGuardarCita');
+    btn.disabled = true; btn.textContent = 'Guardando…';
+    try{
+      let guardada;
+      if(citaEditando && citaEditando.id){
+        const res = await db.actualizar('citas', { id: citaEditando.id }, datos);
+        guardada = (Array.isArray(res) && res[0]) || Object.assign({}, citaEditando, datos);
+      } else {
+        guardada = await db.crear('citas', Object.assign({}, datos, citaExtra.lead_id ? { lead_id: citaExtra.lead_id } : {}, citaExtra.proyecto_id ? { proyecto_id: citaExtra.proyecto_id } : {}));
+        if(citaExtra.lead_id && tienePermiso('gestionar_leads')){
+          try{ await db.actualizar('leads', { id: citaExtra.lead_id }, { estado: 'Visita agendada' }); } catch(err){}
+          if(document.getElementById('view-leads').classList.contains('active') && typeof cargarLeads === 'function') cargarLeads();
+        }
+      }
+      const eraNueva = !citaEditando;
+      cerrarCita();
+      toast(guardada && guardada.pendiente_envio ? '📴 Cita guardada en el móvil: se enviará al volver la cobertura.' : '📅 Cita guardada.');
+      await refrescarTrasCita();
+      if(eraNueva && datos.telefono && normalizarTelefonoWhatsapp(datos.telefono)
+         && confirm('¿Mandar ahora la confirmación de la cita al cliente por WhatsApp?')){
+        window.open(`https://wa.me/${normalizarTelefonoWhatsapp(datos.telefono)}?text=${encodeURIComponent(textoConfirmacionCita(Object.assign({}, datos)))}`, '_blank');
+      }
+    } catch(err){
+      toast(err && err.codigo ? err.message : 'No se pudo guardar la cita. Inténtalo de nuevo.');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Guardar cita';
+    }
+  });
+  async function cambiarEstadoCita(estado){
+    if(!citaEditando || !citaEditando.id) return;
+    try{
+      await db.actualizar('citas', { id: citaEditando.id }, { estado });
+      toast(estado === 'hecha' ? '✓ Cita hecha.' : estado === 'cancelada' ? 'Cita cancelada.' : 'Cita pendiente.');
+      cerrarCita();
+      await refrescarTrasCita();
+    } catch(err){ toast(err && err.codigo ? err.message : 'No se pudo cambiar la cita.'); }
+  }
+  document.getElementById('citaHecha').addEventListener('click', ()=> cambiarEstadoCita(citaEditando && citaEditando.estado === 'hecha' ? 'pendiente' : 'hecha'));
+  document.getElementById('citaCancelar').addEventListener('click', ()=>{ if(confirm('¿Cancelar esta cita? Seguirá en la agenda, tachada.')) cambiarEstadoCita('cancelada'); });
+
   // ===================== AVISOS EN EL MÓVIL (v2.27) =====================
   // Cada persona que gestiona leads puede activar en su móvil una notificación por cada lead nuevo.
   // La clave pública es pública por diseño; la privada está en el Vault de Supabase.
@@ -3162,7 +3665,7 @@
   const toastEl = document.getElementById('toast');
 
   /* ---------- NAVEGACION ENTRE VISTAS ---------- */
-  const views = ['inicio','leads','clientes','cliente-detalle','presupuestador','facturacion','fotos','proyectos','proyectos-todos','proyecto-detalle','ajustes','equipo','dinero','informes','pendientes'];
+  const views = ['inicio','agenda','leads','clientes','cliente-detalle','presupuestador','facturacion','fotos','proyectos','proyectos-todos','proyecto-detalle','ajustes','equipo','dinero','informes','pendientes'];
   // Al volver al panel desde otra app, refrescar lo que más cambia (leads e Inicio).
   document.addEventListener('visibilitychange', ()=>{
     if(document.visibilityState !== 'visible' || !sesionActual) return;
@@ -3170,6 +3673,7 @@
     const id = activa ? activa.id.replace('view-', '') : '';
     if(id === 'leads' && typeof cargarLeads === 'function') cargarLeads();
     if(id === 'inicio' && typeof cargarInicioFeed === 'function') cargarInicioFeed();
+    if(id === 'agenda' && typeof cargarAgenda === 'function') cargarAgenda();
   });
 
   function irAVista(nombre, opts){
@@ -3195,6 +3699,7 @@
     if(nombre === 'proyectos' && typeof cargarProyectosVista === 'function') cargarProyectosVista();
     if(nombre === 'inicio' && typeof cargarInicioFeed === 'function') cargarInicioFeed();
     if(nombre === 'pendientes' && typeof cargarPendientesGeneral === 'function') cargarPendientesGeneral();
+    if(nombre === 'agenda' && typeof cargarAgenda === 'function') cargarAgenda();
     if(nombre === 'proyectos-todos' && typeof cargarProyectosTodos === 'function') cargarProyectosTodos();
     if(nombre === 'ajustes' && typeof poblarFormularioAjustes === 'function') poblarFormularioAjustes();
     if(nombre === 'equipo' && typeof cargarVistaEquipo === 'function') cargarVistaEquipo();
@@ -3694,6 +4199,7 @@
             </div>
           ` : ''}
 
+          ${puedeAgendar() ? `<button type="button" class="lead-crear-presupuesto lead-agendar" data-id="${l.id}">📅 Agendar visita</button>` : ''}
           <button type="button" class="lead-crear-presupuesto" data-id="${l.id}">Crear presupuesto desde este lead</button>
         </div>
       `;
@@ -3783,10 +4289,16 @@
       }
     });
 
-    listEl.querySelectorAll('.lead-crear-presupuesto').forEach(btn=>{
+    listEl.querySelectorAll('.lead-crear-presupuesto:not(.lead-agendar)').forEach(btn=>{
       btn.addEventListener('click', ()=>{
         const lead = filtrados.find(l => l.id === parseInt(btn.dataset.id));
         if(lead) crearPresupuestoDesdeLead(lead);
+      });
+    });
+    listEl.querySelectorAll('.lead-agendar').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const lead = filtrados.find(l => l.id === parseInt(btn.dataset.id));
+        if(lead) abrirCita(null, { tipo: 'visita', cliente_nombre: lead.nombre && lead.nombre !== '(no indicado)' ? lead.nombre : '', telefono: lead.telefono || '', direccion: lead.zona || '', lead_id: lead.id });
       });
     });
 
@@ -5455,6 +5967,7 @@
   async function cargarInicioFeed(){
     const feedEl = document.getElementById('inicioFeed');
     if(!feedEl) return;
+    if(typeof pintarHoyInicio === 'function') pintarHoyInicio();
     feedEl.innerHTML = '<div class="loading">Cargando…</div>';
     try{
       const vistaRestringida = soloVeProyectosAsignados();
