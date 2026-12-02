@@ -469,6 +469,31 @@
   .avisos-push-botones{ display:flex; gap:8px; }
   .avisos-push-activar{ flex:1; padding:10px 14px; border:none; border-radius:8px; background:var(--walnut,#2A2118); color:#F4EFE4; font-family:'Work Sans',sans-serif; font-size:0.86rem; font-weight:600; cursor:pointer; flex-shrink:0; }
   .avisos-push-activar.secundario{ background:transparent; color:var(--walnut); border:1px solid var(--line); }
+  /* v2.33: Inicio con menú de tarjetas */
+  .ini-saludo{ margin:2px 2px 14px; }
+  .ini-saludo h2{ font-family:'Fraunces',serif; font-size:1.45rem; font-weight:600; color:var(--walnut); margin:0; line-height:1.15; }
+  .ini-saludo p{ font-family:'Work Sans',sans-serif; font-size:0.86rem; color:var(--walnut-soft); margin:5px 0 0; }
+  .ini-push{ display:flex; align-items:center; gap:10px; border:1px dashed #D9BE7A; background:#FBF6EA; border-radius:10px; padding:8px 8px 8px 12px; margin-bottom:12px; font-family:'Work Sans',sans-serif; font-size:0.8rem; color:var(--walnut); line-height:1.3; }
+  .ini-push[hidden]{ display:none; }
+  .ini-push-texto{ flex:1; }
+  .ini-push-activar{ border:none; background:var(--ocre); color:#fff; border-radius:2px; padding:8px 12px; font-family:'Work Sans',sans-serif; font-weight:600; font-size:0.8rem; cursor:pointer; flex-shrink:0; }
+  .ini-push-cerrar{ border:none; background:none; color:var(--walnut-soft); padding:6px; font-size:1rem; cursor:pointer; flex-shrink:0; }
+  .ini-menu-wrap[hidden], .inicio-feed[hidden]{ display:none; }
+  .ini-nuevo{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; border:none; border-radius:2px; background:var(--walnut); color:#F4EFE4; font-family:'Work Sans',sans-serif; font-size:0.95rem; font-weight:600; padding:15px; margin:0 0 12px; cursor:pointer; }
+  .ini-nuevo:active{ background:var(--walnut-soft); }
+  .ini-menu{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .ini-tarjeta{ position:relative; text-align:left; border:1px solid var(--line); background:var(--card); border-radius:14px; padding:14px 13px 13px; min-height:104px; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 1px 4px rgba(42,33,24,0.05); cursor:pointer; min-width:0; }
+  .ini-tarjeta[hidden]{ display:none; }
+  .ini-tarjeta:active{ background:var(--stone); }
+  .ini-tarjeta.rojo{ border-color:#E3B3AC; }
+  .ini-icono{ font-size:1.55rem; line-height:1; }
+  .ini-nombre{ display:block; font-family:'Work Sans',sans-serif; font-size:0.95rem; font-weight:600; color:var(--walnut); margin-top:12px; }
+  .ini-sub{ display:block; font-family:'Work Sans',sans-serif; font-size:0.74rem; color:var(--walnut-soft); margin-top:2px; min-height:1.1em; }
+  .ini-tarjeta.rojo .ini-sub{ color:var(--red); font-weight:600; }
+  .ini-globo{ position:absolute; top:11px; right:11px; min-width:24px; height:24px; padding:0 7px; box-sizing:border-box; border-radius:12px; font-family:'IBM Plex Mono',monospace; font-size:0.8rem; font-weight:600; display:flex; align-items:center; justify-content:center; background:var(--stone); color:var(--walnut); }
+  .ini-globo[hidden]{ display:none; }
+  .ini-globo.rojo{ background:var(--red); color:#fff; }
+  .ini-globo.ocre{ background:var(--ocre); color:#fff; }
   .avisos-push-luego{ padding:10px 14px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--walnut-soft); font-family:'Work Sans',sans-serif; font-size:0.86rem; cursor:pointer; }
   /* ---------- AGENDA (v2.29) ---------- */
   .inicio-acciones{ gap:8px; }
@@ -1347,35 +1372,30 @@
 <!-- ===================== VISTA: INICIO ===================== -->
 <section class="view active" id="view-inicio">
   <div class="inicio-wrap">
-    <div class="avisos-push-tarjeta" id="avisosPushInicio" hidden>
-      <div class="avisos-push-texto"><b>🔔 Avisos de clientes nuevos</b><span>Recibe una notificación en este móvil cada vez que alguien pida presupuesto, visita o simulación.</span></div>
-      <div class="avisos-push-botones">
-        <button type="button" class="avisos-push-activar" id="btnAvisosPushInicio">Activar</button>
-        <button type="button" class="avisos-push-luego" id="btnAvisosPushLuego">Ahora no</button>
-      </div>
+    <div class="ini-saludo"><h2 id="inicioSaludo">Hola</h2><p id="inicioFecha"></p></div>
+    <div class="ini-push" id="avisosPushInicio" hidden>
+      <span class="ini-push-texto">🔔 Avísame en este móvil cuando entre un cliente</span>
+      <button type="button" class="ini-push-activar" id="btnAvisosPushInicio">Activar</button>
+      <button type="button" class="ini-push-cerrar" id="btnAvisosPushLuego" aria-label="Ahora no">✕</button>
     </div>
-    <div class="inicio-acciones">
-      <button type="button" class="inicio-accion" data-goto="presupuestador">
-        <span class="inicio-accion-icono">📋</span>
-        <span class="inicio-accion-texto">Nuevo presupuesto</span>
-      </button>
-      <button type="button" class="inicio-accion" data-goto="agenda">
-        <span class="inicio-accion-icono">📅</span>
-        <span class="inicio-accion-texto">Agenda</span>
-      </button>
-      <button type="button" class="inicio-accion" data-goto="leads">
-        <span class="inicio-accion-icono">👤</span>
-        <span class="inicio-accion-texto">Ver leads</span>
-      </button>
-      <button type="button" class="inicio-accion" data-goto="pendientes">
-        <span class="inicio-accion-icono">📝</span>
-        <span class="inicio-accion-texto">Pendientes</span>
-      </button>
+    <!-- v2.33: Inicio tranquilo, un menú de tarjetas con su número (Carlos, 2 dic). El instalador ve «Hoy» y «Tu obra de hoy». -->
+    <div class="ini-menu-wrap" id="inicioMenuWrap" hidden>
+      <button type="button" class="ini-nuevo" id="inicioNuevoPresupuesto">➕ Nuevo presupuesto</button>
+      <div class="ini-menu" id="inicioMenu">
+        <button type="button" class="ini-tarjeta" data-tarjeta="leads"><span class="ini-globo" hidden></span><span class="ini-icono">👤</span><span><span class="ini-nombre">Leads</span><span class="ini-sub"></span></span></button>
+        <button type="button" class="ini-tarjeta" data-tarjeta="urgente"><span class="ini-globo" hidden></span><span class="ini-icono">⚠️</span><span><span class="ini-nombre">Urgente</span><span class="ini-sub"></span></span></button>
+        <button type="button" class="ini-tarjeta" data-tarjeta="agenda"><span class="ini-globo" hidden></span><span class="ini-icono">📅</span><span><span class="ini-nombre">Agenda</span><span class="ini-sub"></span></span></button>
+        <button type="button" class="ini-tarjeta" data-tarjeta="pendientes"><span class="ini-globo" hidden></span><span class="ini-icono">📝</span><span><span class="ini-nombre">Pendientes</span><span class="ini-sub"></span></span></button>
+        <button type="button" class="ini-tarjeta" data-tarjeta="proyectos"><span class="ini-globo" hidden></span><span class="ini-icono">🔨</span><span><span class="ini-nombre">Proyectos</span><span class="ini-sub"></span></span></button>
+        <button type="button" class="ini-tarjeta" data-tarjeta="clientes"><span class="ini-globo" hidden></span><span class="ini-icono">👥</span><span><span class="ini-nombre">Clientes</span><span class="ini-sub"></span></span></button>
+        <button type="button" class="ini-tarjeta" data-tarjeta="finanzas"><span class="ini-globo" hidden></span><span class="ini-icono">💶</span><span><span class="ini-nombre">Finanzas</span><span class="ini-sub"></span></span></button>
+        <button type="button" class="ini-tarjeta" data-tarjeta="fotos"><span class="ini-globo" hidden></span><span class="ini-icono">📷</span><span><span class="ini-nombre">Fotos de obra</span><span class="ini-sub"></span></span></button>
+      </div>
     </div>
 
     <div class="agenda-hoy" id="inicioHoy" hidden></div>
 
-    <div class="inicio-feed" id="inicioFeed">
+    <div class="inicio-feed" id="inicioFeed" hidden>
       <div class="loading">Cargando…</div>
     </div>
   </div>
@@ -2099,6 +2119,19 @@
   </div>
 </section>
 
+<!-- URGENTE (v2.33): lo que no puede esperar, junto -->
+<section class="view" id="view-urgente">
+  <div class="presu-wrap">
+    <div class="presu-header">
+      <h2>Urgente</h2>
+      <p>Pasos atrasados, presupuestos por reenviar y obras que esperan algo de ti.</p>
+    </div>
+    <div class="inicio-feed" id="urgenteLista">
+      <div class="loading">Cargando…</div>
+    </div>
+  </div>
+</section>
+
 <!-- CITA DE LA AGENDA (v2.29) -->
 <div class="foto-modal" id="citaSheet">
   <div class="foto-modal-box cita-box">
@@ -2340,7 +2373,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.32 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.33 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -3249,7 +3282,7 @@
   async function refrescarTrasCita(){
     try{ await cargarDatosAgenda(); } catch(err){}
     if(document.getElementById('view-agenda').classList.contains('active')) pintarAgenda();
-    if(document.getElementById('view-inicio').classList.contains('active')) pintarHoyInicio();
+    if(document.getElementById('view-inicio').classList.contains('active')) cargarInicioFeed();
   }
   document.querySelectorAll('.cita-tipo').forEach(b => b.addEventListener('click', ()=>{ if(puedeAgendar()){ citaTipoSel = b.dataset.tipo; pintarTipoCita(); } }));
   document.getElementById('btnCerrarCita').addEventListener('click', cerrarCita);
@@ -3678,7 +3711,7 @@
   const toastEl = document.getElementById('toast');
 
   /* ---------- NAVEGACION ENTRE VISTAS ---------- */
-  const views = ['inicio','agenda','leads','clientes','cliente-detalle','presupuestador','facturacion','fotos','proyectos','proyectos-todos','proyecto-detalle','ajustes','equipo','dinero','informes','pendientes'];
+  const views = ['inicio','urgente','agenda','leads','clientes','cliente-detalle','presupuestador','facturacion','fotos','proyectos','proyectos-todos','proyecto-detalle','ajustes','equipo','dinero','informes','pendientes'];
   // Al volver al panel desde otra app, refrescar lo que más cambia (leads e Inicio).
   document.addEventListener('visibilitychange', ()=>{
     if(document.visibilityState !== 'visible' || !sesionActual) return;
@@ -3712,6 +3745,7 @@
     if(nombre === 'proyectos' && typeof cargarProyectosVista === 'function') cargarProyectosVista();
     if(nombre === 'inicio' && typeof cargarInicioFeed === 'function') cargarInicioFeed();
     if(nombre === 'pendientes' && typeof cargarPendientesGeneral === 'function') cargarPendientesGeneral();
+    if(nombre === 'urgente' && typeof cargarUrgente === 'function') cargarUrgente();
     if(nombre === 'agenda' && typeof cargarAgenda === 'function') cargarAgenda();
     if(nombre === 'proyectos-todos' && typeof cargarProyectosTodos === 'function') cargarProyectosTodos();
     if(nombre === 'ajustes' && typeof poblarFormularioAjustes === 'function') poblarFormularioAjustes();
@@ -3791,9 +3825,6 @@
   try{ history.replaceState({ vista: 'inicio' }, '', '#inicio'); } catch(err){ /* entorno sin acceso al historial del navegador (ej. preview en iframe) */ }
   document.querySelectorAll('.nav-btn[data-view]').forEach(btn=>{
     btn.addEventListener('click', ()=> irAVista(btn.dataset.view));
-  });
-  document.querySelectorAll('.inicio-accion[data-goto]').forEach(card=>{
-    card.addEventListener('click', ()=> irAVista(card.dataset.goto));
   });
   refreshBtn.style.display = 'none';
 
@@ -6047,107 +6078,233 @@
     });
   }
 
+  // ===================== INICIO CON TARJETAS (v2.33) =====================
+  // Inicio tranquilo: saludo, «Nuevo presupuesto» y 8 tarjetas con su número (Carlos, 2 dic).
+  // El globo rojo solo en Urgente, el dorado en Leads (clientes que entran) y el gris es información.
+  // Quien solo ve sus obras (instalador) sigue viendo «Hoy» y «Tu obra de hoy».
+  function plural(n, uno, varios){ return n + ' ' + (n === 1 ? uno : varios); }
+  function eurosRedondo(n){ return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' €'; }
+  function pintarSaludoInicio(){
+    const h = new Date().getHours();
+    const saludo = h >= 6 && h < 14 ? 'Buenos días' : (h >= 14 && h < 21 ? 'Buenas tardes' : 'Buenas noches');
+    const nombre = ((perfilActual && perfilActual.nombre) || '').trim().split(/\s+/)[0];
+    document.getElementById('inicioSaludo').textContent = saludo + (nombre ? ', ' + nombre : '');
+    const f = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+    document.getElementById('inicioFecha').textContent = f.charAt(0).toUpperCase() + f.slice(1);
+  }
+  function puedeVerLeadsInicio(){ return tienePermiso('gestionar_leads') || tienePermiso('enviar_mensajes') || tienePermiso('editar_presupuesto'); }
+
+  // Lo urgente: pasos atrasados (obras y clientes), presupuestos por reenviar y obras en Urgente o Enviar PDF.
+  // Usa agendaDatos (cargarDatosAgenda debe haberse llamado antes).
+  function calcularUrgentes(proyectos, leadsTodos){
+    const hoy = hoyISO();
+    const lista = [];
+    const leadsYa = new Set();
+    (agendaDatos.pasos || []).forEach(x => {
+      if(x.reenviar){
+        if(x.fecha <= hoy){ lista.push({ tipo: 'reenviar', fecha: x.fecha, lead: x.lead }); leadsYa.add(String(x.lead.id)); }
+      } else if(x.fecha && x.fecha < hoy){
+        lista.push({ tipo: 'atrasado', fecha: x.fecha, paso: x });
+      }
+    });
+    (leadsTodos || []).filter(l => l.estado === 'Reenviar presupuesto' && !leadsYa.has(String(l.id)))
+      .forEach(l => lista.push({ tipo: 'reenviar', fecha: '', lead: l }));
+    (proyectos || []).filter(p => p.estado === 'urgente' || p.estado === 'enviar_pdf')
+      .forEach(p => lista.push({ tipo: 'obra', fecha: '', proyecto: p }));
+    const orden = { atrasado: 0, reenviar: 1, obra: 2 };
+    return lista.sort((a, b) => orden[a.tipo] - orden[b.tipo] || String(a.fecha).localeCompare(String(b.fecha)));
+  }
+
+  function pintarTarjetaInicio(clave, datos){
+    const t = document.querySelector('.ini-tarjeta[data-tarjeta="' + clave + '"]');
+    if(!t) return;
+    const globo = t.querySelector('.ini-globo');
+    const n = datos.numero || 0;
+    globo.hidden = !n;
+    globo.textContent = n > 99 ? '99+' : String(n);
+    globo.className = 'ini-globo' + (datos.color ? ' ' + datos.color : '');
+    t.classList.toggle('rojo', datos.color === 'rojo' && n > 0);
+    t.querySelector('.ini-sub').textContent = datos.texto || '';
+  }
+
+  const ACCION_TARJETA = {
+    leads: ()=> irAVista('leads'),
+    urgente: ()=> irAVista('urgente'),
+    agenda: ()=> irAVista('agenda'),
+    pendientes: ()=> document.getElementById('navMorePendientes').click(),
+    proyectos: ()=> irAVista('proyectos'),
+    clientes: ()=> irAVista('clientes'),
+    finanzas: ()=> irAVista('facturacion'),
+    fotos: ()=> document.getElementById('navMoreFotos').click()
+  };
+  document.querySelectorAll('.ini-tarjeta[data-tarjeta]').forEach(t => t.addEventListener('click', ()=>{
+    const accion = ACCION_TARJETA[t.dataset.tarjeta];
+    if(accion) accion();
+  }));
+  document.getElementById('inicioNuevoPresupuesto').addEventListener('click', ()=> irAVista('presupuestador'));
+
   async function cargarInicioFeed(){
     const feedEl = document.getElementById('inicioFeed');
-    if(!feedEl) return;
-    if(typeof pintarHoyInicio === 'function') pintarHoyInicio();
-    feedEl.innerHTML = '<div class="loading">Cargando…</div>';
-    try{
-      const vistaRestringida = soloVeProyectosAsignados();
-      const proyectos = await fetchProyectos();
-      const ESTADOS_FINALES = ['finalizado','cancelado','rechazado'];
-      const proyectosActivos = proyectos.filter(p => !ESTADOS_FINALES.includes(p.estado));
+    const menuWrap = document.getElementById('inicioMenuWrap');
+    const hoyEl = document.getElementById('inicioHoy');
+    if(!feedEl || !menuWrap) return;
+    pintarSaludoInicio();
 
-      if(vistaRestringida){
-        // El instalador solo ve sus obras: ni pedimos leads ni el conteo global
-        // de pendientes, porque esa vista no los usa para nada.
+    if(soloVeProyectosAsignados()){
+      // El instalador solo ve sus obras: «Hoy» (sus citas y obras) y «Tu obra de hoy».
+      menuWrap.hidden = true;
+      feedEl.hidden = false;
+      pintarHoyInicio();
+      feedEl.innerHTML = '<div class="loading">Cargando…</div>';
+      try{
+        const proyectos = await fetchProyectos();
+        const proyectosActivos = proyectos.filter(p => !['finalizado','cancelado','rechazado'].includes(p.estado));
         renderInicioFeedInstalador(feedEl, proyectosActivos);
         pintarPlanObras(feedEl, proyectosActivos.filter(p => Array.isArray(p.instaladores_ids) && p.instaladores_ids.includes(sesionActual && sesionActual.user.id)));
-        return;
+      } catch(err){
+        feedEl.innerHTML = '<div class="empty"><h3>No se pudo conectar</h3><p>Revisa tu conexión e intenta de nuevo.</p></div>';
       }
+      return;
+    }
 
-      const [pendientesAbiertos, leadsTodos, clientesTodos] = await Promise.all([
-        dbFetch('/rest/v1/pendientes?resuelto=eq.false&select=proyecto', {
-          headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
-        }).then(r => r.ok ? r.json() : []).catch(()=>[]),
-        dbFetch('/rest/v1/leads?select=*&order=created_at.desc', {
-          headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
-        }).then(r => r.ok ? r.json() : []),
-        puedeAbrirClientes() ? db.listar('clientes', {}).catch(() => []) : Promise.resolve([])
+    feedEl.hidden = true;
+    if(hoyEl) hoyEl.hidden = true;
+    menuWrap.hidden = false;
+    const verLeads = puedeVerLeadsInicio();
+    const verClientes = puedeAbrirClientes();
+    const verFinanzas = tienePermiso('ver_finanzas');
+    document.querySelector('.ini-tarjeta[data-tarjeta="leads"]').hidden = !verLeads;
+    document.querySelector('.ini-tarjeta[data-tarjeta="clientes"]').hidden = !verClientes;
+    document.querySelector('.ini-tarjeta[data-tarjeta="finanzas"]').hidden = !verFinanzas;
+    pintarTarjetaInicio('fotos', { texto: 'Hacer o subir fotos' });
+
+    try{
+      const vacio = () => [];
+      const [proyectos, pendientesAbiertos, leadsTodos, clientesTodos, abonos] = await Promise.all([
+        fetchProyectos().catch(vacio),
+        dbFetch('/rest/v1/pendientes?resuelto=eq.false&select=*').then(r => r.ok ? r.json() : []).catch(vacio),
+        verLeads ? db.listar('leads', {}).catch(vacio) : Promise.resolve([]),
+        verClientes ? db.listar('clientes', {}).catch(vacio) : Promise.resolve([]),
+        verFinanzas ? db.listar('abonos', {}).catch(vacio) : Promise.resolve([]),
+        cargarDatosAgenda().catch(()=>{})
       ]);
-      const clientesConPaso = clientesTodos.filter(c => c.proximo_paso);
+      const hoy = hoyISO();
+      const manana = sumarDiasISO(hoy, 1);
+      const activos = proyectos.filter(p => !['finalizado','cancelado','rechazado'].includes(p.estado));
 
-      const conteoPendientes = {};
-      pendientesAbiertos.forEach(pe=>{
-        const key = pe.proyecto || '';
-        conteoPendientes[key] = (conteoPendientes[key] || 0) + 1;
-      });
+      // Leads
+      const porAtender = leadsTodos.filter(l => ['Nuevo','Revisar','Reenviar presupuesto'].includes(l.estado));
+      const nuevos = porAtender.filter(l => l.estado === 'Nuevo').length;
+      pintarTarjetaInicio('leads', { numero: porAtender.length, color: 'ocre',
+        texto: nuevos ? plural(nuevos, 'nuevo', 'nuevos') : (porAtender.length ? plural(porAtender.length, 'por resolver', 'por resolver') : 'Todo al día') });
 
-      // 1) Proyectos con pendientes de obra por resolver
-      const proyectosConPendientes = proyectosActivos.filter(p => conteoPendientes[p.nombre] > 0);
-      const nombresConPendientes = new Set(proyectosConPendientes.map(p => p.nombre));
+      // Urgente
+      const urgentes = calcularUrgentes(activos, leadsTodos);
+      const atrasados = urgentes.filter(u => u.tipo === 'atrasado').length;
+      const reenvios = urgentes.filter(u => u.tipo === 'reenviar').length;
+      const obrasU = urgentes.filter(u => u.tipo === 'obra').length;
+      pintarTarjetaInicio('urgente', { numero: urgentes.length, color: 'rojo',
+        texto: atrasados ? plural(atrasados, 'paso atrasado', 'pasos atrasados')
+          : reenvios ? plural(reenvios, 'presupuesto por reenviar', 'presupuestos por reenviar')
+          : obrasU ? plural(obrasU, 'obra por atender', 'obras por atender') : 'Nada urgente' });
 
-      // 2) Leads que necesitan algo tuyo (se les venció el plazo de enviar o de responder)
-      const leadsAtencion = leadsTodos.filter(l => l.estado === 'Nuevo' || l.estado === 'Revisar' || l.estado === 'Reenviar presupuesto');
+      // Agenda: citas y obras de hoy
+      const evHoy = eventosDelDia(hoy, 'todo').filter(e => e.clase !== 'paso' && !(e.clase === 'cita' && e.cita.estado === 'cancelada'));
+      const citasHoy = evHoy.filter(e => e.clase === 'cita').length;
+      const obrasHoy = evHoy.filter(e => e.clase === 'obra').length;
+      const partes = [citasHoy ? plural(citasHoy, 'cita', 'citas') : '', obrasHoy ? plural(obrasHoy, 'obra', 'obras') : ''].filter(Boolean);
+      pintarTarjetaInicio('agenda', { numero: evHoy.length, texto: partes.length ? 'Hoy: ' + partes.join(' y ') : 'Nada para hoy' });
 
-      // 3) El resto de proyectos activos, con los más urgentes primero
-      const ORDEN_ESTADO_URGENCIA = { urgente:0, enviar_pdf:1, creado:2, espera:3, en_proceso:4 };
-      const restoProyectos = proyectosActivos
-        .filter(p => !nombresConPendientes.has(p.nombre))
-        .sort((a,b) => (ORDEN_ESTADO_URGENCIA[a.estado] ?? 9) - (ORDEN_ESTADO_URGENCIA[b.estado] ?? 9));
+      // Pendientes de obra
+      const obrasConPendientes = new Set(pendientesAbiertos.map(pe => pe.proyecto_id != null ? 'id' + pe.proyecto_id : 'n' + (pe.proyecto || '')));
+      pintarTarjetaInicio('pendientes', { numero: pendientesAbiertos.length,
+        texto: pendientesAbiertos.length ? 'En ' + plural(obrasConPendientes.size, 'obra', 'obras') : 'Nada pendiente' });
 
-      if(proyectosConPendientes.length === 0 && leadsAtencion.length === 0 && restoProyectos.length === 0){
-        feedEl.innerHTML = '';
-        if(!pintarPlanObras(feedEl, proyectosActivos, clientesConPaso)){
-          feedEl.innerHTML = '<div class="empty"><h3>Todo al día</h3><p>No hay proyectos activos ni leads por revisar ahora mismo.</p></div>';
-        }
+      // Proyectos
+      const enCurso = activos.filter(p => p.estado === 'en_proceso').length;
+      pintarTarjetaInicio('proyectos', { texto: enCurso ? enCurso + ' en curso' : (activos.length ? plural(activos.length, 'activo', 'activos') : 'Sin obras activas') });
+
+      // Clientes: próximos pasos de hoy o de mañana
+      if(verClientes){
+        const pasosHoy = clientesTodos.filter(c => c.proximo_paso && c.proximo_paso_fecha === hoy).length;
+        const pasosManana = clientesTodos.filter(c => c.proximo_paso && c.proximo_paso_fecha === manana).length;
+        pintarTarjetaInicio('clientes', { texto: pasosHoy ? plural(pasosHoy, 'paso hoy', 'pasos hoy')
+          : pasosManana ? plural(pasosManana, 'paso mañana', 'pasos mañana') : plural(clientesTodos.length, 'cliente', 'clientes') });
+      }
+
+      // Finanzas: lo que falta por cobrar de las obras aprobadas (igual que en la ficha de cada obra)
+      if(verFinanzas){
+        let porCobrar = 0;
+        proyectos.filter(p => ESTADOS_QUE_CUENTAN_INGRESO.includes(p.estado)).forEach(p => {
+          const cobrado = abonos.filter(a => a.proyecto_id != null ? String(a.proyecto_id) === String(p.id) : a.proyecto === p.nombre)
+            .reduce((t, a) => t + (parseFloat(a.monto) || 0), 0);
+          porCobrar += Math.max(0, (parseFloat(p.ingreso) || 0) - cobrado);
+        });
+        pintarTarjetaInicio('finanzas', { texto: porCobrar > 0 ? eurosRedondo(porCobrar) + ' por cobrar' : 'Todo cobrado' });
+      }
+    } catch(err){
+      /* sin datos: las tarjetas siguen funcionando, solo sin números */
+    }
+  }
+
+  // ---------- Pantalla «Urgente» ----------
+  async function cargarUrgente(){
+    const cont = document.getElementById('urgenteLista');
+    cont.innerHTML = '<div class="loading">Cargando…</div>';
+    try{
+      const [proyectos, leadsTodos] = await Promise.all([
+        fetchProyectos(),
+        puedeVerLeadsInicio() ? db.listar('leads', {}).catch(()=> []) : Promise.resolve([]),
+        cargarDatosAgenda().catch(()=>{})
+      ]);
+      const activos = proyectos.filter(p => !['finalizado','cancelado','rechazado'].includes(p.estado));
+      const lista = calcularUrgentes(activos, leadsTodos);
+      if(!lista.length){
+        cont.innerHTML = '<div class="empty"><h3>Nada urgente</h3><p>Todo al día. Lo que se atrase o espere algo de ti saldrá aquí.</p></div>';
         return;
       }
-
-      let html = '';
-      if(proyectosConPendientes.length){
-        html += '<div class="inicio-feed-titulo">Proyectos con pendientes</div>';
-        html += proyectosConPendientes.map(p => `
-          <div class="inicio-card atencion" data-goto="proyectos">
+      const titulos = { atrasado: 'Pasos atrasados', reenviar: 'Presupuestos por reenviar', obra: 'Obras que esperan algo' };
+      let html = '', ultimo = '';
+      lista.forEach((u, i) => {
+        if(u.tipo !== ultimo){ html += `<div class="inicio-feed-titulo">${titulos[u.tipo]}</div>`; ultimo = u.tipo; }
+        let nombre = '', detalle = '', etiqueta = '', estilo = '';
+        if(u.tipo === 'atrasado'){
+          nombre = u.paso.texto;
+          detalle = (u.paso.quien || '') + (u.paso.cliente && !u.paso.proyecto ? ' · cliente' : '');
+          etiqueta = 'Desde ' + fechaDeISO(u.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+          estilo = 'background:#F5DBD8; color:var(--red);';
+        } else if(u.tipo === 'reenviar'){
+          const l = u.lead;
+          nombre = '🧾 ' + ((l.nombre && l.nombre !== '(no indicado)') ? l.nombre : (l.telefono || 'Cliente'));
+          detalle = l.presupuesto_enviado_at ? 'Enviado el ' + new Date(l.presupuesto_enviado_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + ', sin respuesta' : 'Sin respuesta al presupuesto';
+          etiqueta = 'Reenviar';
+          estilo = 'background:#F5DBD8; color:var(--red);';
+        } else {
+          const p = u.proyecto;
+          nombre = p.cliente || p.nombre;
+          detalle = p.tipo_suelo || p.nombre;
+          etiqueta = ESTADO_PROYECTO_LABEL[p.estado] || p.estado;
+          estilo = estiloEstadoProyecto(p.estado);
+        }
+        html += `<div class="inicio-card atencion" data-urgente="${i}">
             <div class="inicio-card-info">
-              <span class="inicio-card-nombre">${escapeHtml(p.nombre)}</span>
-              <span class="inicio-card-detalle">${conteoPendientes[p.nombre]} pendiente${conteoPendientes[p.nombre] === 1 ? '' : 's'} por resolver</span>
+              <span class="inicio-card-nombre">${escapeHtml(nombre)}</span>
+              <span class="inicio-card-detalle">${escapeHtml(detalle)}</span>
             </div>
-            <span class="inicio-card-tag" style="${estiloEstadoProyecto(p.estado)}">${ESTADO_PROYECTO_LABEL[p.estado] || p.estado}</span>
-          </div>
-        `).join('');
-      }
-      if(leadsAtencion.length){
-        html += '<div class="inicio-feed-titulo">Leads nuevos y por resolver</div>';
-        html += leadsAtencion.map(l => `
-          <div class="inicio-card atencion" data-goto="leads">
-            <div class="inicio-card-info">
-              <span class="inicio-card-nombre">${escapeHtml(l.nombre) || '(sin nombre)'}</span>
-              <span class="inicio-card-detalle">${escapeHtml(l.formulario || '')}${l.created_at ? ' · ' + escapeHtml(fechaCorta(l.created_at)) : ''}</span>
-            </div>
-            <span class="inicio-card-tag" style="${l.estado === 'Nuevo' ? 'background:#F6E7C4; color:#7A5A12;' : 'background:#F5DBD8; color:var(--red);'}">${escapeHtml(l.estado)}</span>
-          </div>
-        `).join('');
-      }
-      if(restoProyectos.length){
-        html += '<div class="inicio-feed-titulo">Resto de proyectos activos</div>';
-        html += restoProyectos.map(p => `
-          <div class="inicio-card${p.estado === 'urgente' ? ' atencion' : ''}" data-goto="proyectos">
-            <div class="inicio-card-info">
-              <span class="inicio-card-nombre">${escapeHtml(p.nombre)}</span>
-              <span class="inicio-card-detalle">${p.tipo_suelo || 'Sin especificar'}</span>
-            </div>
-            <span class="inicio-card-tag" style="${estiloEstadoProyecto(p.estado)}">${ESTADO_PROYECTO_LABEL[p.estado] || p.estado}</span>
-          </div>
-        `).join('');
-      }
-      feedEl.innerHTML = html;
-      feedEl.querySelectorAll('.inicio-card[data-goto]').forEach(card=>{
-        card.addEventListener('click', ()=> irAVista(card.dataset.goto));
+            <span class="inicio-card-tag" style="${estilo}">${escapeHtml(etiqueta)}</span>
+          </div>`;
       });
-      pintarPlanObras(feedEl, proyectosActivos, clientesConPaso);
+      cont.innerHTML = html;
+      cont.querySelectorAll('[data-urgente]').forEach(card => card.addEventListener('click', ()=>{
+        const u = lista[parseInt(card.dataset.urgente, 10)];
+        if(!u) return;
+        if(u.tipo === 'reenviar') verLeadEnLista(u.lead.id);
+        else if(u.tipo === 'obra') abrirProyectoDetalle(u.proyecto);
+        else if(u.paso.proyecto) abrirProyectoDetalle(u.paso.proyecto);
+        else if(u.paso.cliente) abrirClientePorId(u.paso.cliente.id);
+      }));
     } catch(err){
-      feedEl.innerHTML = '<div class="empty"><h3>No se pudo conectar</h3><p>Revisa tu conexión e intenta de nuevo.</p></div>';
+      cont.innerHTML = '<div class="empty"><h3>No se pudo conectar</h3><p>Revisa tu conexión e intenta de nuevo.</p></div>';
     }
   }
 
