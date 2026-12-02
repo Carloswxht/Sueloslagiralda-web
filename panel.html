@@ -385,10 +385,19 @@
     font-family:'Work Sans',sans-serif; font-size:0.86rem; color:var(--walnut); cursor:pointer;
   }
   .pendiente-chip:active{ background:var(--stone); }
+  .pendiente-chip.activa{ background:var(--walnut); color:var(--stone-light); border-color:var(--walnut); }
   #pendienteOtroWrap textarea{
     width:100%; padding:12px; border-radius:10px; border:1px solid var(--line);
     font-family:'Work Sans',sans-serif; font-size:0.9rem; resize:vertical;
   }
+  .pendiente-nota-label{ display:block; font-family:'Work Sans',sans-serif; font-size:0.82rem; font-weight:600; color:var(--walnut); margin-bottom:6px; }
+  .pendiente-nota-fila{ display:flex; gap:8px; margin-top:8px; }
+  .pendiente-nota-fila button{ flex:1; padding:12px 10px; border-radius:10px; font-family:'Work Sans',sans-serif; font-size:0.88rem; font-weight:600; cursor:pointer; }
+  .btn-dictar{ background:var(--stone-light); color:var(--walnut); border:1px solid var(--line); }
+  .btn-dictar.escuchando{ background:#B3261E; color:#fff; border-color:#B3261E; }
+  .pendiente-escuchando{ font-family:'Work Sans',sans-serif; font-size:0.78rem; color:#B3261E; margin-top:6px; }
+  .btn-anotar-pendiente{ width:calc(100% - 28px); margin:4px 14px 14px; padding:11px 10px; border-radius:8px; border:1px dashed var(--line); background:var(--stone-light); color:var(--walnut); font-family:'Work Sans',sans-serif; font-size:0.84rem; font-weight:600; cursor:pointer; }
+  .pendientes-vacio{ font-family:'Work Sans',sans-serif; font-size:0.82rem; color:var(--walnut-soft); padding:10px 16px 2px; margin:0; }
 
   .gastos-total-card{
     margin:14px 18px; background:var(--walnut); border-radius:14px; padding:16px 18px;
@@ -1910,8 +1919,13 @@
       <button type="button" class="pendiente-chip" data-cat="Otro" id="pendienteChipOtro">✏️ Otro</button>
     </div>
     <div class="oculto" id="pendienteOtroWrap">
-      <textarea id="pendienteNotaOtro" rows="3" placeholder="¿Qué falta?"></textarea>
-      <button type="button" class="presu-btn-generar" id="btnGuardarPendienteOtro" style="margin-top:10px;">Guardar</button>
+      <label class="pendiente-nota-label" for="pendienteNotaOtro" id="pendienteNotaLabel">Observación (opcional)</label>
+      <textarea id="pendienteNotaOtro" rows="3" placeholder="Escribe o dicta qué hace falta…"></textarea>
+      <p class="pendiente-escuchando oculto" id="pendienteEscuchando">🔴 Escuchando… habla y toca «Parar» al terminar.</p>
+      <div class="pendiente-nota-fila">
+        <button type="button" class="btn-dictar" id="btnDictarPendiente">🎤 Dictar</button>
+        <button type="button" class="presu-btn-generar" id="btnGuardarPendienteOtro" style="margin:0;">Guardar</button>
+      </div>
     </div>
     <button class="foto-modal-cancelar" id="btnCancelarPendiente">Cancelar</button>
   </div>
@@ -2049,7 +2063,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.15 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.16 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -4461,6 +4475,7 @@
 
   /* ---------- PENDIENTES DE OBRA ---------- */
   let pendienteProyectoActivo = null;
+  let pendienteCategoriaElegida = null;
   const pendienteSheet = document.getElementById('pendienteSheet');
 
   function abrirPendienteSheet(nombreProyecto){
@@ -4468,9 +4483,12 @@
     document.getElementById('pendienteSheetProyecto').textContent = nombreProyecto;
     document.getElementById('pendienteOtroWrap').classList.add('oculto');
     document.getElementById('pendienteNotaOtro').value = '';
+    pendienteCategoriaElegida = null;
+    document.querySelectorAll('.pendiente-chip').forEach(c => c.classList.remove('activa'));
     pendienteSheet.classList.add('active');
   }
   function cerrarPendienteSheet(){
+    pararDictado();
     pendienteSheet.classList.remove('active');
     pendienteProyectoActivo = null;
   }
@@ -4531,28 +4549,86 @@
       });
       if(!res.ok) throw new Error();
       toast('Pendiente anotado: ' + categoria);
-      if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[pendienteProyectoActivo];
+      const proyectoGuardado = pendienteProyectoActivo;
+      if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[proyectoGuardado];
       cerrarPendienteSheet();
-      if(typeof cargarProyectosVista === 'function') cargarProyectosVista();
+      const enFicha = document.getElementById('view-proyecto-detalle');
+      if(enFicha && enFicha.classList.contains('active') && proyectoDetalleActivo && proyectoDetalleActivo.nombre === proyectoGuardado){
+        cargarProyectoDetalle(proyectoDetalleActivo);
+      } else if(typeof cargarProyectosVista === 'function') cargarProyectosVista();
     } catch(err){
       toast('No se pudo guardar el pendiente. Revisa tu conexión e inténtalo de nuevo.');
     }
   }
 
+  // v2.16: al tocar una categoría se elige (no se guarda aún) y se abre la observación,
+  // que se puede escribir o dictar con la voz (se guarda como texto).
   document.querySelectorAll('.pendiente-chip').forEach(chip=>{
     chip.addEventListener('click', ()=>{
-      if(chip.id === 'pendienteChipOtro'){
-        document.getElementById('pendienteOtroWrap').classList.remove('oculto');
-        document.getElementById('pendienteNotaOtro').focus();
-        return;
-      }
-      guardarPendiente(chip.dataset.cat, null);
+      pendienteCategoriaElegida = chip.dataset.cat;
+      document.querySelectorAll('.pendiente-chip').forEach(c => c.classList.toggle('activa', c === chip));
+      document.getElementById('pendienteNotaLabel').textContent = chip.dataset.cat === 'Otro' ? '¿Qué falta?' : 'Observación (opcional)';
+      document.getElementById('pendienteOtroWrap').classList.remove('oculto');
     });
   });
   document.getElementById('btnGuardarPendienteOtro').addEventListener('click', ()=>{
+    pararDictado();
+    if(!pendienteCategoriaElegida){ toast('Elige qué falta.'); return; }
     const nota = document.getElementById('pendienteNotaOtro').value.trim();
-    if(!nota){ toast('Escribe qué falta.'); return; }
-    guardarPendiente('Otro', nota);
+    if(pendienteCategoriaElegida === 'Otro' && !nota){ toast('Escribe o dicta qué falta.'); return; }
+    guardarPendiente(pendienteCategoriaElegida, nota);
+  });
+
+  // ---------- Dictado por voz (la voz se convierte en texto) ----------
+  let reconocimientoVoz = null;
+  function pararDictado(){
+    if(reconocimientoVoz){ try{ reconocimientoVoz.stop(); } catch(err){} }
+  }
+  function marcarDictado(activo){
+    const btn = document.getElementById('btnDictarPendiente');
+    btn.classList.toggle('escuchando', activo);
+    btn.textContent = activo ? '⏹️ Parar' : '🎤 Dictar';
+    document.getElementById('pendienteEscuchando').classList.toggle('oculto', !activo);
+  }
+  document.getElementById('btnDictarPendiente').addEventListener('click', ()=>{
+    if(reconocimientoVoz){ pararDictado(); return; }
+    const Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const caja = document.getElementById('pendienteNotaOtro');
+    if(!Reconocimiento){
+      toast('Este móvil no permite dictar aquí. Toca la caja y usa el micrófono 🎤 del teclado.');
+      caja.focus();
+      return;
+    }
+    const rec = new Reconocimiento();
+    rec.lang = 'es-ES';
+    rec.interimResults = true;
+    rec.continuous = true;
+    const textoPrevio = caja.value.trim();
+    let definitivo = '';
+    rec.onresult = (ev)=>{
+      let provisional = '';
+      for(let i = ev.resultIndex; i < ev.results.length; i++){
+        const t = ev.results[i][0].transcript;
+        if(ev.results[i].isFinal) definitivo += t + ' ';
+        else provisional += t;
+      }
+      const dicho = (definitivo + provisional).trim();
+      const texto = [textoPrevio, dicho].filter(Boolean).join(' ');
+      caja.value = texto ? texto.charAt(0).toUpperCase() + texto.slice(1) : '';
+    };
+    rec.onerror = (ev)=>{
+      if(ev.error === 'not-allowed' || ev.error === 'service-not-allowed') toast('Permite el micrófono para dictar, o usa el micrófono 🎤 del teclado.');
+      else if(ev.error === 'no-speech') toast('No se oyó nada. Vuelve a tocar «Dictar» y habla.');
+      else toast('No se pudo dictar. Usa el micrófono 🎤 del teclado.');
+    };
+    rec.onend = ()=>{ reconocimientoVoz = null; marcarDictado(false); };
+    try{
+      rec.start();
+      reconocimientoVoz = rec;
+      marcarDictado(true);
+    } catch(err){
+      toast('No se pudo dictar. Usa el micrófono 🎤 del teclado.');
+    }
   });
 
   async function fetchPendientesDeProyecto(nombreProyecto){
@@ -5573,12 +5649,11 @@
       </div>
       ` : ''}
 
-      ${pendientes.length ? `
       <div class="proyecto-grupo" id="grupoPendientes">
         <div class="proyecto-header"><h3 class="proyecto-nombre">📝 Pendientes</h3></div>
-        ${pendientesHtml}
+        ${pendientes.length ? pendientesHtml : '<p class="pendientes-vacio" id="pendientesVacio">No hay nada pendiente en esta obra.</p>'}
+        <button type="button" class="btn-anotar-pendiente" id="btnAnotarPendienteFicha">➕ Anotar pendiente</button>
       </div>
-      ` : ''}
 
       ${puedeVerFinanzas ? `
       <div class="proyecto-grupo">
@@ -5672,10 +5747,15 @@
         if(fila) fila.remove();
         if(datos.pendientes.length === 0){
           const grupoPendientes = document.getElementById('grupoPendientes');
-          if(grupoPendientes) grupoPendientes.remove();
+          const btnAnotar = document.getElementById('btnAnotarPendienteFicha');
+          if(grupoPendientes && btnAnotar && !document.getElementById('pendientesVacio')){
+            btnAnotar.insertAdjacentHTML('beforebegin', '<p class="pendientes-vacio" id="pendientesVacio">No hay nada pendiente en esta obra.</p>');
+          }
         }
       });
     });
+    const btnAnotarPendienteFicha = contenedor.querySelector('#btnAnotarPendienteFicha');
+    if(btnAnotarPendienteFicha) btnAnotarPendienteFicha.addEventListener('click', ()=> abrirPendienteSheet(proyecto.nombre));
 
     const btnDetalleIngreso = contenedor.querySelector('.proy-detalle-ingreso');
     const btnDetalleGasto = contenedor.querySelector('.proy-detalle-gasto');
