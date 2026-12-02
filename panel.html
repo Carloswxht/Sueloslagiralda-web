@@ -1432,7 +1432,6 @@
     </div>
     <!-- v2.33: Inicio tranquilo, un menú de tarjetas con su número (Carlos, 2 dic). El instalador ve «Hoy» y «Tu obra de hoy». -->
     <div class="ini-menu-wrap" id="inicioMenuWrap" hidden>
-      <button type="button" class="ini-nuevo" id="inicioNuevoPresupuesto">➕ Nuevo presupuesto</button>
       <div class="ini-menu" id="inicioMenu">
         <button type="button" class="ini-tarjeta" data-tarjeta="leads"><span class="ini-globo" hidden></span><span class="ini-icono">👤</span><span><span class="ini-nombre">Leads</span><span class="ini-sub"></span></span></button>
         <button type="button" class="ini-tarjeta" data-tarjeta="urgente"><span class="ini-globo" hidden></span><span class="ini-icono">⚠️</span><span><span class="ini-nombre">Urgente</span><span class="ini-sub"></span></span></button>
@@ -6205,7 +6204,6 @@
     const accion = ACCION_TARJETA[t.dataset.tarjeta];
     if(accion) accion();
   }));
-  document.getElementById('inicioNuevoPresupuesto').addEventListener('click', ()=> irAVista('presupuestador'));
 
   async function cargarInicioFeed(){
     const feedEl = document.getElementById('inicioFeed');
