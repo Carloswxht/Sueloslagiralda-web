@@ -2072,7 +2072,7 @@
       <button type="button" class="agenda-filtro activo" data-filtro="todo">Todo</button>
       <button type="button" class="agenda-filtro" data-filtro="cita">📍 Citas</button>
       <button type="button" class="agenda-filtro" data-filtro="obra">🔨 Obras</button>
-      <button type="button" class="agenda-filtro" data-filtro="paso">⏭️ Próximos pasos</button>
+      <button type="button" class="agenda-filtro" data-filtro="paso">⏭️ Pasos y reenvíos</button>
     </div>
     <button type="button" class="agenda-nueva" id="btnNuevaCita">➕ Nueva cita</button>
     <div id="agendaContenido"><div class="loading">Cargando…</div></div>
@@ -2958,10 +2958,12 @@
         equipoParaAsignarCache = resEquipo.ok ? await resEquipo.json() : [];
       } catch(err){ /* sin nombres, la agenda sale igual */ }
     }
-    const [citas, proyectos, clientes] = await Promise.all([
+    const puedeLeads = tienePermiso('gestionar_leads') || tienePermiso('enviar_mensajes') || tienePermiso('editar_presupuesto');
+    const [citas, proyectos, clientes, leadsAgenda] = await Promise.all([
       db.listar('citas', {}, 'fecha.asc').catch(()=> []),
       fetchProyectos().catch(()=> []),
-      puedeAbrirClientes() ? db.listar('clientes', {}).catch(()=> []) : Promise.resolve([])
+      puedeAbrirClientes() ? db.listar('clientes', {}).catch(()=> []) : Promise.resolve([]),
+      puedeLeads ? db.listar('leads', {}).catch(()=> []) : Promise.resolve([])
     ]);
     const obras = (proyectos || []).filter(p => p.fecha_inicio && !['cancelado', 'rechazado'].includes(p.estado));
     const pasos = [];
@@ -2971,6 +2973,14 @@
     });
     (clientes || []).forEach(c => {
       if(c.proximo_paso && c.proximo_paso_fecha) pasos.push({ fecha: c.proximo_paso_fecha, texto: c.proximo_paso, quien: c.nombre || c.telefono, cliente: c });
+    });
+    // Presupuestos para reenviar: 3 días después de mandarlos, mientras el cliente no haya contestado.
+    (leadsAgenda || []).forEach(l => {
+      if(!l.presupuesto_enviado_at || !['Presupuesto enviado', 'Reenviar presupuesto'].includes(l.estado)) return;
+      const d = new Date(l.presupuesto_enviado_at);
+      const enviado = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const nombre = l.nombre && l.nombre !== '(no indicado)' ? l.nombre : (l.telefono || 'cliente');
+      pasos.push({ fecha: sumarDiasISO(enviado, 3), texto: 'Reenviar presupuesto a ' + nombre, quien: nombre, lead: l, reenviar: true });
     });
     agendaDatos = { citas: citas || [], obras, pasos };
   }
@@ -3021,9 +3031,9 @@
     const x = e.paso;
     const atrasado = estadoFechaPaso(x.fecha) === 'vencido';
     return `<button type="button" class="agenda-item paso${atrasado ? ' atrasado' : ''}" data-ev="${i}">
-      <span class="agenda-item-hora">⏭️</span>
+      <span class="agenda-item-hora">${x.reenviar ? '🧾' : '⏭️'}</span>
       <span class="agenda-item-cuerpo"><span class="agenda-item-titulo">${escapeHtml(x.texto)}</span>
-      <span class="agenda-item-sub">${escapeHtml((atrasado ? 'Atrasado · ' : '') + 'Próximo paso · ' + (x.quien || ''))}</span></span>
+      <span class="agenda-item-sub">${escapeHtml((atrasado ? 'Atrasado · ' : '') + (x.reenviar ? 'Sin respuesta al presupuesto · toca para abrir el lead' : 'Próximo paso · ' + (x.quien || '')))}</span></span>
     </button>`;
   }
 
@@ -3033,6 +3043,7 @@
       if(!e) return;
       if(e.clase === 'cita') abrirCita(e.cita);
       else if(e.clase === 'obra') abrirProyectoDetalle(e.obra);
+      else if(e.paso.lead) verLeadEnLista(e.paso.lead.id);
       else if(e.paso.proyecto) abrirProyectoDetalle(e.paso.proyecto);
       else if(e.paso.cliente) abrirClientePorId(e.paso.cliente.id);
     }));
