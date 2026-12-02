@@ -2431,7 +2431,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.37 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.38 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -8691,7 +8691,9 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       await camaraObraVideo.play().catch(()=>{});
       camaraObraSinFotoReal = false;
       camaraObraMotivo = '';
+      camaraObraIC = null; camaraObraMax = null; camaraObraPedirMax = true; camaraObraNotaMax = '';
       await mejorarEnfoqueCamaraObra();
+      await leerMaximoCamaraObra();
       ajustarMarcoCamaraObra();
       pintarInfoCamaraObra();
       camaraObraAviso('');
@@ -8752,13 +8754,37 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
   let camaraObraSinFotoReal = false;   // la foto de verdad ya falló con esta cámara: directo al vídeo
   let camaraObraMotivo = '';           // por qué falló (para saberlo al probar en el móvil)
   let camaraObraUltima = '';           // cómo se hizo la última foto
+  // v2.38: se pide a la cámara su tamaño máximo (en su Samsung, sin pedirlo, daba 1080×2336).
+  let camaraObraIC = null;             // ImageCapture de la cámara abierta
+  let camaraObraMax = null;            // { w, h } máximo que dice la cámara, si lo dice
+  let camaraObraPedirMax = true;       // si pedirle el máximo falla o sale cuadrada, ya no se pide más
+  let camaraObraNotaMax = '';          // qué pasó al pedir el máximo (para verlo en el móvil)
   function pintarInfoCamaraObra(){
     const w = camaraObraVideo.videoWidth, h = camaraObraVideo.videoHeight;
     const partes = [];
-    if(camaraObraUltima) partes.push('Última: ' + camaraObraUltima);
-    else if(w && h) partes.push('Vídeo ' + w + '×' + h);
+    if(camaraObraUltima) partes.push(camaraObraUltima);
+    else {
+      if(w && h) partes.push('Vista previa ' + w + '×' + h);
+      if(camaraObraMax) partes.push('máx. ' + camaraObraMax.w + '×' + camaraObraMax.h);
+    }
+    if(camaraObraNotaMax) partes.push(camaraObraNotaMax);
     if(camaraObraMotivo) partes.push('Foto real: ' + camaraObraMotivo);
     document.getElementById('camaraObraInfo').textContent = partes.join(' · ');
+  }
+  async function leerMaximoCamaraObra(){
+    try{
+      const track = camaraObraStream && camaraObraStream.getVideoTracks()[0];
+      if(!track || typeof window.ImageCapture !== 'function') return;
+      camaraObraIC = new ImageCapture(track);
+      const caps = await Promise.race([ camaraObraIC.getPhotoCapabilities(), esperarMs(3000).then(()=> null) ]);
+      const mw = caps && caps.imageWidth && caps.imageWidth.max, mh = caps && caps.imageHeight && caps.imageHeight.max;
+      if(mw && mh) camaraObraMax = { w: mw, h: mh };
+    } catch(err){ /* no lo dice: se hará la foto como antes */ }
+  }
+  // Píxeles que quedan después de recortar al formato 3:4 / 4:3.
+  function pixelesUtiles(w, h, aspecto){
+    const W = Math.max(w, h), H = Math.min(w, h), a = Math.max(aspecto, 1 / aspecto);
+    return W / H > a ? Math.round(H * a) * H : W * Math.round(W / a);
   }
   // Enfoque y exposición automáticos continuos, si el móvil lo permite (si no, no pasa nada).
   async function mejorarEnfoqueCamaraObra(){
@@ -8823,14 +8849,31 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     const track = camaraObraStream && camaraObraStream.getVideoTracks()[0];
     if(!track){ return null; }
     if(typeof window.ImageCapture !== 'function'){ camaraObraSinFotoReal = true; camaraObraMotivo = 'este navegador no la permite'; return null; }
+    const conTiempo = (promesa, seg) => Promise.race([
+      promesa,
+      new Promise((_, rej) => setTimeout(()=> rej(Object.assign(new Error('no contestó en ' + seg + ' s'), { name: 'Tiempo' })), seg * 1000))
+    ]);
     try{
-      const ic = new ImageCapture(track);
-      try{ await ic.getPhotoCapabilities(); } catch(err){ /* algunos móviles la necesitan antes; si falla, se prueba igual */ }
+      const ic = camaraObraIC || (camaraObraIC = new ImageCapture(track));
+      if(!camaraObraMax){ try{ await ic.getPhotoCapabilities(); } catch(err){ /* algunos móviles la necesitan antes; si falla, se prueba igual */ } }
+      // v2.38: primero se pide el tamaño máximo. Si falla o sale cuadrada (pasaba en v2.18), se pide sin tamaño como antes.
+      if(camaraObraMax && camaraObraPedirMax){
+        try{
+          const grande = await conTiempo(ic.takePhoto({ imageWidth: camaraObraMax.w, imageHeight: camaraObraMax.h }), 6);
+          const m = grande && grande.size ? await medirImagen(grande) : null;
+          const maxCuadrado = Math.abs(camaraObraMax.w - camaraObraMax.h) < 0.05 * Math.max(camaraObraMax.w, camaraObraMax.h);
+          const cuadrada = m && Math.abs(m.w - m.h) < 0.05 * Math.max(m.w, m.h);
+          if(m && (!cuadrada || maxCuadrado)) return grande;
+          camaraObraPedirMax = false;
+          camaraObraNotaMax = m ? 'máx.: salía cuadrada' : 'máx.: foto vacía';
+        } catch(err){
+          camaraObraPedirMax = false;
+          camaraObraNotaMax = 'máx.: ' + ((err && err.name) || 'Error');
+          if(err && err.name === 'Tiempo') throw err;   // si no contesta, tampoco contestará sin tamaño
+        }
+      }
       // Sin forzar ancho y alto: así la cámara usa su formato normal (4:3) y no uno cuadrado.
-      const blob = await Promise.race([
-        ic.takePhoto(),
-        new Promise((_, rej) => setTimeout(()=> rej(Object.assign(new Error('no contestó en 5 s'), { name: 'Tiempo' })), 5000))
-      ]);
+      const blob = await conTiempo(ic.takePhoto(), 5);
       if(blob && blob.size) return blob;
       throw Object.assign(new Error('foto vacía'), { name: 'Vacía' });
     } catch(err){
@@ -8917,12 +8960,19 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     };
     try{
       const vertical = camaraObraVideo.videoHeight > camaraObraVideo.videoWidth;
+      const aspecto = vertical ? 3 / 4 : 4 / 3;
+      const vw = camaraObraVideo.videoWidth, vh = camaraObraVideo.videoHeight;
       let original = await fotoDeLaCamara();
-      let rotar = 0;
+      let rotar = 0, nota = '';
       if(original){
         // Algunas cámaras devuelven la foto tumbada: si no coincide con lo que se ve, se endereza.
         const medida = await medirImagen(original);
         if(!medida) original = null;
+        else if(pixelesUtiles(medida.w, medida.h, aspecto) < pixelesUtiles(vw, vh, aspecto)){
+          // v2.38: la foto de verdad sale más pequeña que la vista previa: mejor el fotograma más nítido del vídeo
+          nota = ' (la de la cámara era ' + medida.w + '×' + medida.h + ')';
+          original = null;
+        }
         else if(vertical !== (medida.h > medida.w)) rotar = camaraObraTrasera ? 90 : -90;
       }
       let modo = original ? 'cámara' : 'vídeo';
@@ -8930,9 +8980,11 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       if(!original) return;
       avisarHecha();
       const medidaFinal = await medirImagen(original);
-      camaraObraUltima = modo + (medidaFinal ? ' ' + medidaFinal.w + '×' + medidaFinal.h : '');
+      const blob = await prepararFotoCamaraObra(original, rotar, aspecto);
+      const guardada = await medirImagen(blob);
+      camaraObraUltima = 'Foto ' + (medidaFinal ? medidaFinal.w + '×' + medidaFinal.h + ' ' : '') + '(' + modo + ')' + nota
+        + (guardada ? ' → guardada ' + guardada.w + '×' + guardada.h : '');
       pintarInfoCamaraObra();
-      const blob = await prepararFotoCamaraObra(original, rotar, vertical ? 3 / 4 : 4 / 3);
       camaraObraFotos.push({ blob, url: URL.createObjectURL(blob) });
       pintarMiniaturasCamaraObra();
     } catch(err){
