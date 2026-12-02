@@ -2111,7 +2111,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.17 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.18 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -2277,9 +2277,12 @@
   }
 
   // Reduce una foto del móvil (que puede pesar 10-20 MB) a JPEG de 1600 px como máximo.
-  function reducirFoto(file){
+  // opciones (v2.18): max (px del lado mayor), calidad JPEG y rotar (90 / -90) para la cámara del panel.
+  function reducirFoto(file, opciones){
+    opciones = opciones || {};
     return new Promise((resolve, reject)=>{
-      const MAX = 1600;
+      const MAX = opciones.max || 1600;
+      const CALIDAD = opciones.calidad || 0.82;
       const objectUrl = URL.createObjectURL(file);
       const img = new Image();
       img.onload = ()=>{
@@ -2291,10 +2294,18 @@
             height = Math.round(height * escala);
           }
           const canvas = document.createElement('canvas');
-          canvas.width = width; canvas.height = height;
-          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+          const girar = opciones.rotar === 90 || opciones.rotar === -90;
+          canvas.width = girar ? height : width; canvas.height = girar ? width : height;
+          const ctx = canvas.getContext('2d');
+          if(girar){
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+            ctx.rotate(opciones.rotar * Math.PI / 180);
+            ctx.drawImage(img, -width / 2, -height / 2, width, height);
+          } else {
+            ctx.drawImage(img, 0, 0, width, height);
+          }
           URL.revokeObjectURL(objectUrl);
-          canvas.toBlob(b => b ? resolve(b) : reject(new Error('foto')), 'image/jpeg', 0.82);
+          canvas.toBlob(b => b ? resolve(b) : reject(new Error('foto')), 'image/jpeg', CALIDAD);
         } catch(err){
           URL.revokeObjectURL(objectUrl);
           reject(err);
@@ -7200,13 +7211,15 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     await subirFotosAObra(proyecto, archivos);
   }
 
-  async function subirFotosAObra(proyecto, archivos){
+  const CALIDAD_FOTO_OBRA = { max: 2560, calidad: 0.88 };
+  async function subirFotosAObra(proyecto, archivos, opciones){
     const total = archivos.length;
     let subidas = 0, fallidas = 0, ultimoError = null;
     for(let i = 0; i < total; i++){
       toast(total > 1 ? `Subiendo foto ${i + 1} de ${total}…` : 'Subiendo foto…');
       try{
-        const foto = await reducirFoto(archivos[i]);
+        // Fotos de obra en buena calidad (v2.18): sirven para enseñar trabajos a otros clientes.
+        const foto = (opciones && opciones.yaPreparadas) ? archivos[i] : await reducirFoto(archivos[i], CALIDAD_FOTO_OBRA);
         const urlPublica = await subirArchivo('foto_obra', foto, 'image/jpeg');
         const resInsert = await dbFetch('/rest/v1/fotos_obra', {
           method: 'POST',
@@ -7269,7 +7282,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     try{
       camaraObraStream = await navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: { facingMode: { ideal: camaraObraTrasera ? 'environment' : 'user' }, width: { ideal: 1920 }, height: { ideal: 1440 } }
+        video: { facingMode: { ideal: camaraObraTrasera ? 'environment' : 'user' }, width: { ideal: 4096 }, height: { ideal: 3072 } }
       });
       if(!camaraObra.classList.contains('active')){ pararCamaraObra(); return; }
       camaraObraVideo.srcObject = camaraObraStream;
@@ -7320,19 +7333,73 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     if(n && !confirm(n === 1 ? '¿Salir sin guardar la foto?' : `¿Salir sin guardar las ${n} fotos?`)) return;
     cerrarCamaraObra();
   });
-  document.getElementById('camaraObraDisparar').addEventListener('click', async ()=>{
+  // v2.18: primero se pide a la cámara una foto de verdad (ImageCapture.takePhoto: resolución
+  // completa, con enfoque). Si el móvil no lo permite, se toma el fotograma del vídeo.
+  function fotoDelVideo(){
     const w = camaraObraVideo.videoWidth, h = camaraObraVideo.videoHeight;
-    if(!w || !h) return;
-    const flash = document.getElementById('camaraObraFlash');
-    flash.classList.add('on'); setTimeout(()=> flash.classList.remove('on'), 60);
-    if(navigator.vibrate) navigator.vibrate(30);
+    if(!w || !h) return Promise.resolve(null);
     const canvas = document.createElement('canvas');
     canvas.width = w; canvas.height = h;
     canvas.getContext('2d').drawImage(camaraObraVideo, 0, 0, w, h);
-    const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.9));
-    if(!blob) return;
-    camaraObraFotos.push({ blob, url: URL.createObjectURL(blob) });
-    pintarMiniaturasCamaraObra();
+    return new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.95));
+  }
+  async function fotoDeLaCamara(){
+    const track = camaraObraStream && camaraObraStream.getVideoTracks()[0];
+    if(!track || typeof window.ImageCapture !== 'function') return null;
+    try{
+      const ic = new ImageCapture(track);
+      let ajustes = {};
+      try{
+        const cap = await ic.getPhotoCapabilities();
+        if(cap && cap.imageWidth && cap.imageWidth.max) ajustes = { imageWidth: cap.imageWidth.max, imageHeight: cap.imageHeight.max };
+      } catch(e){}
+      const blob = await Promise.race([
+        ic.takePhoto(ajustes),
+        new Promise((_, rej) => setTimeout(()=> rej(new Error('tiempo')), 8000))
+      ]);
+      return blob && blob.size ? blob : null;
+    } catch(err){ return null; }
+  }
+  // Tamaño real de una imagen (después de aplicar su orientación).
+  function medirImagen(blob){
+    return new Promise(res=>{
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = ()=>{ URL.revokeObjectURL(url); res({ w: img.naturalWidth, h: img.naturalHeight }); };
+      img.onerror = ()=>{ URL.revokeObjectURL(url); res(null); };
+      img.src = url;
+    });
+  }
+  let camaraObraOcupada = false;
+  document.getElementById('camaraObraDisparar').addEventListener('click', async ()=>{
+    if(camaraObraOcupada || !camaraObraVideo.videoWidth) return;
+    camaraObraOcupada = true;
+    const boton = document.getElementById('camaraObraDisparar');
+    boton.disabled = true;
+    const flash = document.getElementById('camaraObraFlash');
+    flash.classList.add('on'); setTimeout(()=> flash.classList.remove('on'), 60);
+    if(navigator.vibrate) navigator.vibrate(30);
+    try{
+      const vertical = camaraObraVideo.videoHeight > camaraObraVideo.videoWidth;
+      let original = await fotoDeLaCamara();
+      let rotar = 0;
+      if(original){
+        // Algunas cámaras devuelven la foto tumbada: si no coincide con lo que se ve, se endereza.
+        const medida = await medirImagen(original);
+        if(!medida) original = null;
+        else if(vertical !== (medida.h > medida.w)) rotar = camaraObraTrasera ? 90 : -90;
+      }
+      if(!original){ original = await fotoDelVideo(); rotar = 0; }
+      if(!original) return;
+      const blob = await reducirFoto(original, Object.assign({ rotar }, CALIDAD_FOTO_OBRA));
+      camaraObraFotos.push({ blob, url: URL.createObjectURL(blob) });
+      pintarMiniaturasCamaraObra();
+    } catch(err){
+      toast('No se pudo hacer la foto. Inténtalo otra vez.');
+    } finally {
+      camaraObraOcupada = false;
+      if(camaraObraStream) boton.disabled = false;
+    }
   });
   document.getElementById('camaraObraGirar').addEventListener('click', ()=>{
     camaraObraTrasera = !camaraObraTrasera;
@@ -7354,7 +7421,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     const proyecto = camaraObraProyecto;
     if(!fotos.length || !proyecto) return;
     cerrarCamaraObra();
-    subirFotosAObra(proyecto, fotos);
+    subirFotosAObra(proyecto, fotos, { yaPreparadas: true });
   });
   // Si el móvil se bloquea o se cambia de app con la cámara abierta, se vuelve a encender al volver.
   document.addEventListener('visibilitychange', ()=>{
