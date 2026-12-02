@@ -2147,7 +2147,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.21 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.22 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -5463,7 +5463,7 @@
                 <button type="button" class="proy-camara-btn proy-msg-btn" aria-label="Enviar mensaje de WhatsApp al cliente">💬</button>
                 <button type="button" class="proy-camara-btn proy-pdf-btn" aria-label="Enviar PDF por WhatsApp">📄</button>
                 <button type="button" class="proy-camara-btn" data-nombre="${escapeHtml(p.nombre)}" aria-label="Ver fotos de este proyecto">📷</button>
-                ${p.cliente_id ? `<button type="button" class="proy-camara-btn proy-historial-btn" data-cliente-id="${p.cliente_id}" data-nombre="${escapeHtml(p.cliente || p.nombre)}" aria-label="Ver historial del cliente">🕐</button>` : ''}
+                ${p.cliente_id && puedeAbrirClientes() ? `<button type="button" class="proy-camara-btn proy-historial-btn" data-cliente-id="${p.cliente_id}" data-nombre="${escapeHtml(p.cliente || p.nombre)}" aria-label="Ver ficha del cliente">👤</button>` : ''}
                 <button type="button" class="proy-camara-btn proy-pendiente-btn" aria-label="Anotar pendiente de obra">
                   📝${pendientesPorProyectoCache[p.nombre] ? `<span class="proy-pendiente-count">${pendientesPorProyectoCache[p.nombre]}</span>` : ''}
                 </button>
@@ -5623,7 +5623,7 @@
       if(historialProyBtn){
         historialProyBtn.addEventListener('click', (e)=>{
           e.stopPropagation();
-          abrirHistorialCliente(historialProyBtn.dataset.clienteId, historialProyBtn.dataset.nombre);
+          abrirClientePorId(historialProyBtn.dataset.clienteId);
         });
       }
 
@@ -5668,12 +5668,13 @@
       </span>
     `;
     const wrapHistorial = document.getElementById('proyectoDetalleHistorialWrap');
-    wrapHistorial.innerHTML = proyecto.cliente_id
-      ? `<button type="button" class="lead-historial-btn" id="btnHistorialDetalleProyecto">🕐 Historial del cliente</button>`
+    // v2.22: en vez del historial corto del cliente, se abre su ficha completa (Clientes).
+    wrapHistorial.innerHTML = proyecto.cliente_id && puedeAbrirClientes()
+      ? `<button type="button" class="lead-historial-btn" id="btnHistorialDetalleProyecto">👤 Ver ficha del cliente</button>`
       : '';
     const btnHistorialDetalle = document.getElementById('btnHistorialDetalleProyecto');
     if(btnHistorialDetalle){
-      btnHistorialDetalle.addEventListener('click', ()=> abrirHistorialCliente(proyecto.cliente_id, proyecto.cliente || proyecto.nombre));
+      btnHistorialDetalle.addEventListener('click', ()=> abrirClientePorId(proyecto.cliente_id));
     }
     const wrapFeedback = document.getElementById('proyectoDetalleFeedbackWrap');
     wrapFeedback.innerHTML = renderBloqueFeedback(proyecto);
