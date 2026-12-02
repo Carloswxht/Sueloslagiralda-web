@@ -1862,11 +1862,11 @@
       </button>
       <button class="foto-gasto-btn" id="btnFotoObraArchivo">
         <span class="foto-gasto-icon">🖼️</span>
-        <span>Subir archivo</span>
+        <span>Subir fotos</span>
       </button>
     </div>
     <input type="file" id="fotoObraInputCamara" accept="image/*" capture="environment" style="display:none;">
-    <input type="file" id="fotoObraInputArchivo" accept="image/*" style="display:none;">
+    <input type="file" id="fotoObraInputArchivo" accept="image/*" multiple style="display:none;">
 
     <div class="list" id="fotosObraList">
       <div class="loading">Cargando fotos…</div>
@@ -2049,7 +2049,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.14 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.15 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -7056,8 +7056,9 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
   });
 
   async function subirFotoObra(inputOrigen){
-    const file = inputOrigen.files[0];
-    if(!file) return;
+    // Se pueden elegir varias fotos a la vez desde la galería (v2.15); se suben de una en una.
+    const archivos = Array.from(inputOrigen.files || []);
+    if(!archivos.length) return;
     if(!proyectoSeleccionadoObra){
       toast('Selecciona el proyecto');
       inputOrigen.value = '';
@@ -7066,24 +7067,38 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     const proyecto = proyectoSeleccionadoObra;
     inputOrigen.value = '';
     proyectoSeleccionadoObra = null;
-    toast('Subiendo foto…');
-    try{
-      const foto = await reducirFoto(file);
-      const urlPublica = await subirArchivo('foto_obra', foto, 'image/jpeg');
-      const resInsert = await dbFetch('/rest/v1/fotos_obra', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json', 'apikey': SUPABASE_KEY,
-          'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer': 'return=minimal'
-        },
-        body: JSON.stringify({ proyecto, url: urlPublica })
-      });
-      if(!resInsert.ok) throw new Error('Error al guardar el registro');
-      await registrarHistorial(proyecto, 'foto', 'Foto de obra añadida');
-      toast(`Foto guardada en "${proyecto}"`);
+    const total = archivos.length;
+    let subidas = 0, fallidas = 0, ultimoError = null;
+    for(let i = 0; i < total; i++){
+      toast(total > 1 ? `Subiendo foto ${i + 1} de ${total}…` : 'Subiendo foto…');
+      try{
+        const foto = await reducirFoto(archivos[i]);
+        const urlPublica = await subirArchivo('foto_obra', foto, 'image/jpeg');
+        const resInsert = await dbFetch('/rest/v1/fotos_obra', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json', 'apikey': SUPABASE_KEY,
+            'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify({ proyecto, url: urlPublica })
+        });
+        if(!resInsert.ok) throw new Error('Error al guardar el registro');
+        subidas++;
+      } catch(err){
+        fallidas++;
+        ultimoError = err;
+      }
+    }
+    if(subidas > 0){
+      await registrarHistorial(proyecto, 'foto', subidas === 1 ? 'Foto de obra añadida' : `${subidas} fotos de obra añadidas`);
       cargarFotosObra();
-    } catch(err){
-      toast(err && err.codigo ? err.message : 'No se pudo subir la foto. Revisa tu conexión e inténtalo de nuevo.');
+    }
+    if(fallidas === 0){
+      toast(subidas === 1 ? `Foto guardada en "${proyecto}"` : `${subidas} fotos guardadas en "${proyecto}"`);
+    } else if(subidas > 0){
+      toast(`Se guardaron ${subidas} de ${total} fotos. Vuelve a subir las que faltan.`);
+    } else {
+      toast(ultimoError && ultimoError.codigo ? ultimoError.message : 'No se pudo subir la foto. Revisa tu conexión e inténtalo de nuevo.');
     }
   }
   fotoObraInputCamara.addEventListener('change', ()=> subirFotoObra(fotoObraInputCamara));
