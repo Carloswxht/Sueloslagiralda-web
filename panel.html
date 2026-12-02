@@ -2147,7 +2147,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.20 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.21 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -2532,7 +2532,7 @@
       gate.style.display = 'none';
       aplicarRestriccionesDePermisos();
       cargarAjustesConfig();
-      cargarInicioFeed();
+      restaurarUltimaVista();
       const headerPerfilWrap = document.getElementById('headerPerfilWrap');
       if(headerPerfilWrap){
         const rolTexto = perfilActual.es_dueno ? 'Dueño' : (perfilActual.roles ? perfilActual.roles.nombre : 'Sin rol');
@@ -2879,10 +2879,66 @@
     }
     // Registrar la navegación en el historial real del navegador, para que el botón
     // "atrás" de Android vuelva a la pantalla anterior del panel en vez de salir de la página.
+    guardarUltimaVista(nombre);
     if(!opts.desdePopstate && (!history.state || history.state.vista !== nombre)){
       try{ history.pushState({ vista: nombre }, '', '#' + nombre); } catch(err){ /* entorno sin acceso al historial del navegador (ej. preview en iframe) */ }
     }
   }
+  // v2.21: el panel recuerda dónde estabas (pantalla, obra o cliente abiertos y lo que habías bajado),
+  // para volver ahí si se recarga o si Android lo cierra al cambiar de app.
+  const CLAVE_ULTIMA_VISTA = 'panelUltimaVista';
+  function guardarUltimaVista(nombre, extra){
+    try{
+      const previo = JSON.parse(localStorage.getItem(CLAVE_ULTIMA_VISTA) || 'null') || {};
+      const dato = Object.assign({ v: nombre, t: Date.now(), y: 0 }, extra || {});
+      if(nombre === 'proyecto-detalle' && typeof proyectoDetalleActivo !== 'undefined' && proyectoDetalleActivo) dato.p = proyectoDetalleActivo.id;
+      if(nombre === 'cliente-detalle' && typeof clienteActivo !== 'undefined' && clienteActivo) dato.c = clienteActivo.id;
+      if(extra && extra.soloScroll){ Object.assign(previo, { y: extra.y, t: Date.now() }); localStorage.setItem(CLAVE_ULTIMA_VISTA, JSON.stringify(previo)); return; }
+      localStorage.setItem(CLAVE_ULTIMA_VISTA, JSON.stringify(dato));
+    } catch(err){ /* sin almacenamiento: no pasa nada */ }
+  }
+  function guardarScrollUltimaVista(){
+    if(!sesionActual || document.body.classList.contains('auth-locked')) return;
+    guardarUltimaVista(null, { soloScroll: true, y: Math.round(window.scrollY || 0) });
+  }
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'hidden') guardarScrollUltimaVista(); });
+  window.addEventListener('pagehide', guardarScrollUltimaVista);
+  let temporizadorScrollVista = null;
+  window.addEventListener('scroll', ()=>{
+    clearTimeout(temporizadorScrollVista);
+    temporizadorScrollVista = setTimeout(guardarScrollUltimaVista, 400);
+  }, { passive: true });
+
+  async function restaurarUltimaVista(){
+    let dato = null;
+    try{ dato = JSON.parse(localStorage.getItem(CLAVE_ULTIMA_VISTA) || 'null'); } catch(err){}
+    const vigente = dato && dato.v && views.includes(dato.v) && (Date.now() - (dato.t || 0) < 12 * 60 * 60 * 1000);
+    if(!vigente || dato.v === 'inicio'){ cargarInicioFeed(); return; }
+    const volverAlScroll = ()=>{ if(dato.y) setTimeout(()=> window.scrollTo(0, dato.y), 900); };
+    try{
+      if(dato.v === 'proyecto-detalle'){
+        if(!dato.p) throw new Error('sin obra');
+        const filas = await db.listar('proyectos', { id: dato.p });
+        if(!filas || !filas[0]) throw new Error('obra no encontrada');
+        const pr = filas[0];
+        if(pr.estado === 'aprobado') pr.estado = 'en_proceso';
+        abrirProyectoDetalle(pr);
+        volverAlScroll();
+        return;
+      }
+      if(dato.v === 'cliente-detalle'){
+        if(!dato.c) throw new Error('sin cliente');
+        await abrirClientePorId(dato.c);
+        volverAlScroll();
+        return;
+      }
+      irAVista(dato.v);
+      volverAlScroll();
+    } catch(err){
+      irAVista('inicio');
+    }
+  }
+
   window.addEventListener('popstate', (e)=>{
     const vista = (e.state && e.state.vista) || 'inicio';
     irAVista(vista, { desdePopstate: true });
