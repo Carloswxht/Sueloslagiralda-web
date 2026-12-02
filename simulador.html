@@ -460,7 +460,6 @@
       <h2 class="sim-step-title">¿A quién le enviamos la simulación?</h2>
       <div class="sim-preview sim-preview-compacta sim-preview-mini">
         <img src="${simFotoDataUrl}" alt="Foto de tu salón">
-        <button type="button" class="sim-preview-cambiar" id="simCambiarFoto">Cambiar foto</button>
       </div>
       <div class="sim-group">
         <label>Tu nombre</label>
@@ -478,7 +477,6 @@
       <p class="sim-status" id="simStatus"></p>
       <button type="button" class="sim-back" id="simVolverTiempo">← Volver</button>
     `;
-    document.getElementById('simCambiarFoto').addEventListener('click', renderPasoFoto);
     document.getElementById('simVolverTiempo').addEventListener('click', renderPasoTiempo);
     document.getElementById('simEnviar').addEventListener('click', ()=>{
       simNombreValor = document.getElementById('simNombre').value.trim();
