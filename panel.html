@@ -1179,6 +1179,11 @@
   .camara-obra-marco video{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#000; }
   .camara-obra-flash{ position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; transition:opacity .15s; }
   .camara-obra-flash.on{ opacity:0.7; transition:none; }
+  /* v2.34: «No muevas el móvil…» mientras se hace la foto y un texto pequeño con cómo se hizo */
+  .camara-obra-quieto{ position:absolute; left:50%; bottom:16px; transform:translateX(-50%); background:rgba(0,0,0,0.65); color:#fff; padding:8px 14px; border-radius:18px; font-family:'Work Sans',sans-serif; font-size:0.86rem; font-weight:600; white-space:nowrap; pointer-events:none; }
+  .camara-obra-quieto[hidden]{ display:none; }
+  .camara-obra-info{ position:absolute; left:8px; top:8px; max-width:calc(100% - 16px); font-family:'IBM Plex Mono',monospace; font-size:0.64rem; line-height:1.35; color:#fff; background:rgba(0,0,0,0.45); padding:3px 6px; border-radius:4px; pointer-events:none; }
+  .camara-obra-info:empty{ display:none; }
   .camara-obra-aviso{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px; text-align:center; color:#fff; font-family:'Work Sans',sans-serif; font-size:0.92rem; line-height:1.45; }
   .camara-obra-aviso button{ background:#fff; color:#000; border:none; border-radius:10px; padding:12px 16px; font-family:'Work Sans',sans-serif; font-size:0.9rem; font-weight:600; cursor:pointer; min-width:230px; }
   .camara-obra-miniaturas{ display:flex; gap:6px; overflow-x:auto; padding:8px 14px 0; min-height:62px; }
@@ -2185,6 +2190,8 @@
     <div class="camara-obra-marco" id="camaraObraMarco">
       <video id="camaraObraVideo" autoplay playsinline muted></video>
       <div class="camara-obra-flash" id="camaraObraFlash"></div>
+      <div class="camara-obra-info" id="camaraObraInfo"></div>
+      <div class="camara-obra-quieto" id="camaraObraQuieto" hidden>📸 No muevas el móvil…</div>
     </div>
     <div class="camara-obra-aviso oculto" id="camaraObraAviso">
       <p id="camaraObraAvisoTexto">Abriendo la cámara…</p>
@@ -2373,7 +2380,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.33 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.34 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -8619,7 +8626,11 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       if(!camaraObra.classList.contains('active')){ pararCamaraObra(); return; }
       camaraObraVideo.srcObject = camaraObraStream;
       await camaraObraVideo.play().catch(()=>{});
+      camaraObraSinFotoReal = false;
+      camaraObraMotivo = '';
+      await mejorarEnfoqueCamaraObra();
       ajustarMarcoCamaraObra();
+      pintarInfoCamaraObra();
       camaraObraAviso('');
       document.getElementById('camaraObraDisparar').disabled = false;
     } catch(err){
@@ -8646,6 +8657,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
   }
   function abrirCamaraObra(){
     if(!proyectoSeleccionadoObra){ toast('Selecciona el proyecto'); return; }
+    camaraObraUltima = '';
     camaraObraProyecto = proyectoSeleccionadoObra;
     camaraObraProyectoId = proyectoSeleccionadoObraId;
     proyectoSeleccionadoObra = null; proyectoSeleccionadoObraId = null;
@@ -8670,26 +8682,99 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
   });
   // v2.18: primero se pide a la cámara una foto de verdad (ImageCapture.takePhoto: resolución
   // completa, con enfoque). Si el móvil no lo permite, se toma el fotograma del vídeo.
-  function fotoDelVideo(){
+  // v2.34: las fotos de Carlos salían de 1080×1440 y movidas: en su móvil la foto de verdad falla
+  // y se usaba un solo fotograma del vídeo, justo en el momento del toque. Ahora: si la foto de
+  // verdad falla, se apunta el motivo, no se vuelve a esperar por ella y se elige el fotograma
+  // más nítido de varios, un instante después del toque. Texto pequeño arriba: cómo se hizo.
+  let camaraObraSinFotoReal = false;   // la foto de verdad ya falló con esta cámara: directo al vídeo
+  let camaraObraMotivo = '';           // por qué falló (para saberlo al probar en el móvil)
+  let camaraObraUltima = '';           // cómo se hizo la última foto
+  function pintarInfoCamaraObra(){
     const w = camaraObraVideo.videoWidth, h = camaraObraVideo.videoHeight;
-    if(!w || !h) return Promise.resolve(null);
-    const canvas = document.createElement('canvas');
-    canvas.width = w; canvas.height = h;
-    canvas.getContext('2d').drawImage(camaraObraVideo, 0, 0, w, h);
-    return new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.95));
+    const partes = [];
+    if(camaraObraUltima) partes.push('Última: ' + camaraObraUltima);
+    else if(w && h) partes.push('Vídeo ' + w + '×' + h);
+    if(camaraObraMotivo) partes.push('Foto real: ' + camaraObraMotivo);
+    document.getElementById('camaraObraInfo').textContent = partes.join(' · ');
+  }
+  // Enfoque y exposición automáticos continuos, si el móvil lo permite (si no, no pasa nada).
+  async function mejorarEnfoqueCamaraObra(){
+    try{
+      const track = camaraObraStream && camaraObraStream.getVideoTracks()[0];
+      if(!track || typeof track.getCapabilities !== 'function') return;
+      const cap = track.getCapabilities() || {};
+      const avanzado = {};
+      if(Array.isArray(cap.focusMode) && cap.focusMode.includes('continuous')) avanzado.focusMode = 'continuous';
+      if(Array.isArray(cap.exposureMode) && cap.exposureMode.includes('continuous')) avanzado.exposureMode = 'continuous';
+      if(Array.isArray(cap.whiteBalanceMode) && cap.whiteBalanceMode.includes('continuous')) avanzado.whiteBalanceMode = 'continuous';
+      if(Object.keys(avanzado).length) await track.applyConstraints({ advanced: [avanzado] });
+    } catch(err){ /* el móvil no lo deja: se queda como está */ }
+  }
+  // Nitidez de lo que se ve ahora (cuanto más alto, más nítido): bordes en una copia pequeña en gris.
+  function nitidezFotograma(ctx, w, h){
+    const d = ctx.getImageData(0, 0, w, h).data;
+    const g = new Float32Array(w * h);
+    for(let i = 0, k = 0; i < d.length; i += 4, k++) g[k] = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+    let suma = 0, n = 0;
+    for(let y = 1; y < h - 1; y++){
+      for(let x = 1; x < w - 1; x++){
+        const k = y * w + x;
+        const lap = 4 * g[k] - g[k - 1] - g[k + 1] - g[k - w] - g[k + w];
+        suma += lap * lap; n++;
+      }
+    }
+    return n ? suma / n : 0;
+  }
+  const esperarMs = ms => new Promise(r => setTimeout(r, ms));
+  function siguienteFotograma(){
+    return new Promise(res => {
+      if(typeof camaraObraVideo.requestVideoFrameCallback === 'function'){
+        let hecho = false;
+        camaraObraVideo.requestVideoFrameCallback(()=>{ if(!hecho){ hecho = true; res(); } });
+        setTimeout(()=>{ if(!hecho){ hecho = true; res(); } }, 120);
+      } else setTimeout(res, 45);
+    });
+  }
+  // Varios fotogramas seguidos (después de que se calme el golpe del dedo): se queda el más nítido.
+  async function fotoDelVideo(){
+    const w = camaraObraVideo.videoWidth, h = camaraObraVideo.videoHeight;
+    if(!w || !h) return null;
+    const FOTOGRAMAS = 8;
+    const pw = 240, ph = Math.max(1, Math.round(240 * h / w));
+    const peq = document.createElement('canvas'); peq.width = pw; peq.height = ph;
+    const pctx = peq.getContext('2d', { willReadFrequently: true });
+    const mejor = document.createElement('canvas'); mejor.width = w; mejor.height = h;
+    const mctx = mejor.getContext('2d');
+    let mejorNota = -1;
+    await esperarMs(150);
+    for(let i = 0; i < FOTOGRAMAS; i++){
+      await siguienteFotograma();
+      pctx.drawImage(camaraObraVideo, 0, 0, pw, ph);
+      const nota = nitidezFotograma(pctx, pw, ph);
+      if(nota > mejorNota){ mejorNota = nota; mctx.drawImage(camaraObraVideo, 0, 0, w, h); }
+    }
+    return new Promise(res => mejor.toBlob(res, 'image/jpeg', 0.95));
   }
   async function fotoDeLaCamara(){
+    if(camaraObraSinFotoReal) return null;
     const track = camaraObraStream && camaraObraStream.getVideoTracks()[0];
-    if(!track || typeof window.ImageCapture !== 'function') return null;
+    if(!track){ return null; }
+    if(typeof window.ImageCapture !== 'function'){ camaraObraSinFotoReal = true; camaraObraMotivo = 'este navegador no la permite'; return null; }
     try{
       const ic = new ImageCapture(track);
+      try{ await ic.getPhotoCapabilities(); } catch(err){ /* algunos móviles la necesitan antes; si falla, se prueba igual */ }
       // Sin forzar ancho y alto: así la cámara usa su formato normal (4:3) y no uno cuadrado.
       const blob = await Promise.race([
         ic.takePhoto(),
-        new Promise((_, rej) => setTimeout(()=> rej(new Error('tiempo')), 8000))
+        new Promise((_, rej) => setTimeout(()=> rej(Object.assign(new Error('no contestó en 5 s'), { name: 'Tiempo' })), 5000))
       ]);
-      return blob && blob.size ? blob : null;
-    } catch(err){ return null; }
+      if(blob && blob.size) return blob;
+      throw Object.assign(new Error('foto vacía'), { name: 'Vacía' });
+    } catch(err){
+      camaraObraSinFotoReal = true;
+      camaraObraMotivo = ((err && err.name) || 'Error') + (err && err.message ? ' (' + String(err.message).slice(0, 60) + ')' : '');
+      return null;
+    }
   }
   // Tamaño real de una imagen (después de aplicar su orientación).
   function medirImagen(blob){
@@ -8757,8 +8842,16 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     const boton = document.getElementById('camaraObraDisparar');
     boton.disabled = true;
     const flash = document.getElementById('camaraObraFlash');
-    flash.classList.add('on'); setTimeout(()=> flash.classList.remove('on'), 60);
-    if(navigator.vibrate) navigator.vibrate(30);
+    const quieto = document.getElementById('camaraObraQuieto');
+    quieto.hidden = false;
+    let hecha = false;
+    const avisarHecha = ()=>{
+      // v2.34: el destello y la vibración, cuando la foto ya está hecha (antes salían al tocar y se movía el móvil)
+      if(hecha) return; hecha = true;
+      quieto.hidden = true;
+      flash.classList.add('on'); setTimeout(()=> flash.classList.remove('on'), 60);
+      if(navigator.vibrate) navigator.vibrate(30);
+    };
     try{
       const vertical = camaraObraVideo.videoHeight > camaraObraVideo.videoWidth;
       let original = await fotoDeLaCamara();
@@ -8769,14 +8862,20 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
         if(!medida) original = null;
         else if(vertical !== (medida.h > medida.w)) rotar = camaraObraTrasera ? 90 : -90;
       }
+      let modo = original ? 'cámara' : 'vídeo';
       if(!original){ original = await fotoDelVideo(); rotar = 0; }
       if(!original) return;
+      avisarHecha();
+      const medidaFinal = await medirImagen(original);
+      camaraObraUltima = modo + (medidaFinal ? ' ' + medidaFinal.w + '×' + medidaFinal.h : '');
+      pintarInfoCamaraObra();
       const blob = await prepararFotoCamaraObra(original, rotar, vertical ? 3 / 4 : 4 / 3);
       camaraObraFotos.push({ blob, url: URL.createObjectURL(blob) });
       pintarMiniaturasCamaraObra();
     } catch(err){
       toast('No se pudo hacer la foto. Inténtalo otra vez.');
     } finally {
+      quieto.hidden = true;
       camaraObraOcupada = false;
       if(camaraObraStream) boton.disabled = false;
     }
