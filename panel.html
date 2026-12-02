@@ -683,6 +683,20 @@
     transition:opacity .2s;
   }
   .foto-lightbox.chrome-oculto .foto-lightbox-barra{ opacity:0; pointer-events:none; }
+  /* v2.36: tres iconos abajo, en este orden: papelera, descargar, cerrar (Carlos, 2 dic) */
+  .foto-lightbox-barra.iconos{ justify-content:space-evenly; gap:0; }
+  .foto-lightbox-icono{
+    width:58px; height:58px; border-radius:50%; display:flex; align-items:center; justify-content:center; padding:0;
+    border:1px solid rgba(244,239,228,0.3); background:rgba(255,255,255,0.1); color:#F4EFE4; cursor:pointer;
+  }
+  .foto-lightbox-icono[hidden]{ display:none; }
+  .foto-lightbox-icono svg{ width:24px; height:24px; }
+  .foto-lightbox-icono:active{ background:rgba(255,255,255,0.25); }
+  .foto-lightbox-icono.peligro{ color:#F2A59B; border-color:rgba(242,165,155,0.5); }
+  .foto-lightbox-icono.peligro:active{ background:rgba(220,80,60,0.35); }
+  .foto-lightbox-icono.cerrar{ background:#F4EFE4; color:var(--walnut); border-color:#F4EFE4; }
+  .foto-lightbox-icono.cerrar:active{ background:#E7E0D2; }
+  .foto-lightbox-icono.ocupado{ opacity:0.5; pointer-events:none; }
   .foto-lightbox-accion{
     display:flex; align-items:center; justify-content:center; gap:8px; min-height:52px; padding:0 18px;
     border-radius:2px; border:1px solid rgba(244,239,228,0.25); background:rgba(255,255,255,0.08);
@@ -2292,9 +2306,9 @@
 <!-- ===================== VISOR DE FOTO DE LEAD (simulador) ===================== -->
 <div class="foto-lightbox" id="leadFotoOverlay">
   <img id="leadFotoImg" src="" alt="Foto del suelo del cliente">
-  <div class="foto-lightbox-barra">
-    <button type="button" class="foto-lightbox-accion ocre" id="leadFotoDescargar">⬇️ Descargar</button>
-    <button type="button" class="foto-lightbox-accion principal" id="leadFotoCerrar">✕ Cerrar</button>
+  <div class="foto-lightbox-barra iconos">
+    <button type="button" class="foto-lightbox-icono" id="leadFotoDescargar" aria-label="Descargar foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></button>
+    <button type="button" class="foto-lightbox-icono cerrar" id="leadFotoCerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
 </div>
 
@@ -2313,9 +2327,10 @@
     <span class="foto-lightbox-contador" id="fotoLightboxContador"></span>
   </div>
   <img id="fotoLightboxImg" src="" alt="Foto ampliada">
-  <div class="foto-lightbox-barra">
-    <button type="button" class="foto-lightbox-accion peligro" id="fotoLightboxBorrar">🗑️ Eliminar</button>
-    <button type="button" class="foto-lightbox-accion principal" id="fotoLightboxCerrar">✕ Cerrar</button>
+  <div class="foto-lightbox-barra iconos">
+    <button type="button" class="foto-lightbox-icono peligro" id="fotoLightboxBorrar" aria-label="Eliminar foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
+    <button type="button" class="foto-lightbox-icono" id="fotoLightboxDescargar" aria-label="Descargar foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></button>
+    <button type="button" class="foto-lightbox-icono cerrar" id="fotoLightboxCerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
 </div>
 
@@ -2404,7 +2419,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.35 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.36 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -4021,29 +4036,32 @@
   document.getElementById('leadFotoOverlay').addEventListener('click', (e)=>{
     if(e.target.id === 'leadFotoOverlay') cerrarLeadFotoVisor();
   });
-  document.getElementById('leadFotoDescargar').addEventListener('click', async ()=>{
-    const url = document.getElementById('leadFotoImg').src;
+  // Descarga una foto como archivo (con blob: así se guarda de verdad y no solo se abre en otra pestaña).
+  async function descargarFoto(url, nombreArchivo, btn){
     if(!url) return;
-    const btn = document.getElementById('leadFotoDescargar');
-    const textoOriginal = btn.textContent;
-    btn.textContent = 'Descargando…';
+    if(btn) btn.classList.add('ocupado');
     try{
-      // Se descarga como blob (en vez de un enlace directo) para que el navegador
-      // guarde el archivo de verdad, en lugar de solo abrir la imagen en otra pestaña.
       const res = await fetch(url);
+      if(!res.ok) throw new Error();
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = blobUrl;
-      a.download = 'foto-suelo-cliente.jpg';
+      a.download = nombreArchivo;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(blobUrl);
+      setTimeout(()=> URL.revokeObjectURL(blobUrl), 1000);
+      toast('Foto descargada');
     } catch(err){
       toast('No se pudo descargar. Mantén presionada la foto para guardarla manualmente.');
+    } finally {
+      if(btn) btn.classList.remove('ocupado');
     }
-    btn.textContent = textoOriginal;
+  }
+  document.getElementById('leadFotoDescargar').addEventListener('click', (e)=>{
+    e.stopPropagation();
+    descargarFoto(document.getElementById('leadFotoImg').src, 'foto-suelo-cliente.jpg', e.currentTarget);
   });
 
   function formatearFecha(iso){
@@ -8383,6 +8401,13 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
   document.getElementById('fotoLightboxCerrar').addEventListener('click', (e)=>{
     e.stopPropagation();
     cerrarFotoAmpliada();
+  });
+  document.getElementById('fotoLightboxDescargar').addEventListener('click', (e)=>{
+    e.stopPropagation();
+    const foto = lightboxFotos[lightboxIndex];
+    if(!foto) return;
+    const nombre = String(foto.proyecto || 'obra').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'obra';
+    descargarFoto(foto.url, 'foto-' + nombre + (foto.id ? '-' + foto.id : '') + '.jpg', e.currentTarget);
   });
   document.getElementById('fotoLightboxBorrar').addEventListener('click', async (e)=>{
     e.stopPropagation();
