@@ -2178,7 +2178,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.23 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.24 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -7544,7 +7544,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     pararCamaraObra();
     document.getElementById('camaraObraDisparar').disabled = true;
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-      camaraObraAviso('Este móvil no deja usar la cámara dentro del panel.', ['UsarApp','Galeria']);
+      camaraObraAviso('No se pudo abrir la cámara aquí. Haz la foto con la cámara del móvil y luego súbela desde la galería.', ['Galeria']);
       return;
     }
     camaraObraAviso('Abriendo la cámara…');
@@ -7562,8 +7562,8 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     } catch(err){
       const sinPermiso = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
       camaraObraAviso(sinPermiso
-        ? 'El panel no tiene permiso para usar la cámara. Actívalo en Ajustes del móvil → Aplicaciones → Chrome → Permisos → Cámara, o usa una de estas opciones:'
-        : 'No se pudo abrir la cámara. Puede que otra app la esté usando.', ['Reintentar','UsarApp','Galeria']);
+        ? 'El panel no tiene permiso para usar la cámara. Actívalo en Ajustes del móvil → Aplicaciones → Chrome → Permisos → Cámara, o haz la foto con la cámara del móvil y súbela desde la galería.'
+        : 'No se pudo abrir la cámara. Puede que otra app la esté usando. También puedes hacer la foto con la cámara del móvil y subirla desde la galería.', ['Reintentar','Galeria']);
     }
   }
   function pintarMiniaturasCamaraObra(){

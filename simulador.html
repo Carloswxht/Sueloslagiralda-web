@@ -514,7 +514,7 @@
     pararCamaraSim();
     document.getElementById('simCamaraDisparar').disabled = true;
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-      simCamaraAviso('Este móvil no deja usar la cámara aquí.', ['UsarApp','Galeria']);
+      simCamaraAviso('No se pudo abrir la cámara aquí. Haz la foto con la cámara de tu móvil y luego elígela desde la Galería.', ['Galeria']);
       return;
     }
     simCamaraAviso('Abriendo la cámara…');
@@ -532,8 +532,8 @@
     } catch(err){
       const sinPermiso = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
       simCamaraAviso(sinPermiso
-        ? 'Para hacer la foto aquí, permite el uso de la cámara. También puedes usar una de estas opciones:'
-        : 'No se pudo abrir la cámara. Prueba con una de estas opciones:', ['Reintentar','UsarApp','Galeria']);
+        ? 'Para hacer la foto aquí, permite el uso de la cámara. O haz la foto con la cámara de tu móvil y luego elígela desde la Galería.'
+        : 'No se pudo abrir la cámara aquí. Haz la foto con la cámara de tu móvil y luego elígela desde la Galería.', ['Reintentar','Galeria']);
     }
   }
   function abrirCamaraSim(){
@@ -617,7 +617,7 @@
       cerrarCamaraSim();
       renderPasoTiempo();
     } catch(err){
-      simCamaraAviso('No se pudo hacer la foto. Inténtalo otra vez o usa otra opción.', ['Reintentar','UsarApp','Galeria']);
+      simCamaraAviso('No se pudo hacer la foto. Inténtalo otra vez, o haz la foto con la cámara de tu móvil y elígela desde la Galería.', ['Reintentar','Galeria']);
     } finally {
       simCamaraOcupada = false;
       if(simCamaraStream) boton.disabled = false;
