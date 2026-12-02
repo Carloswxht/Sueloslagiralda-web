@@ -86,7 +86,20 @@ Las bases comunes están en PLATAFORMA.md (copia de la maestra de Carloswxht/Aut
 - Quitar «Suelos la Giralda» de la lista de «No tocar» (su base antigua queda parada como respaldo).
 - Anotar que `https://sueloslagiralda.es/**` ya está en las Redirect URLs de Supabase (lo añadió Carlos el 29 nov).
 
-## Dónde lo dejamos (1 dic 2026)
+## Dónde lo dejamos (2 dic 2026, al cerrar el chat)
+- **Último publicado:** panel **v2.32** (PR #47 fusionado). Todo lo de este chat está en `main`; no hay PR abierto ni cambios de base por aplicar.
+- **Lo siguiente que pidió Carlos: rediseñar Inicio, que está muy saturado.** Hoy Inicio tiene, uno debajo de otro: tarjeta de avisos push, 4 accesos (Nuevo presupuesto, Agenda, Ver leads, Pendientes), «Hoy» (agenda), «Próximos pasos», «Obras de esta semana», «Proyectos con pendientes», «Leads nuevos y por resolver» y «Resto de proyectos activos» (`cargarInicioFeed`, `pintarHoyInicio`; el instalador ve «Tu obra de hoy»). Propuesta dada a Carlos (esperando su «sí»; enseñarle maqueta con capturas antes de tocar):
+  1. Saludo y fecha («Buenos días, Carlos · miércoles 2 dic»).
+  2. Cuatro cifras en cuadros que se tocan: Leads por atender, Citas hoy, Obras en curso y Por cobrar (este solo con permiso de finanzas).
+  3. «Hoy»: citas, obras y próximos pasos de hoy y los atrasados (en rojo); máximo 5 y «Ver agenda».
+  4. «Lo urgente»: leads nuevos, presupuestos por reenviar y pendientes urgentes; máximo 5 y «Ver todo».
+  5. Un botón principal «➕ Nuevo presupuesto».
+  Se quitarían de Inicio «Obras de esta semana» (ya está en la Agenda), «Resto de proyectos activos» (está en Proyectos) y «Proyectos con pendientes» (pasa a la cifra y a Pendientes). La tarjeta de avisos push solo mientras no estén activados.
+- **Carlos tiene que probar en su móvil:** avisos push (v2.27: «🔔 Activar» en Inicio y mandar una simulación de prueba), Agenda (v2.29–v2.30) y «🎤 Dictar» en los cajones (v2.31; Android pedirá permiso del micrófono).
+- **Propuestas hechas y sin respuesta (no hacer sin su «sí»):** Agenda fase 2 (recordatorios en el móvil, arrastrar citas, Google Calendar); «Nuevo proyecto» sin presupuesto; quitar el código oculto de «Usar la cámara del móvil» (`camaraObraUsarApp`); cambiar también el 🕐 de las tarjetas de Leads; envío de la cola sin cobertura con la app cerrada (Background Sync); guardar el borrador del Presupuestador.
+- **Pruebas:** los scripts de Playwright de este chat estaban en el scratchpad y no se conservan. Para rehacerlos: servir el repositorio con `python3 -m http.server 8765`, abrir `panel.html` a 390 px, bloquear el service worker, interceptar `**/supabase.co/**` (token falso en `/auth/v1/token`; cada `/rest/v1/rpc/NOMBRE` responde con datos de prueba según `p_tabla`), simular `SpeechRecognition` y entrar con el formulario. jsPDF se sirve en local con `page.route`.
+
+## Antes (1 dic 2026)
 - Web y panel funcionando en `https://sueloslagiralda.es` (con candado). Pendiente: probar «¿Olvidaste tu contraseña?» de punta a punta y desconectar del todo el proyecto antiguo de Cloudflare Pages.
 - Carlos es dueño del panel nuevo (`backupwxht@gmail.com`, usuario 34) y ya lo usa.
 - PR #1 (bases), #2 (gremio `suelos`), #3 (presupuestador ↔ leads) y #4 (Clientes, panel v2.1) fusionados.
