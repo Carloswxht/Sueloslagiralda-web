@@ -3954,7 +3954,7 @@
       });
       if(!res.ok) throw new Error();
       proyecto.estado = 'espera';
-      await registrarHistorial(proyecto.nombre, 'pdf_enviado', 'PDF enviado al cliente');
+      await registrarHistorial(proyecto, 'pdf_enviado', 'PDF enviado al cliente');
       if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[proyecto.nombre];
       const cardEl = document.querySelector('.proy-card[data-id="' + proyecto.id + '"]');
       if(cardEl){
@@ -4018,7 +4018,7 @@
     }
     const mensaje = construirMensajeWhatsapp(proyecto);
     window.open(`https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`, '_blank');
-    registrarHistorial(proyecto.nombre, 'mensaje_enviado', '📱 WhatsApp: mensaje enviado al cliente');
+    registrarHistorial(proyecto, 'mensaje_enviado', '📱 WhatsApp: mensaje enviado al cliente');
   }
 
   async function compartirPdfProyecto(proyecto){
@@ -4041,14 +4041,14 @@
         if(proyecto.estado === 'enviar_pdf' || proyecto.estado === 'urgente'){
           await marcarPdfComoEnviado(proyecto);
         } else {
-          await registrarHistorial(proyecto.nombre, 'pdf_enviado', 'PDF compartido con el cliente');
+          await registrarHistorial(proyecto, 'pdf_enviado', 'PDF compartido con el cliente');
         }
       } else {
         window.open(proyecto.pdf_url, '_blank');
         if(proyecto.estado === 'enviar_pdf' || proyecto.estado === 'urgente'){
           await marcarPdfComoEnviado(proyecto);
         } else {
-          await registrarHistorial(proyecto.nombre, 'pdf_enviado', 'PDF descargado para enviar al cliente');
+          await registrarHistorial(proyecto, 'pdf_enviado', 'PDF descargado para enviar al cliente');
         }
         toast('Descarga el PDF y adjúntalo al chat del cliente en WhatsApp.');
       }
@@ -4104,11 +4104,11 @@
 
   // La foto que mandó el cliente en el simulador pasa sola a las fotos de su obra (como «antes»).
   // Solo la foto real: la simulación no se copia, para no mezclar imágenes hechas con IA con fotos de obra.
-  async function copiarFotosClienteAObra(nombreProyecto, lead){
+  async function copiarFotosClienteAObra(nombreProyecto, lead, idObra){
     try{
       const tel = normalizarTelefono((pTelefonoCliente.value || '').trim() || (lead && lead.telefono) || '');
       if(!tel) return 0;
-      const proyectos = await db.listar('proyectos', { nombre: nombreProyecto }, 'created_at.desc', 1);
+      const proyectos = await db.listar('proyectos', idObra ? { id: idObra } : { nombre: nombreProyecto }, 'created_at.desc', 1);
       const proyecto = proyectos[0];
       if(!proyecto) return 0;
       const todos = await db.listar('leads', {}, 'created_at.desc');
@@ -4146,7 +4146,7 @@
   async function guardarProyecto(){
     if(!tienePermiso('editar_presupuesto')){ toast('No tienes permiso para crear o editar presupuestos.'); return; }
     const d = calcularPresupuesto();
-    const nombreProyecto = [d.direccion, d.cliente].filter(Boolean).join(' - ');
+    let nombreProyecto = [d.direccion, d.cliente].filter(Boolean).join(' - ');
     if(!nombreProyecto){
       toast('Escribe la dirección o el nombre del cliente antes de continuar.');
       return;
@@ -4161,13 +4161,6 @@
       const nombreArchivoPdf = `${nombreProyecto.replace(/[^a-zA-Z0-9]+/g,'-')}-${Date.now()}.pdf`;
       const pdfUrl = await subirArchivo('pdf', pdfBlob, 'application/pdf');
 
-      // 1b) Dejar registro de este PDF en el historial, sin borrar los anteriores
-      await dbFetch('/rest/v1/pdf_historial', {
-        method: 'POST',
-        headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-        body: JSON.stringify({ proyecto: nombreProyecto, pdf_url: pdfUrl })
-      });
-
       // 2) Guardar el proyecto, con el PDF y los datos originales del formulario (para poder editarlo después)
       const payload = {
         nombre: nombreProyecto, cliente: d.cliente, ingreso: d.total,
@@ -4180,6 +4173,7 @@
       let res;
       let esEdicion = !!proyectoEditandoId;
       let nombreAnterior = null;
+      let idObra = proyectoEditandoId || null;   // v2.23: todo lo de la obra se guarda con su número
       if(proyectoEditandoId){
         // Capturamos el nombre ANTES de sobrescribirlo, para poder migrar las tablas relacionadas si cambia
         const resActual = await dbFetch('/rest/v1/proyectos?id=eq.' + proyectoEditandoId + '&select=nombre', {
@@ -4198,35 +4192,48 @@
           headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
         });
         const existentes = resGet.ok ? await resGet.json() : [];
-        if(existentes.length > 0){
+        // v2.23: si ya hay una obra con el mismo nombre, se pregunta: puede ser la misma (se actualiza)
+        // o una obra nueva del mismo cliente en la misma dirección (se crea aparte, con «(2)» en el nombre).
+        const actualizarExistente = existentes.length > 0 && confirm(
+          `Ya hay una obra llamada «${nombreProyecto}».\n\nAceptar: guardar este presupuesto en esa misma obra.\nCancelar: crear una obra nueva aparte.`);
+        if(actualizarExistente){
           esEdicion = true;
+          idObra = existentes[0].id;
           res = await dbFetch('/rest/v1/proyectos?id=eq.' + existentes[0].id, {
             method: 'PATCH',
             headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
             body: JSON.stringify(payload)
           });
         } else {
+          if(existentes.length > 0){
+            const todos = await db.listar('proyectos', {});
+            const usados = new Set(todos.map(x => x.nombre));
+            let n = 2;
+            while(usados.has(`${nombreProyecto} (${n})`)) n++;
+            nombreProyecto = `${nombreProyecto} (${n})`;
+            payload.nombre = nombreProyecto;
+          }
           payload.estado = 'enviar_pdf';
-          res = await dbFetch('/rest/v1/proyectos', {
-            method: 'POST',
-            headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-            body: JSON.stringify(payload)
-          });
+          const creada = await db.crear('proyectos', payload);
+          idObra = creada && creada.id;
+          res = { ok: !!idObra };
         }
       }
       if(!res.ok) throw new Error();
+      // 1b) Dejar registro de este PDF en el historial de la obra (por su número), sin borrar los anteriores
+      await db.crear('pdf_historial', idObra ? { proyecto_id: idObra, pdf_url: pdfUrl } : { proyecto: nombreProyecto, pdf_url: pdfUrl });
       if(nombreAnterior && nombreAnterior !== nombreProyecto){
         // La base pasa sola el nombre nuevo a todo lo de la obra (van enlazados por su número).
         if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[nombreAnterior];
       }
       await registrarHistorial(
-        nombreProyecto,
+        { nombre: nombreProyecto, id: idObra },
         esEdicion ? 'edicion' : 'creado',
         esEdicion ? `Presupuesto editado — nuevo total: ${euros(d.total)}` : 'Proyecto creado'
       );
       if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[nombreProyecto];
       const leadEnlazado = await enlazarLeadPresupuesto(d, pdfUrl);
-      const fotosCopiadas = await copiarFotosClienteAObra(nombreProyecto, leadEnlazado);
+      const fotosCopiadas = await copiarFotosClienteAObra(nombreProyecto, leadEnlazado, idObra);
       const textoLead = (leadEnlazado ? ` Lead: ${leadEnlazado.nombre || 'sin nombre'} → «Presupuesto enviado».` : '')
         + (fotosCopiadas ? ` Su foto del simulador queda en las fotos de la obra.` : '');
       toast((proyectoEditandoId ? `Cambios guardados en "${nombreProyecto}", con su nuevo PDF.` : `Proyecto "${nombreProyecto}" creado, con su PDF.`) + textoLead);
@@ -4658,10 +4665,12 @@
   /* ---------- PENDIENTES DE OBRA ---------- */
   let pendienteProyectoActivo = null;
   let pendienteCategoriaElegida = null;
+  let pendienteProyectoIdActivo = null;
   const pendienteSheet = document.getElementById('pendienteSheet');
 
-  function abrirPendienteSheet(nombreProyecto){
+  function abrirPendienteSheet(nombreProyecto, idProyecto){
     pendienteProyectoActivo = nombreProyecto;
+    pendienteProyectoIdActivo = idProyecto || null;
     document.getElementById('pendienteSheetProyecto').textContent = nombreProyecto;
     document.getElementById('pendienteOtroWrap').classList.add('oculto');
     document.getElementById('pendienteNotaOtro').value = '';
@@ -4727,7 +4736,7 @@
       const res = await dbFetch('/rest/v1/pendientes', {
         method: 'POST',
         headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-        body: JSON.stringify({ proyecto: pendienteProyectoActivo, categoria, nota: nota || null, resuelto: false })
+        body: JSON.stringify(Object.assign(pendienteProyectoIdActivo ? { proyecto_id: pendienteProyectoIdActivo } : { proyecto: pendienteProyectoActivo }, { categoria, nota: nota || null, resuelto: false }))
       });
       if(!res.ok) throw new Error();
       toast('Pendiente anotado: ' + categoria);
@@ -5021,8 +5030,13 @@
 
   // extra (opcional): { proyecto_id, etiqueta }. Quién lo hizo lo apunta la base sola con la sesión.
   // Si solo llega el nombre, la base busca el número del proyecto por su nombre.
+  // v2.23: se le puede pasar la obra entera ({ id, nombre }); así se guarda con su número.
   async function registrarHistorial(nombreProyecto, tipo, concepto, extra){
-    extra = extra || {};
+    extra = Object.assign({}, extra || {});
+    if(nombreProyecto && typeof nombreProyecto === 'object'){
+      if(!extra.proyecto_id && nombreProyecto.id) extra.proyecto_id = nombreProyecto.id;
+      nombreProyecto = nombreProyecto.nombre;
+    }
     try{
       const fila = { proyecto: nombreProyecto, tipo, concepto };
       if(extra.proyecto_id) fila.proyecto_id = extra.proyecto_id;
@@ -5107,6 +5121,7 @@
         // Ya sabemos a qué proyecto pertenece la foto (el de esta tarjeta), así que
         // saltamos el selector de proyecto y abrimos la cámara directo.
         proyectoSeleccionadoObra = proyecto.nombre;
+        proyectoSeleccionadoObraId = proyecto.id;
         abrirCamaraObra();
       });
     });
@@ -5345,7 +5360,7 @@
           proyecto.feedback_enviado_at = ahora;
           wrapFeedback.innerHTML = renderBloqueFeedback(proyecto);
           conectarBotonesFeedback(proyecto, wrapFeedback);
-          registrarHistorial(proyecto.nombre, 'mensaje_enviado', 'Se le preguntó al cliente qué le pareció el trabajo');
+          registrarHistorial(proyecto, 'mensaje_enviado', 'Se le preguntó al cliente qué le pareció el trabajo');
         } catch(err){ /* si falla, se puede volver a intentar */ }
       });
     }
@@ -5361,7 +5376,7 @@
           });
           proyecto.resena_solicitada_at = ahora;
           wrapFeedback.innerHTML = renderBloqueFeedback(proyecto);
-          registrarHistorial(proyecto.nombre, 'mensaje_enviado', 'Se le pidió al cliente una reseña en Google');
+          registrarHistorial(proyecto, 'mensaje_enviado', 'Se le pidió al cliente una reseña en Google');
         } catch(err){ /* si falla, se puede volver a intentar */ }
       });
     }
@@ -5421,7 +5436,7 @@
             body: JSON.stringify({ feedback_enviado_at: ahora })
           });
           proyecto.feedback_enviado_at = ahora;
-          registrarHistorial(proyecto.nombre, 'mensaje_enviado', 'Se le preguntó al cliente qué le pareció el trabajo');
+          registrarHistorial(proyecto, 'mensaje_enviado', 'Se le preguntó al cliente qué le pareció el trabajo');
           wrap.innerHTML = renderBloqueFeedbackTarjeta(proyecto);
           conectarFeedbackTarjeta(card, proyecto);
         } catch(err){ toast('No se pudo registrar. Intenta de nuevo.'); }
@@ -5439,7 +5454,7 @@
             body: JSON.stringify({ resena_solicitada_at: ahora })
           });
           proyecto.resena_solicitada_at = ahora;
-          registrarHistorial(proyecto.nombre, 'mensaje_enviado', 'Se le pidió al cliente una reseña en Google');
+          registrarHistorial(proyecto, 'mensaje_enviado', 'Se le pidió al cliente una reseña en Google');
           wrap.innerHTML = renderBloqueFeedbackTarjeta(proyecto);
         } catch(err){ toast('No se pudo registrar. Intenta de nuevo.'); }
       });
@@ -5571,7 +5586,7 @@
               } else {
                 concepto = `Instalador asignado: ${nombreInstalador(idClic)}`;
               }
-              registrarHistorial(proyecto.nombre, 'instalador_asignado', concepto);
+              registrarHistorial(proyecto, 'instalador_asignado', concepto);
             } catch(err){ alert('No se pudo asignar. Revisa tu conexión.'); }
           });
         });
@@ -5607,7 +5622,7 @@
               if(!res.ok) throw new Error();
               proyecto.estado = nuevoEstado;
               if(nuevoEstado === 'finalizado') proyecto.finalizado_en = patchBody.finalizado_en;
-              await registrarHistorial(proyecto.nombre, 'cambio_estado', `Estado cambiado a "${nuevoLabel}"`);
+              await registrarHistorial(proyecto, 'cambio_estado', `Estado cambiado a "${nuevoLabel}"`);
               badge.textContent = nuevoLabel + ' ▾';
               badge.className = 'proy-badge proy-badge-click ' + nuevoEstado;
               estadoMenu.querySelectorAll('.proy-estado-menu-item').forEach(b=> b.classList.toggle('active', b === item));
@@ -5625,6 +5640,7 @@
         camaraBtn.addEventListener('click', (e)=>{
           e.stopPropagation();
           proyectoFiltroFotos = camaraBtn.dataset.nombre;
+          proyectoFiltroFotosId = parseInt(card.dataset.id) || null;
           irAVista('fotos');
         });
       }
@@ -5663,7 +5679,7 @@
         pendienteBtn.addEventListener('click', (e)=>{
           e.stopPropagation();
           const proyecto = proyectosVista.find(p => String(p.id) === card.dataset.id);
-          if(proyecto) abrirPendienteSheet(proyecto.nombre);
+          if(proyecto) abrirPendienteSheet(proyecto.nombre, proyecto.id);
         });
       }
     });
@@ -6011,9 +6027,9 @@
     const btnHeroCliente = contenedor.querySelector('#btnHeroCliente');
     if(btnHeroCliente && proyecto.cliente_id) btnHeroCliente.addEventListener('click', ()=> abrirClientePorId(proyecto.cliente_id));
     const btnFichaTomarFoto = contenedor.querySelector('#btnFichaTomarFoto');
-    if(btnFichaTomarFoto) btnFichaTomarFoto.addEventListener('click', ()=>{ proyectoSeleccionadoObra = proyecto.nombre; abrirCamaraObra(); });
+    if(btnFichaTomarFoto) btnFichaTomarFoto.addEventListener('click', ()=>{ proyectoSeleccionadoObra = proyecto.nombre; proyectoSeleccionadoObraId = proyecto.id; abrirCamaraObra(); });
     const btnFichaSubirFotos = contenedor.querySelector('#btnFichaSubirFotos');
-    if(btnFichaSubirFotos) btnFichaSubirFotos.addEventListener('click', ()=>{ proyectoSeleccionadoObra = proyecto.nombre; fotoObraInputArchivo.click(); });
+    if(btnFichaSubirFotos) btnFichaSubirFotos.addEventListener('click', ()=>{ proyectoSeleccionadoObra = proyecto.nombre; proyectoSeleccionadoObraId = proyecto.id; fotoObraInputArchivo.click(); });
 
     const btnEditarActual = contenedor.querySelector('.proy-historial-editar');
     if(btnEditarActual){
@@ -6052,7 +6068,7 @@
       });
     });
     const btnAnotarPendienteFicha = contenedor.querySelector('#btnAnotarPendienteFicha');
-    if(btnAnotarPendienteFicha) btnAnotarPendienteFicha.addEventListener('click', ()=> abrirPendienteSheet(proyecto.nombre));
+    if(btnAnotarPendienteFicha) btnAnotarPendienteFicha.addEventListener('click', ()=> abrirPendienteSheet(proyecto.nombre, proyecto.id));
 
     const btnDetalleIngreso = contenedor.querySelector('.proy-detalle-ingreso');
     const btnDetalleGasto = contenedor.querySelector('.proy-detalle-gasto');
@@ -6084,7 +6100,7 @@
         }
         window.open(`https://wa.me/${numero}?text=${encodeURIComponent(texto)}`, '_blank');
         const resumen = texto.length > 80 ? texto.slice(0, 80) + '…' : texto;
-        await registrarHistorial(proyecto.nombre, 'mensaje_enviado', `📱 WhatsApp: "${resumen}"`, { proyecto_id: proyecto.id });
+        await registrarHistorial(proyecto, 'mensaje_enviado', `📱 WhatsApp: "${resumen}"`, { proyecto_id: proyecto.id });
         delete detalleProyectoCache[proyecto.nombre];
         toast('WhatsApp abierto con tu mensaje.');
         await cargarProyectoDetalle(proyecto);
@@ -6100,7 +6116,7 @@
         }
         btnAgregarNota.disabled = true;
         const etiquetaActiva = contenedor.querySelector('.nota-etiqueta.activa');
-        await registrarHistorial(proyecto.nombre, 'nota', texto, { proyecto_id: proyecto.id, etiqueta: etiquetaActiva ? etiquetaActiva.dataset.etiqueta : 'comentario' });
+        await registrarHistorial(proyecto, 'nota', texto, { proyecto_id: proyecto.id, etiqueta: etiquetaActiva ? etiquetaActiva.dataset.etiqueta : 'comentario' });
         delete detalleProyectoCache[proyecto.nombre];
         toast('Nota añadida.');
         await cargarProyectoDetalle(proyecto);
@@ -6324,7 +6340,7 @@
       const filas = await db.actualizar('proyectos', { id: proyecto.id }, cambios);
       if(!filas || !filas.length) throw errorDeBase('SIN_PERMISO');
       Object.assign(proyecto, cambios);
-      await registrarHistorial(proyecto.nombre, tipo, concepto, { proyecto_id: proyecto.id });
+      await registrarHistorial(proyecto, tipo, concepto, { proyecto_id: proyecto.id });
       await recargarFichaObra(proyecto);
       return true;
     } catch(err){
@@ -6399,7 +6415,7 @@
       btnMaterial.disabled = true;
       try{
         await db.crear('materiales_obra', { proyecto_id: proyecto.id, material, cantidad, unidad: cantidad == null ? null : unidad });
-        await registrarHistorial(proyecto.nombre, 'material',
+        await registrarHistorial(proyecto, 'material',
           'Material que falta: ' + material + (cantidad != null ? ' (' + String(cantidad).replace('.', ',') + ' ' + unidad + ')' : ''), { proyecto_id: proyecto.id });
         toast('Material apuntado.');
         await recargarFichaObra(proyecto);
@@ -6416,7 +6432,7 @@
       btn.disabled = true;
       try{
         await db.actualizar('materiales_obra', { id: m.id }, { estado: nuevo });
-        await registrarHistorial(proyecto.nombre, 'material', m.material + ': ' + ESTADOS_MATERIAL[nuevo].toLowerCase(), { proyecto_id: proyecto.id });
+        await registrarHistorial(proyecto, 'material', m.material + ': ' + ESTADOS_MATERIAL[nuevo].toLowerCase(), { proyecto_id: proyecto.id });
         await recargarFichaObra(proyecto);
       } catch(err){
         toast(mensajeErrorObra(err, 'No se pudo cambiar el estado.'));
@@ -6429,7 +6445,7 @@
       if(!m || !confirm('¿Quitar «' + m.material + '» de la lista?')) return;
       try{
         await db.borrar('materiales_obra', { id: m.id });
-        await registrarHistorial(proyecto.nombre, 'material', 'Quitado de la lista: ' + m.material, { proyecto_id: proyecto.id });
+        await registrarHistorial(proyecto, 'material', 'Quitado de la lista: ' + m.material, { proyecto_id: proyecto.id });
         await recargarFichaObra(proyecto);
       } catch(err){
         toast(mensajeErrorObra(err, 'No se pudo quitar.'));
@@ -6544,18 +6560,19 @@
   let modoDinero = 'gasto';       // 'ingreso' | 'gasto'
   let pasoDinero = 'metodo';      // 'metodo' | 'formulario' | 'exito'
   let proyectoDinero = null;      // nombre del proyecto elegido, o '' para General
+  let proyectoDineroId = null;    // su número (v2.23)
   let metodoDineroPreelegido = null; // 'teclado' si ya se eligió el método antes de elegir proyecto (desde Inicio)
   let ultimoGuardadoDinero = null;
 
   function abrirDinero(modo){
     modoDinero = modo;
-    proyectoDinero = null;
+    proyectoDinero = null; proyectoDineroId = null;
     metodoDineroPreelegido = null;
     abrirDineroSheet();
   }
   function abrirDineroConMetodo(modo, metodo){
     modoDinero = modo;
-    proyectoDinero = null;
+    proyectoDinero = null; proyectoDineroId = null;
     metodoDineroPreelegido = metodo;
     abrirDineroSheet();
   }
@@ -6564,6 +6581,7 @@
     // preguntarlo de nuevo, se salta el sheet y va directo a elegir método.
     modoDinero = modo;
     proyectoDinero = proyecto.nombre;
+    proyectoDineroId = proyecto.id || null;
     metodoDineroPreelegido = null;
     pasoDinero = 'metodo';
     irAVista('dinero');
@@ -6584,7 +6602,7 @@
   document.getElementById('navMoreGasto').addEventListener('click', ()=>{ cerrarNavMore(); abrirDinero('gasto'); });
   document.getElementById('navMoreFotos').addEventListener('click', ()=>{
     cerrarNavMore();
-    proyectoFiltroFotos = null;
+    proyectoFiltroFotos = null; proyectoFiltroFotosId = null;
     irAVista('fotos');
   });
   document.getElementById('navMorePendientes').addEventListener('click', ()=>{
@@ -6601,11 +6619,12 @@
       const todos = await fetchProyectos();
       const elegibles = todos.filter(p => ESTADOS_ELEGIBLES_DINERO.includes(p.estado));
       const filas = ['<button type="button" class="dinero-proyecto-item general" data-nombre="">General / Sin proyecto</button>']
-        .concat(elegibles.map(p => `<button type="button" class="dinero-proyecto-item" data-nombre="${escapeHtml(p.nombre)}">${escapeHtml(p.nombre)}<span class="proy-badge ${p.estado}">${ESTADO_PROYECTO_LABEL[p.estado] || p.estado}</span></button>`));
+        .concat(elegibles.map(p => `<button type="button" class="dinero-proyecto-item" data-nombre="${escapeHtml(p.nombre)}" data-id="${p.id}">${escapeHtml(p.nombre)}<span class="proy-badge ${p.estado}">${ESTADO_PROYECTO_LABEL[p.estado] || p.estado}</span></button>`));
       dineroSheetList.innerHTML = filas.join('');
       dineroSheetList.querySelectorAll('.dinero-proyecto-item').forEach(btn=>{
         btn.addEventListener('click', ()=>{
           proyectoDinero = btn.dataset.nombre;
+          proyectoDineroId = btn.dataset.id ? parseInt(btn.dataset.id) : null;
           cerrarDineroSheet();
           pasoDinero = metodoDineroPreelegido === 'teclado' ? 'formulario' : 'metodo';
           irAVista('dinero');
@@ -6759,11 +6778,11 @@
       const res = await dbFetch('/rest/v1/gastos', {
         method: 'POST',
         headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-        body: JSON.stringify({ proyecto: proyectoDinero, concepto, categoria, importe, fecha })
+        body: JSON.stringify(Object.assign(proyectoDineroId ? { proyecto_id: proyectoDineroId } : { proyecto: proyectoDinero }, { concepto, categoria, importe, fecha }))
       });
       if(!res.ok) throw new Error();
       if(typeof detalleProyectoCache !== 'undefined' && proyectoDinero) delete detalleProyectoCache[proyectoDinero];
-      if(proyectoDinero) await registrarHistorial(proyectoDinero, 'gasto', `Gasto añadido: ${concepto} — ${euros(importe)}`);
+      if(proyectoDinero) await registrarHistorial({ nombre: proyectoDinero, id: proyectoDineroId }, 'gasto', `Gasto añadido: ${concepto} — ${euros(importe)}`);
       ultimoGuardadoDinero = { tipo:'gasto', monto: importe };
       pasoDinero = 'exito';
       renderDinero();
@@ -6788,11 +6807,11 @@
       const res = await dbFetch('/rest/v1/abonos', {
         method: 'POST',
         headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-        body: JSON.stringify({ proyecto: proyectoDinero, monto, forma_pago: formaPago, fecha, nota })
+        body: JSON.stringify(Object.assign(proyectoDineroId ? { proyecto_id: proyectoDineroId } : { proyecto: proyectoDinero }, { monto, forma_pago: formaPago, fecha, nota }))
       });
       if(!res.ok) throw new Error();
       if(typeof detalleProyectoCache !== 'undefined' && proyectoDinero) delete detalleProyectoCache[proyectoDinero];
-      if(proyectoDinero) await registrarHistorial(proyectoDinero, 'ingreso', `Ingreso registrado: ${euros(monto)}`);
+      if(proyectoDinero) await registrarHistorial({ nombre: proyectoDinero, id: proyectoDineroId }, 'ingreso', `Ingreso registrado: ${euros(monto)}`);
       ultimoGuardadoDinero = { tipo:'ingreso', monto };
       pasoDinero = 'exito';
       renderDinero();
@@ -7128,7 +7147,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       if(!res.ok) throw new Error();
       if(gastoBorrado && gastoBorrado.proyecto){
         if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[gastoBorrado.proyecto];
-        await registrarHistorial(gastoBorrado.proyecto, 'gasto_borrado', `Gasto eliminado: ${gastoBorrado.concepto} — ${euros(gastoBorrado.importe)}`);
+        await registrarHistorial({ nombre: gastoBorrado.proyecto, id: gastoBorrado.proyecto_id }, 'gasto_borrado', `Gasto eliminado: ${gastoBorrado.concepto} — ${euros(gastoBorrado.importe)}`);
       }
       toast('Gasto borrado');
     } catch(err){
@@ -7158,6 +7177,8 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
   const fotoObraProyectoLista = document.getElementById('fotoObraProyectoLista');
   const btnCancelarFotoObra = document.getElementById('btnCancelarFotoObra');
   let proyectoSeleccionadoObra = null;
+  let proyectoSeleccionadoObraId = null;   // número de la obra (v2.23)
+  let proyectoFiltroFotosId = null;
 
   document.getElementById('btnVolverFotos').addEventListener('click', ()=>{
     proyectoFiltroFotos = null;
@@ -7185,7 +7206,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     const desc = document.getElementById('fotosHeaderDesc');
     let fuente = fotosObra;
     if(proyectoFiltroFotos){
-      fuente = fotosObra.filter(f => f.proyecto === proyectoFiltroFotos);
+      fuente = fotosObra.filter(f => proyectoFiltroFotosId && f.proyecto_id ? f.proyecto_id === proyectoFiltroFotosId : f.proyecto === proyectoFiltroFotos);
       btnVolver.style.display = 'block';
       titulo.textContent = proyectoFiltroFotos;
       desc.textContent = 'Fotos de este proyecto.';
@@ -7298,7 +7319,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       fotosObra = fotosObra.filter(f => f.id !== foto.id);
       if(foto.proyecto){
         if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[foto.proyecto];
-        await registrarHistorial(foto.proyecto, 'foto_borrada', 'Foto de obra eliminada');
+        await registrarHistorial({ nombre: foto.proyecto, id: foto.proyecto_id }, 'foto_borrada', 'Foto de obra eliminada');
       }
       toast('Foto borrada');
       cerrarFotoAmpliada();
@@ -7387,12 +7408,12 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
 
   async function cargarProyectosActivos(){
     try{
-      const res = await dbFetch('/rest/v1/proyectos?select=nombre&order=created_at.desc', {
+      const res = await dbFetch('/rest/v1/proyectos?select=id,nombre&order=created_at.desc', {
         headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
       });
       if(!res.ok) throw new Error();
       const filas = await res.json();
-      proyectosActivosLista = filas.map(p => p.nombre).filter(Boolean);
+      proyectosActivosLista = filas.filter(p => p.nombre).map(p => ({ id: p.id, nombre: p.nombre }));
     } catch(err){
       proyectosActivosLista = [];
     }
@@ -7405,10 +7426,11 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     // preguntar de nuevo — la foto se va directo a ese mismo proyecto.
     if(proyectoFiltroFotos){
       proyectoSeleccionadoObra = proyectoFiltroFotos;
+      proyectoSeleccionadoObraId = proyectoFiltroFotosId;
       lanzar();
       return;
     }
-    proyectoSeleccionadoObra = null;
+    proyectoSeleccionadoObra = null; proyectoSeleccionadoObraId = null;
     fotoObraProyectoLista.innerHTML = '<div class="loading">Cargando proyectos…</div>';
     fotoObraModal.classList.add('active');
     await cargarProyectosActivos();
@@ -7417,11 +7439,12 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       return;
     }
     fotoObraProyectoLista.innerHTML = proyectosActivosLista.map(p =>
-      `<button class="foto-proyecto-btn" data-proyecto="${p}">${p}</button>`
+      `<button class="foto-proyecto-btn" data-proyecto="${escapeHtml(p.nombre)}" data-id="${p.id}">${escapeHtml(p.nombre)}</button>`
     ).join('');
     fotoObraProyectoLista.querySelectorAll('.foto-proyecto-btn').forEach(btn=>{
       btn.addEventListener('click', ()=>{
         proyectoSeleccionadoObra = btn.dataset.proyecto;
+        proyectoSeleccionadoObraId = parseInt(btn.dataset.id) || null;
         fotoObraModal.classList.remove('active');
         lanzar();
       });
@@ -7444,9 +7467,10 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       return;
     }
     const proyecto = proyectoSeleccionadoObra;
+    const proyectoId = proyectoSeleccionadoObraId;
     inputOrigen.value = '';
-    proyectoSeleccionadoObra = null;
-    await subirFotosAObra(proyecto, archivos);
+    proyectoSeleccionadoObra = null; proyectoSeleccionadoObraId = null;
+    await subirFotosAObra(proyecto, archivos, { proyectoId });
   }
 
   const CALIDAD_FOTO_OBRA = { max: 2560, calidad: 0.88 };
@@ -7465,7 +7489,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
             'Content-Type': 'application/json', 'apikey': SUPABASE_KEY,
             'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer': 'return=minimal'
           },
-          body: JSON.stringify({ proyecto, url: urlPublica })
+          body: JSON.stringify(Object.assign(opciones && opciones.proyectoId ? { proyecto_id: opciones.proyectoId } : { proyecto }, { url: urlPublica }))
         });
         if(!resInsert.ok) throw new Error('Error al guardar el registro');
         subidas++;
@@ -7475,7 +7499,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       }
     }
     if(subidas > 0){
-      await registrarHistorial(proyecto, 'foto', subidas === 1 ? 'Foto de obra añadida' : `${subidas} fotos de obra añadidas`);
+      await registrarHistorial({ nombre: proyecto, id: opciones && opciones.proyectoId }, 'foto', subidas === 1 ? 'Foto de obra añadida' : `${subidas} fotos de obra añadidas`);
       cargarFotosObra();
       // Si se subieron desde la ficha de esa obra, se actualiza su pestaña de fotos.
       const vistaFicha = document.getElementById('view-proyecto-detalle');
@@ -7503,6 +7527,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
   let camaraObraStream = null;
   let camaraObraFotos = [];          // { blob, url }
   let camaraObraProyecto = null;
+  let camaraObraProyectoId = null;
   let camaraObraTrasera = true;
 
   function camaraObraAviso(texto, botones){
@@ -7559,7 +7584,8 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
   function abrirCamaraObra(){
     if(!proyectoSeleccionadoObra){ toast('Selecciona el proyecto'); return; }
     camaraObraProyecto = proyectoSeleccionadoObra;
-    proyectoSeleccionadoObra = null;
+    camaraObraProyectoId = proyectoSeleccionadoObraId;
+    proyectoSeleccionadoObra = null; proyectoSeleccionadoObraId = null;
     camaraObraFotos = [];
     pintarMiniaturasCamaraObra();
     document.getElementById('camaraObraProyecto').textContent = '📷 ' + camaraObraProyecto;
@@ -7699,11 +7725,13 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
   document.getElementById('camaraObraReintentar').addEventListener('click', encenderCamaraObra);
   document.getElementById('camaraObraUsarApp').addEventListener('click', ()=>{
     proyectoSeleccionadoObra = camaraObraProyecto;
+    proyectoSeleccionadoObraId = camaraObraProyectoId;
     cerrarCamaraObra();
     fotoObraInputCamara.click();
   });
   document.getElementById('camaraObraGaleria').addEventListener('click', ()=>{
     proyectoSeleccionadoObra = camaraObraProyecto;
+    proyectoSeleccionadoObraId = camaraObraProyectoId;
     cerrarCamaraObra();
     fotoObraInputArchivo.click();
   });
@@ -7712,7 +7740,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     const proyecto = camaraObraProyecto;
     if(!fotos.length || !proyecto) return;
     cerrarCamaraObra();
-    subirFotosAObra(proyecto, fotos, { yaPreparadas: true });
+    subirFotosAObra(proyecto, fotos, { yaPreparadas: true, proyectoId: camaraObraProyectoId });
   });
   // Si el móvil se bloquea o se cambia de app con la cámara abierta, se vuelve a encender al volver.
   document.addEventListener('visibilitychange', ()=>{
