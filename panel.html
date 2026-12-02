@@ -1054,6 +1054,30 @@
     font-size:0.85rem; opacity:0; transition:all .25s; pointer-events:none; z-index:25;
   }
   .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* Cámara dentro del panel (v2.17): no abre la app de la cámara, así Android no cierra el panel */
+  .camara-obra{ position:fixed; inset:0; z-index:300; background:#000; display:none; flex-direction:column; }
+  .camara-obra.active{ display:flex; }
+  .camara-obra-top{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:calc(env(safe-area-inset-top) + 10px) 14px 10px; color:#fff; font-family:'Work Sans',sans-serif; }
+  .camara-obra-proyecto{ font-size:0.84rem; opacity:0.9; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .camara-obra-cerrar{ flex-shrink:0; background:rgba(255,255,255,0.15); color:#fff; border:none; border-radius:20px; padding:8px 14px; font-family:'Work Sans',sans-serif; font-size:0.86rem; font-weight:600; cursor:pointer; }
+  .camara-obra-visor{ position:relative; flex:1; min-height:0; display:flex; align-items:center; justify-content:center; }
+  .camara-obra-visor video{ width:100%; height:100%; object-fit:contain; background:#000; }
+  .camara-obra-flash{ position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; transition:opacity .15s; }
+  .camara-obra-flash.on{ opacity:0.7; transition:none; }
+  .camara-obra-aviso{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px; text-align:center; color:#fff; font-family:'Work Sans',sans-serif; font-size:0.92rem; line-height:1.45; }
+  .camara-obra-aviso button{ background:#fff; color:#000; border:none; border-radius:10px; padding:12px 16px; font-family:'Work Sans',sans-serif; font-size:0.9rem; font-weight:600; cursor:pointer; min-width:230px; }
+  .camara-obra-miniaturas{ display:flex; gap:6px; overflow-x:auto; padding:8px 14px 0; min-height:62px; }
+  .camara-obra-mini{ position:relative; flex-shrink:0; width:54px; height:54px; border-radius:6px; overflow:hidden; border:2px solid #fff; }
+  .camara-obra-mini img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .camara-obra-mini button{ position:absolute; top:0; right:0; width:20px; height:20px; border:none; border-radius:0 0 0 6px; background:rgba(0,0,0,0.65); color:#fff; font-size:0.75rem; line-height:20px; padding:0; cursor:pointer; }
+  .camara-obra-abajo{ display:grid; grid-template-columns:1fr auto 1fr; align-items:center; padding:12px 18px calc(env(safe-area-inset-bottom) + 18px); }
+  .camara-obra-disparar{ width:74px; height:74px; border-radius:50%; border:5px solid #fff; background:rgba(255,255,255,0.25); cursor:pointer; padding:0; }
+  .camara-obra-disparar:active{ background:#fff; }
+  .camara-obra-disparar:disabled{ opacity:0.4; }
+  .camara-obra-girar{ justify-self:start; background:rgba(255,255,255,0.15); color:#fff; border:none; border-radius:50%; width:46px; height:46px; font-size:1.2rem; cursor:pointer; }
+  .camara-obra-guardar{ justify-self:end; background:var(--ocre,#C0932E); color:#2A2118; border:none; border-radius:10px; padding:12px 14px; font-family:'Work Sans',sans-serif; font-size:0.88rem; font-weight:700; cursor:pointer; }
+  .camara-obra-guardar:disabled{ opacity:0.35; }
   /* ---------- Ficha de proyecto v2.3: datos de la obra, próximo paso, material e historial ---------- */
   .obra-datos{ padding:4px 15px 14px; display:flex; flex-direction:column; gap:8px; font-size:0.84rem; }
   .obra-dato{ display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
@@ -1895,6 +1919,30 @@
   </div>
 </section>
 
+<!-- CÁMARA DENTRO DEL PANEL (v2.17) -->
+<div class="camara-obra" id="camaraObra" role="dialog" aria-label="Cámara">
+  <div class="camara-obra-top">
+    <span class="camara-obra-proyecto" id="camaraObraProyecto"></span>
+    <button type="button" class="camara-obra-cerrar" id="camaraObraCerrar">✕ Cerrar</button>
+  </div>
+  <div class="camara-obra-visor">
+    <video id="camaraObraVideo" autoplay playsinline muted></video>
+    <div class="camara-obra-flash" id="camaraObraFlash"></div>
+    <div class="camara-obra-aviso oculto" id="camaraObraAviso">
+      <p id="camaraObraAvisoTexto">Abriendo la cámara…</p>
+      <button type="button" id="camaraObraReintentar" class="oculto">🔄 Intentar otra vez</button>
+      <button type="button" id="camaraObraUsarApp" class="oculto">📷 Usar la cámara del móvil</button>
+      <button type="button" id="camaraObraGaleria" class="oculto">🖼️ Elegir de la galería</button>
+    </div>
+  </div>
+  <div class="camara-obra-miniaturas" id="camaraObraMiniaturas"></div>
+  <div class="camara-obra-abajo">
+    <button type="button" class="camara-obra-girar" id="camaraObraGirar" aria-label="Cambiar de cámara">🔄</button>
+    <button type="button" class="camara-obra-disparar" id="camaraObraDisparar" aria-label="Hacer foto"></button>
+    <button type="button" class="camara-obra-guardar" id="camaraObraGuardar" disabled>Guardar</button>
+  </div>
+</div>
+
 <!-- MODAL: elegir proyecto ANTES de abrir la cámara (Fotos de obra) -->
 <div class="foto-modal" id="fotoObraModal">
   <div class="foto-modal-box">
@@ -2063,7 +2111,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.16 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.17 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -4925,7 +4973,7 @@
         // Ya sabemos a qué proyecto pertenece la foto (el de esta tarjeta), así que
         // saltamos el selector de proyecto y abrimos la cámara directo.
         proyectoSeleccionadoObra = proyecto.nombre;
-        fotoObraInputCamara.click();
+        abrirCamaraObra();
       });
     });
     feedEl.querySelectorAll('.inicio-obra-ingreso').forEach(btn=>{
@@ -7101,12 +7149,14 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     }
   }
 
-  async function iniciarFotoObra(inputADisparar){
+  async function iniciarFotoObra(accion){
+    // accion: una función (abrir la cámara del panel) o un input de archivo (galería).
+    const lanzar = ()=> (typeof accion === 'function' ? accion() : accion.click());
     // Si ya estamos dentro de las fotos de un proyecto puntual, no hace falta
     // preguntar de nuevo — la foto se va directo a ese mismo proyecto.
     if(proyectoFiltroFotos){
       proyectoSeleccionadoObra = proyectoFiltroFotos;
-      inputADisparar.click();
+      lanzar();
       return;
     }
     proyectoSeleccionadoObra = null;
@@ -7124,11 +7174,11 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       btn.addEventListener('click', ()=>{
         proyectoSeleccionadoObra = btn.dataset.proyecto;
         fotoObraModal.classList.remove('active');
-        inputADisparar.click();
+        lanzar();
       });
     });
   }
-  btnFotoObraCamara.addEventListener('click', ()=> iniciarFotoObra(fotoObraInputCamara));
+  btnFotoObraCamara.addEventListener('click', ()=> iniciarFotoObra(abrirCamaraObra));
   btnFotoObraArchivo.addEventListener('click', ()=> iniciarFotoObra(fotoObraInputArchivo));
 
   btnCancelarFotoObra.addEventListener('click', ()=>{
@@ -7147,6 +7197,10 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     const proyecto = proyectoSeleccionadoObra;
     inputOrigen.value = '';
     proyectoSeleccionadoObra = null;
+    await subirFotosAObra(proyecto, archivos);
+  }
+
+  async function subirFotosAObra(proyecto, archivos){
     const total = archivos.length;
     let subidas = 0, fallidas = 0, ultimoError = null;
     for(let i = 0; i < total; i++){
@@ -7182,6 +7236,132 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     }
   }
   fotoObraInputCamara.addEventListener('change', ()=> subirFotoObra(fotoObraInputCamara));
+
+  /* ---------- Cámara dentro del panel (v2.17) ----------
+     Antes «Tomar foto» abría la app de la cámara del móvil y Android a veces cerraba el panel
+     mientras tanto («memoria insuficiente para la acción anterior»). Ahora la cámara se ve aquí
+     dentro, se pueden hacer varias fotos seguidas y se guardan juntas. */
+  const camaraObra = document.getElementById('camaraObra');
+  const camaraObraVideo = document.getElementById('camaraObraVideo');
+  let camaraObraStream = null;
+  let camaraObraFotos = [];          // { blob, url }
+  let camaraObraProyecto = null;
+  let camaraObraTrasera = true;
+
+  function camaraObraAviso(texto, botones){
+    const aviso = document.getElementById('camaraObraAviso');
+    aviso.classList.toggle('oculto', !texto);
+    document.getElementById('camaraObraAvisoTexto').textContent = texto || '';
+    ['Reintentar','UsarApp','Galeria'].forEach(b => document.getElementById('camaraObra' + b).classList.toggle('oculto', !(botones || []).includes(b)));
+  }
+  function pararCamaraObra(){
+    if(camaraObraStream){ camaraObraStream.getTracks().forEach(t => t.stop()); camaraObraStream = null; }
+    camaraObraVideo.srcObject = null;
+  }
+  async function encenderCamaraObra(){
+    pararCamaraObra();
+    document.getElementById('camaraObraDisparar').disabled = true;
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      camaraObraAviso('Este móvil no deja usar la cámara dentro del panel.', ['UsarApp','Galeria']);
+      return;
+    }
+    camaraObraAviso('Abriendo la cámara…');
+    try{
+      camaraObraStream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: camaraObraTrasera ? 'environment' : 'user' }, width: { ideal: 1920 }, height: { ideal: 1440 } }
+      });
+      if(!camaraObra.classList.contains('active')){ pararCamaraObra(); return; }
+      camaraObraVideo.srcObject = camaraObraStream;
+      await camaraObraVideo.play().catch(()=>{});
+      camaraObraAviso('');
+      document.getElementById('camaraObraDisparar').disabled = false;
+    } catch(err){
+      const sinPermiso = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+      camaraObraAviso(sinPermiso
+        ? 'El panel no tiene permiso para usar la cámara. Actívalo en Ajustes del móvil → Aplicaciones → Chrome → Permisos → Cámara, o usa una de estas opciones:'
+        : 'No se pudo abrir la cámara. Puede que otra app la esté usando.', ['Reintentar','UsarApp','Galeria']);
+    }
+  }
+  function pintarMiniaturasCamaraObra(){
+    const cont = document.getElementById('camaraObraMiniaturas');
+    cont.innerHTML = camaraObraFotos.map((f, i) => `<div class="camara-obra-mini"><img src="${f.url}" alt="Foto ${i + 1}"><button type="button" data-i="${i}" aria-label="Quitar foto">✕</button></div>`).join('');
+    cont.querySelectorAll('button[data-i]').forEach(b => b.addEventListener('click', ()=>{
+      const i = parseInt(b.dataset.i);
+      URL.revokeObjectURL(camaraObraFotos[i].url);
+      camaraObraFotos.splice(i, 1);
+      pintarMiniaturasCamaraObra();
+    }));
+    cont.scrollLeft = cont.scrollWidth;
+    const n = camaraObraFotos.length;
+    const btn = document.getElementById('camaraObraGuardar');
+    btn.disabled = n === 0;
+    btn.textContent = n === 0 ? 'Guardar' : (n === 1 ? 'Guardar 1 foto' : `Guardar ${n} fotos`);
+  }
+  function abrirCamaraObra(){
+    if(!proyectoSeleccionadoObra){ toast('Selecciona el proyecto'); return; }
+    camaraObraProyecto = proyectoSeleccionadoObra;
+    proyectoSeleccionadoObra = null;
+    camaraObraFotos = [];
+    pintarMiniaturasCamaraObra();
+    document.getElementById('camaraObraProyecto').textContent = '📷 ' + camaraObraProyecto;
+    camaraObra.classList.add('active');
+    encenderCamaraObra();
+  }
+  function cerrarCamaraObra(){
+    pararCamaraObra();
+    camaraObra.classList.remove('active');
+    camaraObraFotos.forEach(f => URL.revokeObjectURL(f.url));
+    camaraObraFotos = [];
+    pintarMiniaturasCamaraObra();
+  }
+  document.getElementById('camaraObraCerrar').addEventListener('click', ()=>{
+    const n = camaraObraFotos.length;
+    if(n && !confirm(n === 1 ? '¿Salir sin guardar la foto?' : `¿Salir sin guardar las ${n} fotos?`)) return;
+    cerrarCamaraObra();
+  });
+  document.getElementById('camaraObraDisparar').addEventListener('click', async ()=>{
+    const w = camaraObraVideo.videoWidth, h = camaraObraVideo.videoHeight;
+    if(!w || !h) return;
+    const flash = document.getElementById('camaraObraFlash');
+    flash.classList.add('on'); setTimeout(()=> flash.classList.remove('on'), 60);
+    if(navigator.vibrate) navigator.vibrate(30);
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    canvas.getContext('2d').drawImage(camaraObraVideo, 0, 0, w, h);
+    const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.9));
+    if(!blob) return;
+    camaraObraFotos.push({ blob, url: URL.createObjectURL(blob) });
+    pintarMiniaturasCamaraObra();
+  });
+  document.getElementById('camaraObraGirar').addEventListener('click', ()=>{
+    camaraObraTrasera = !camaraObraTrasera;
+    encenderCamaraObra();
+  });
+  document.getElementById('camaraObraReintentar').addEventListener('click', encenderCamaraObra);
+  document.getElementById('camaraObraUsarApp').addEventListener('click', ()=>{
+    proyectoSeleccionadoObra = camaraObraProyecto;
+    cerrarCamaraObra();
+    fotoObraInputCamara.click();
+  });
+  document.getElementById('camaraObraGaleria').addEventListener('click', ()=>{
+    proyectoSeleccionadoObra = camaraObraProyecto;
+    cerrarCamaraObra();
+    fotoObraInputArchivo.click();
+  });
+  document.getElementById('camaraObraGuardar').addEventListener('click', ()=>{
+    const fotos = camaraObraFotos.map(f => f.blob);
+    const proyecto = camaraObraProyecto;
+    if(!fotos.length || !proyecto) return;
+    cerrarCamaraObra();
+    subirFotosAObra(proyecto, fotos);
+  });
+  // Si el móvil se bloquea o se cambia de app con la cámara abierta, se vuelve a encender al volver.
+  document.addEventListener('visibilitychange', ()=>{
+    if(!camaraObra.classList.contains('active')) return;
+    if(document.visibilityState === 'hidden') pararCamaraObra();
+    else encenderCamaraObra();
+  });
   fotoObraInputArchivo.addEventListener('change', ()=> subirFotoObra(fotoObraInputArchivo));
 
   /* ---------- AJUSTES ---------- */
