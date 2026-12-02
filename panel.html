@@ -672,6 +672,29 @@
     color:#F4EFE4; font-size:1rem; display:flex; align-items:center; justify-content:center; cursor:pointer;
   }
   .foto-lightbox-borrar:active{ background:rgba(220,80,60,0.4); }
+  /* v2.35: Cerrar y Eliminar abajo, al alcance del pulgar (Carlos, 2 dic) */
+  .foto-lightbox{ background:rgba(10,8,6,0.97); padding:calc(52px + env(safe-area-inset-top)) 16px calc(100px + env(safe-area-inset-bottom)); }
+  .foto-lightbox-arriba{ justify-content:center; pointer-events:none; }
+  .foto-lightbox-barra{
+    position:absolute; left:0; right:0; bottom:0; z-index:2;
+    display:flex; align-items:center; gap:10px;
+    padding:14px 16px calc(16px + env(safe-area-inset-bottom));
+    background:linear-gradient(transparent, rgba(10,8,6,0.85) 35%);
+    transition:opacity .2s;
+  }
+  .foto-lightbox.chrome-oculto .foto-lightbox-barra{ opacity:0; pointer-events:none; }
+  .foto-lightbox-accion{
+    display:flex; align-items:center; justify-content:center; gap:8px; min-height:52px; padding:0 18px;
+    border-radius:2px; border:1px solid rgba(244,239,228,0.25); background:rgba(255,255,255,0.08);
+    color:#F4EFE4; font-family:'Work Sans',sans-serif; font-size:0.95rem; font-weight:600; cursor:pointer;
+  }
+  .foto-lightbox-accion[hidden]{ display:none; }
+  .foto-lightbox-accion:active{ background:rgba(255,255,255,0.2); }
+  .foto-lightbox-accion.principal{ flex:1; background:#F4EFE4; color:var(--walnut); border-color:#F4EFE4; }
+  .foto-lightbox-accion.principal:active{ background:#E7E0D2; }
+  .foto-lightbox-accion.ocre{ flex:1; background:var(--ocre); color:var(--walnut); border-color:var(--ocre); }
+  .foto-lightbox-accion.peligro{ color:#F2A59B; border-color:rgba(242,165,155,0.45); }
+  .foto-lightbox-accion.peligro:active{ background:rgba(220,80,60,0.35); }
   .lead-foto-descargar-btn{
     position:absolute; bottom:0; left:0; right:0; z-index:2;
     margin:0 18px calc(18px + env(safe-area-inset-bottom));
@@ -2268,12 +2291,11 @@
 
 <!-- ===================== VISOR DE FOTO DE LEAD (simulador) ===================== -->
 <div class="foto-lightbox" id="leadFotoOverlay">
-  <div class="foto-lightbox-chrome">
-    <span></span>
-    <button type="button" class="foto-lightbox-cerrar" id="leadFotoCerrar" aria-label="Cerrar">✕</button>
-  </div>
   <img id="leadFotoImg" src="" alt="Foto del suelo del cliente">
-  <button type="button" class="lead-foto-descargar-btn" id="leadFotoDescargar">⬇️ Descargar foto</button>
+  <div class="foto-lightbox-barra">
+    <button type="button" class="foto-lightbox-accion ocre" id="leadFotoDescargar">⬇️ Descargar</button>
+    <button type="button" class="foto-lightbox-accion principal" id="leadFotoCerrar">✕ Cerrar</button>
+  </div>
 </div>
 
 <!-- ===================== HISTORIAL DEL CLIENTE ===================== -->
@@ -2287,12 +2309,14 @@
 
 <!-- ===================== VISOR DE FOTO AMPLIADA ===================== -->
 <div class="foto-lightbox" id="fotoLightboxOverlay">
-  <div class="foto-lightbox-chrome" id="fotoLightboxChrome">
-    <button type="button" class="foto-lightbox-borrar" id="fotoLightboxBorrar" aria-label="Borrar foto">🗑️</button>
+  <div class="foto-lightbox-chrome foto-lightbox-arriba">
     <span class="foto-lightbox-contador" id="fotoLightboxContador"></span>
-    <button type="button" class="foto-lightbox-cerrar" id="fotoLightboxCerrar" aria-label="Cerrar">✕</button>
   </div>
   <img id="fotoLightboxImg" src="" alt="Foto ampliada">
+  <div class="foto-lightbox-barra">
+    <button type="button" class="foto-lightbox-accion peligro" id="fotoLightboxBorrar">🗑️ Eliminar</button>
+    <button type="button" class="foto-lightbox-accion principal" id="fotoLightboxCerrar">✕ Cerrar</button>
+  </div>
 </div>
 
 <button class="refresh-btn" id="refreshBtn" aria-label="Actualizar">
@@ -2380,7 +2404,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.34 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.35 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -8328,6 +8352,8 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     lightboxFotos = fotos;
     lightboxIndex = index;
     document.getElementById('fotoLightboxOverlay').classList.remove('chrome-oculto');
+    // Eliminar solo a quien puede borrar fotos, y solo si la foto es de obra (tiene número).
+    document.getElementById('fotoLightboxBorrar').hidden = !tienePermiso('borrar_foto') || !(fotos[index] && fotos[index].id);
     document.getElementById('fotoLightboxOverlay').classList.add('open');
     mostrarFotoLightbox();
   }
