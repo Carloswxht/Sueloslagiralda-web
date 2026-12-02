@@ -1229,6 +1229,8 @@
   .camara-obra-quieto[hidden]{ display:none; }
   .camara-obra-info{ position:absolute; left:8px; top:8px; max-width:calc(100% - 16px); font-family:'IBM Plex Mono',monospace; font-size:0.64rem; line-height:1.35; color:#fff; background:rgba(0,0,0,0.45); padding:3px 6px; border-radius:4px; pointer-events:none; }
   .camara-obra-info:empty{ display:none; }
+  .fotos-consejo{ font-family:'Work Sans',sans-serif; font-size:0.8rem; line-height:1.4; color:var(--walnut-soft); background:#FBF6EA; border:1px solid #EADBB5; border-radius:8px; padding:8px 11px; margin:2px 0 14px; }
+  .fotos-consejo.en-ficha{ margin:0 15px 12px; }
   .camara-obra-aviso{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px; text-align:center; color:#fff; font-family:'Work Sans',sans-serif; font-size:0.92rem; line-height:1.45; }
   .camara-obra-aviso button{ background:#fff; color:#000; border:none; border-radius:10px; padding:12px 16px; font-family:'Work Sans',sans-serif; font-size:0.9rem; font-weight:600; cursor:pointer; min-width:230px; }
   .camara-obra-miniaturas{ display:flex; gap:6px; overflow-x:auto; padding:8px 14px 0; min-height:62px; }
@@ -2122,6 +2124,7 @@
         <span>Subir fotos</span>
       </button>
     </div>
+    <p class="fotos-consejo">💡 Para fotos de calidad (para enseñar a clientes), hazlas con la cámara del móvil y súbelas con «Subir fotos».</p>
     <input type="file" id="fotoObraInputCamara" accept="image/*" capture="environment" style="display:none;">
     <input type="file" id="fotoObraInputArchivo" accept="image/*" multiple style="display:none;">
 
@@ -2235,7 +2238,7 @@
     <div class="camara-obra-marco" id="camaraObraMarco">
       <video id="camaraObraVideo" autoplay playsinline muted></video>
       <div class="camara-obra-flash" id="camaraObraFlash"></div>
-      <div class="camara-obra-info" id="camaraObraInfo"></div>
+      <div class="camara-obra-info" id="camaraObraInfo" hidden></div><!-- v2.39: diagnóstico oculto; quitar «hidden» para volver a verlo -->
       <div class="camara-obra-quieto" id="camaraObraQuieto" hidden>📸 No muevas el móvil…</div>
     </div>
     <div class="camara-obra-aviso oculto" id="camaraObraAviso">
@@ -2431,7 +2434,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.38 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.39 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -7075,6 +7078,7 @@
           <button type="button" id="btnFichaTomarFoto">📷 Tomar foto</button>
           <button type="button" id="btnFichaSubirFotos">🖼️ Subir fotos</button>
         </div>
+        <p class="fotos-consejo en-ficha">💡 Para fotos de calidad (para enseñar a clientes), hazlas con la cámara del móvil y súbelas con «Subir fotos».</p>
         ${fotosObraFicha.length
           ? `<div class="ficha-fotos-grid">${fotosObraFicha.map((f, i) => `<div class="obra-thumb" data-i="${i}"><img src="${escapeHtml(f.url)}" loading="lazy" alt="Foto de obra"></div>`).join('')}</div>`
           : '<p class="pendientes-vacio" style="padding:0 16px 14px;">Aún no hay fotos de esta obra.</p>'}
@@ -8328,8 +8332,8 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
 
     if(fuente.length === 0){
       fotosObraListEl.innerHTML = proyectoFiltroFotos
-        ? '<div class="empty"><h3>Sin fotos de este proyecto</h3><p>Toca "Tomar foto" o "Subir archivo" para registrar la primera.</p></div>'
-        : '<div class="empty"><h3>Sin fotos todavía</h3><p>Toca "Tomar foto" o "Subir archivo" para registrar la primera.</p></div>';
+        ? '<div class="empty"><h3>Sin fotos de este proyecto</h3><p>Toca "Tomar foto" o "Subir fotos" para registrar la primera.</p></div>'
+        : '<div class="empty"><h3>Sin fotos todavía</h3><p>Toca "Tomar foto" o "Subir fotos" para registrar la primera.</p></div>';
       return;
     }
     const grupos = {};
