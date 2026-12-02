@@ -70,6 +70,15 @@
 
   /* ---------- IFRAME AVISOS (banner) ---------- */
   .avisos-wrap{ padding:12px 18px 0; }
+  .avisos-push-tarjeta, .avisos-push-ajustes{ background:#FBF3E0; border:1px solid #E8D3A2; border-radius:12px; padding:12px 14px; display:flex; flex-direction:column; gap:10px; margin-bottom:14px; }
+  .avisos-push-ajustes{ margin:0 18px 16px; flex-direction:row; align-items:center; justify-content:space-between; }
+  .avisos-push-tarjeta[hidden], .avisos-push-ajustes[hidden]{ display:none; }
+  .avisos-push-texto{ display:flex; flex-direction:column; gap:3px; font-family:'Work Sans',sans-serif; font-size:0.8rem; color:var(--walnut-soft,#6e4626); line-height:1.35; }
+  .avisos-push-texto b{ font-size:0.9rem; color:var(--walnut,#2A2118); }
+  .avisos-push-botones{ display:flex; gap:8px; }
+  .avisos-push-activar{ flex:1; padding:10px 14px; border:none; border-radius:8px; background:var(--walnut,#2A2118); color:#F4EFE4; font-family:'Work Sans',sans-serif; font-size:0.86rem; font-weight:600; cursor:pointer; flex-shrink:0; }
+  .avisos-push-activar.secundario{ background:transparent; color:var(--walnut); border:1px solid var(--line); }
+  .avisos-push-luego{ padding:10px 14px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--walnut-soft); font-family:'Work Sans',sans-serif; font-size:0.86rem; cursor:pointer; }
   .barra-sin-red{ position:sticky; top:0; z-index:9; background:#5B4636; color:#F4EFE4; font-family:'Work Sans',sans-serif; font-size:0.8rem; font-weight:600; text-align:center; padding:8px 14px; }
   .barra-sin-red[hidden]{ display:none; }
   .avisos-banda{
@@ -1278,6 +1287,13 @@
 <!-- ===================== VISTA: INICIO ===================== -->
 <section class="view active" id="view-inicio">
   <div class="inicio-wrap">
+    <div class="avisos-push-tarjeta" id="avisosPushInicio" hidden>
+      <div class="avisos-push-texto"><b>🔔 Avisos de clientes nuevos</b><span>Recibe una notificación en este móvil cada vez que alguien pida presupuesto, visita o simulación.</span></div>
+      <div class="avisos-push-botones">
+        <button type="button" class="avisos-push-activar" id="btnAvisosPushInicio">Activar</button>
+        <button type="button" class="avisos-push-luego" id="btnAvisosPushLuego">Ahora no</button>
+      </div>
+    </div>
     <div class="inicio-acciones">
       <button type="button" class="inicio-accion" data-goto="presupuestador">
         <span class="inicio-accion-icono">📋</span>
@@ -1746,6 +1762,11 @@
 
     <button type="button" class="pd-link" id="ajustesEquipoLink" style="display:none; margin:0 18px 16px; width:calc(100% - 36px);">👥 Equipo — usuarios y roles</button>
 
+    <div class="avisos-push-ajustes" id="avisosPushAjustes" hidden>
+      <div class="avisos-push-texto"><b>🔔 Avisos en este móvil</b><span id="avisosPushEstado">…</span></div>
+      <button type="button" class="avisos-push-activar" id="btnAvisosPushAjustes">Activar</button>
+    </div>
+
     <div class="presu-form">
       <div class="presu-divider">Tu negocio</div>
       <div class="presu-group">
@@ -2180,7 +2201,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.26 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.27 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -2753,6 +2774,13 @@
       cargarAjustesConfig();
       restaurarUltimaVista();
       contarCola().then(()=>{ if(enCola) procesarCola(); });
+      pintarAvisosPush();
+      try{
+        if(new URLSearchParams(location.search).get('abrir') === 'leads'){
+          history.replaceState({ vista: 'leads' }, '', location.pathname + '#leads');
+          irAVista('leads');
+        }
+      } catch(err){}
       const headerPerfilWrap = document.getElementById('headerPerfilWrap');
       if(headerPerfilWrap){
         const rolTexto = perfilActual.es_dueno ? 'Dueño' : (perfilActual.roles ? perfilActual.roles.nombre : 'Sin rol');
@@ -2765,6 +2793,86 @@
       borrarSesion();
       mostrarLogin();
     }
+  }
+
+  // ===================== AVISOS EN EL MÓVIL (v2.27) =====================
+  // Cada persona que gestiona leads puede activar en su móvil una notificación por cada lead nuevo.
+  // La clave pública es pública por diseño; la privada está en el Vault de Supabase.
+  const VAPID_PUBLICA = 'BDxny2IDJLjX2X4dEz7VrqcBU8L464z1eo5dGfTSWGFx0eLr8ShPrNUSEi_qGP75fVQsQ-A8eUyOBRnHu3KNzj4';
+  function avisosPushSoportados(){ return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+  function claveABytes(b64){
+    const relleno = '='.repeat((4 - b64.length % 4) % 4);
+    const bin = atob((b64 + relleno).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(bin, c => c.charCodeAt(0));
+  }
+  async function suscripcionActual(){
+    try{ const reg = await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); }
+    catch(err){ return null; }
+  }
+  async function pintarAvisosPush(){
+    const tarjeta = document.getElementById('avisosPushInicio');
+    const ajustes = document.getElementById('avisosPushAjustes');
+    if(!tarjeta || !ajustes) return;
+    if(!avisosPushSoportados() || !tienePermiso('gestionar_leads')){ tarjeta.hidden = true; ajustes.hidden = true; return; }
+    const permiso = Notification.permission;
+    const sub = permiso === 'granted' ? await suscripcionActual() : null;
+    const activos = !!sub;
+    let luego = 0;
+    try{ luego = parseInt(localStorage.getItem('avisosPushLuego') || '0', 10) || 0; } catch(err){}
+    tarjeta.hidden = activos || permiso === 'denied' || (Date.now() - luego < 7 * 24 * 3600 * 1000);
+    ajustes.hidden = false;
+    const estado = document.getElementById('avisosPushEstado');
+    const boton = document.getElementById('btnAvisosPushAjustes');
+    if(permiso === 'denied'){
+      estado.textContent = 'Bloqueados. Actívalos en Ajustes del móvil → Notificaciones → (esta app o Chrome).';
+      boton.hidden = true;
+    } else if(activos){
+      estado.textContent = 'Activados: te llegará una notificación por cada cliente nuevo.';
+      boton.hidden = false; boton.textContent = 'Desactivar'; boton.classList.add('secundario');
+    } else {
+      estado.textContent = 'Desactivados en este móvil.';
+      boton.hidden = false; boton.textContent = 'Activar'; boton.classList.remove('secundario');
+    }
+  }
+  async function activarAvisosPush(){
+    if(!avisosPushSoportados()){ toast('Este móvil no permite avisos desde el panel.'); return; }
+    try{
+      const permiso = await Notification.requestPermission();
+      if(permiso !== 'granted'){ toast('Sin permiso no se pueden mandar avisos. Puedes activarlo en Ajustes del móvil.'); pintarAvisosPush(); return; }
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveABytes(VAPID_PUBLICA) });
+      await rpcDirecto('guardar_aviso_push_suelos', { p_suscripcion: sub.toJSON() });
+      toast('🔔 Avisos activados en este móvil.');
+    } catch(err){
+      toast(err && err.sinRed ? 'Sin conexión: actívalos cuando tengas cobertura.' : 'No se pudieron activar los avisos. Inténtalo de nuevo.');
+    }
+    pintarAvisosPush();
+  }
+  async function desactivarAvisosPush(){
+    try{
+      const sub = await suscripcionActual();
+      if(sub){
+        try{ await rpcDirecto('quitar_aviso_push_suelos', { p_endpoint: sub.endpoint }); } catch(err){}
+        await sub.unsubscribe();
+      }
+      toast('Avisos desactivados en este móvil.');
+    } catch(err){ toast('No se pudieron desactivar. Inténtalo de nuevo.'); }
+    pintarAvisosPush();
+  }
+  document.getElementById('btnAvisosPushInicio').addEventListener('click', activarAvisosPush);
+  document.getElementById('btnAvisosPushLuego').addEventListener('click', ()=>{
+    try{ localStorage.setItem('avisosPushLuego', String(Date.now())); } catch(err){}
+    document.getElementById('avisosPushInicio').hidden = true;
+  });
+  document.getElementById('btnAvisosPushAjustes').addEventListener('click', async ()=>{
+    if(await suscripcionActual()) desactivarAvisosPush(); else activarAvisosPush();
+  });
+  // Al tocar una notificación con el panel ya abierto, el service worker pide ir a Leads.
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.addEventListener('message', (e)=>{
+      if(e.data && e.data.tipo === 'abrir-leads' && sesionActual){ irAVista('leads'); }
+    });
   }
 
   function mostrarSinConexion(){
