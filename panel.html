@@ -5738,7 +5738,6 @@
 
   // Cabecera de la obra (v2.23): nombre, estado, datos clave, acciones rápidas, cobro y próximo paso.
   function htmlCabeceraObra(proyecto, totalAbonos){
-    const puedeVerFinanzas = (perfilActual && perfilActual.es_dueno) || tienePermiso('ver_finanzas');
     const telefono = telefonoClienteDe(proyecto);
     const numero = normalizarTelefonoWhatsapp(telefono);
     const mapa = enlaceMapa((proyecto.direccion || '').trim());
@@ -5750,9 +5749,7 @@
       instaladores ? '👷 ' + escapeHtml(instaladores) : '',
       fechas ? '📅 ' + escapeHtml(fechas) : ''
     ].filter(t => t && t.trim() && t.trim() !== '·');
-    const valor = parseFloat(proyecto.ingreso) || 0;
-    const cobrado = totalAbonos == null ? null : totalAbonos;
-    const pct = valor > 0 && cobrado != null ? Math.min(100, Math.round(cobrado / valor * 100)) : 0;
+    const cobrado = totalAbonos == null ? null : totalAbonos;   // null mientras carga
     const hayPaso = !!(proyecto.proximo_paso && proyecto.proximo_paso.trim());
     const puedeCliente = proyecto.cliente_id && puedeAbrirClientes();
     return `
@@ -5771,12 +5768,6 @@
           <a class="obra-hero-accion${mapa ? '' : ' inactivo'}" href="${mapa || '#'}" target="_blank" rel="noopener"><span class="ico">📍</span>Cómo llegar</a>
           <button type="button" class="obra-hero-accion${puedeCliente ? '' : ' inactivo'}" id="btnHeroCliente"><span class="ico">🗂️</span>Cliente</button>
         </div>
-        ${puedeVerFinanzas && cobrado != null ? `
-        <div class="obra-hero-dinero">
-          <div class="obra-hero-dinero-fila"><span>Cobrado <b class="positiva">${euros(cobrado)}</b> de ${euros(valor)}</span><span>${pct} %</span></div>
-          <div class="obra-hero-barra"><span style="width:${pct}%"></span></div>
-          <div class="obra-hero-dinero-fila"><span>Por cobrar</span><b class="pendiente">${euros(Math.max(0, valor - cobrado))}</b></div>
-        </div>` : ''}
         ${cobrado != null ? `
         <button type="button" class="obra-hero-paso" data-ir="obra">
           <span class="obra-hero-paso-label">Próximo paso</span>
