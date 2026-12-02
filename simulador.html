@@ -132,6 +132,33 @@
   .drop-zone-text{ font-weight:600; margin-bottom:4px; }
   .drop-zone-hint{ font-size:0.82rem; color:var(--walnut-soft); }
   #simFotoInput, #simCamaraInput{ display:none; }
+  /* Cámara dentro de la web (para que Android no cierre la página al abrir la cámara) */
+  .sim-camara{ position:fixed; inset:0; z-index:300; background:#000; display:none; flex-direction:column; }
+  .sim-camara.active{ display:flex; }
+  .sim-camara-top{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:calc(env(safe-area-inset-top) + 10px) 14px 10px; color:#fff; font-family:'Work Sans',sans-serif; font-size:0.86rem; }
+  .sim-camara-cerrar{ background:rgba(255,255,255,0.15); color:#fff; border:none; border-radius:20px; padding:8px 14px; font-family:'Work Sans',sans-serif; font-size:0.86rem; font-weight:600; cursor:pointer; }
+  .sim-camara-visor{ position:relative; flex:1; min-height:0; display:flex; align-items:center; justify-content:center; }
+  .sim-camara-marco{ position:relative; overflow:hidden; background:#000; width:100%; aspect-ratio:3/4; }
+  .sim-camara-marco video{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .sim-camara-flash{ position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; transition:opacity .15s; }
+  .sim-camara-flash.on{ opacity:0.7; transition:none; }
+  .sim-camara-aviso{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px; text-align:center; color:#fff; font-family:'Work Sans',sans-serif; font-size:0.92rem; line-height:1.45; }
+  .sim-camara-aviso[hidden], .sim-camara-aviso button[hidden]{ display:none; }
+  .sim-camara-aviso button{ background:#fff; color:#000; border:none; border-radius:10px; padding:12px 16px; font-family:'Work Sans',sans-serif; font-size:0.9rem; font-weight:600; cursor:pointer; min-width:230px; }
+  .sim-camara-pista{ text-align:center; color:rgba(255,255,255,0.8); font-family:'Work Sans',sans-serif; font-size:0.82rem; padding:8px 16px 0; }
+  .sim-camara-abajo{ display:grid; grid-template-columns:1fr auto 1fr; align-items:center; padding:12px 18px calc(env(safe-area-inset-bottom) + 20px); }
+  .sim-camara-disparar{ width:76px; height:76px; border-radius:50%; border:5px solid #fff; background:rgba(255,255,255,0.25); cursor:pointer; padding:0; }
+  .sim-camara-disparar:active{ background:#fff; }
+  .sim-camara-disparar:disabled{ opacity:0.4; }
+  .sim-camara-girar{ justify-self:start; background:rgba(255,255,255,0.15); color:#fff; border:none; border-radius:50%; width:46px; height:46px; font-size:1.2rem; cursor:pointer; }
+  @media (orientation: landscape) and (max-height: 560px){
+    .sim-camara{ flex-direction:row; flex-wrap:wrap; }
+    .sim-camara-top{ position:absolute; top:0; left:0; right:110px; z-index:2; padding:8px 14px; background:linear-gradient(rgba(0,0,0,0.55), transparent); }
+    .sim-camara-visor{ flex:1; height:100%; }
+    .sim-camara-pista{ display:none; }
+    .sim-camara-abajo{ width:110px; height:100%; grid-template-columns:1fr; grid-template-rows:1fr auto 1fr; justify-items:center; padding:12px 10px; }
+    .sim-camara-girar{ justify-self:center; align-self:start; }
+  }
   .sim-preview.sim-preview-compacta{ margin-bottom:14px; }
   .sim-preview.sim-preview-compacta img{ max-height:190px; }
   /* Pasos 2 y 3: menos espacio arriba para que el paso entre en una pantalla */
@@ -311,6 +338,30 @@
   </div>
 </footer>
 
+<div class="sim-camara" id="simCamara" role="dialog" aria-label="Cámara">
+  <div class="sim-camara-top">
+    <span>📷 Foto de tu suelo</span>
+    <button type="button" class="sim-camara-cerrar" id="simCamaraCerrar">✕ Cerrar</button>
+  </div>
+  <div class="sim-camara-visor">
+    <div class="sim-camara-marco" id="simCamaraMarco">
+      <video id="simCamaraVideo" autoplay playsinline muted></video>
+      <div class="sim-camara-flash" id="simCamaraFlash"></div>
+    </div>
+    <div class="sim-camara-aviso" id="simCamaraAviso" hidden>
+      <p id="simCamaraAvisoTexto">Abriendo la cámara…</p>
+      <button type="button" id="simCamaraReintentar" hidden>🔄 Intentar otra vez</button>
+      <button type="button" id="simCamaraUsarApp" hidden>📷 Usar la cámara del móvil</button>
+      <button type="button" id="simCamaraGaleria" hidden>🖼️ Elegir de la galería</button>
+    </div>
+  </div>
+  <div class="sim-camara-pista">Enfoca el suelo y toca el botón</div>
+  <div class="sim-camara-abajo">
+    <button type="button" class="sim-camara-girar" id="simCamaraGirar" aria-label="Cambiar de cámara">🔄</button>
+    <button type="button" class="sim-camara-disparar" id="simCamaraDisparar" aria-label="Hacer foto" disabled></button>
+    <span></span>
+  </div>
+</div>
 <script>
   // autonomialab-db: la foto se sube por la Edge Function «archivos-suelos» y el lead entra
   // por la función segura crear_lead_suelos (la web no puede escribir en las tablas ni en el almacén).
@@ -363,7 +414,7 @@
     const camara = document.getElementById('simCamaraInput');
     dropZone.addEventListener('click', ()=> input.click());
     document.getElementById('simBtnGaleria').addEventListener('click', (e)=>{ e.stopPropagation(); input.click(); });
-    document.getElementById('simBtnCamara').addEventListener('click', (e)=>{ e.stopPropagation(); camara.click(); });
+    document.getElementById('simBtnCamara').addEventListener('click', (e)=>{ e.stopPropagation(); abrirCamaraSim(); });
     const alElegir = (origen)=>{
       const file = origen.files[0];
       if(!file) return;
@@ -419,6 +470,176 @@
     };
     img.src = objectUrl;
   }
+
+  // ---------- Cámara dentro de la web ----------
+  // Antes «Hacer foto» abría la app de la cámara y Android a veces cerraba la web mientras tanto
+  // («memoria insuficiente para la acción anterior»). Ahora la cámara se ve aquí dentro: una sola foto.
+  const simCamara = document.getElementById('simCamara');
+  const simCamaraVideo = document.getElementById('simCamaraVideo');
+  let simCamaraStream = null;
+  let simCamaraTrasera = true;
+  let simCamaraOcupada = false;
+
+  function simCamaraAviso(texto, botones){
+    const aviso = document.getElementById('simCamaraAviso');
+    aviso.hidden = !texto;
+    document.getElementById('simCamaraAvisoTexto').textContent = texto || '';
+    ['Reintentar','UsarApp','Galeria'].forEach(b => { document.getElementById('simCamara' + b).hidden = !(botones || []).includes(b); });
+  }
+  function simCamaraVertical(){
+    const w = simCamaraVideo.videoWidth, h = simCamaraVideo.videoHeight;
+    return (w && h) ? h > w : window.innerHeight > window.innerWidth;
+  }
+  function ajustarMarcoSim(){
+    const marco = document.getElementById('simCamaraMarco');
+    const visor = marco.parentElement;
+    const a = simCamaraVertical() ? 3 / 4 : 4 / 3;
+    const W = visor.clientWidth, H = visor.clientHeight;
+    if(!W || !H) return;
+    let ancho = W, alto = W / a;
+    if(alto > H){ alto = H; ancho = H * a; }
+    marco.style.aspectRatio = 'auto';
+    marco.style.width = Math.floor(ancho) + 'px';
+    marco.style.height = Math.floor(alto) + 'px';
+  }
+  simCamaraVideo.addEventListener('resize', ajustarMarcoSim);
+  simCamaraVideo.addEventListener('loadedmetadata', ajustarMarcoSim);
+  window.addEventListener('resize', ()=>{ if(simCamara.classList.contains('active')) ajustarMarcoSim(); });
+
+  function pararCamaraSim(){
+    if(simCamaraStream){ simCamaraStream.getTracks().forEach(t => t.stop()); simCamaraStream = null; }
+    simCamaraVideo.srcObject = null;
+  }
+  async function encenderCamaraSim(){
+    pararCamaraSim();
+    document.getElementById('simCamaraDisparar').disabled = true;
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      simCamaraAviso('Este móvil no deja usar la cámara aquí.', ['UsarApp','Galeria']);
+      return;
+    }
+    simCamaraAviso('Abriendo la cámara…');
+    try{
+      simCamaraStream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: simCamaraTrasera ? 'environment' : 'user' }, width: { ideal: 4096 }, height: { ideal: 3072 }, aspectRatio: { ideal: 4 / 3 } }
+      });
+      if(!simCamara.classList.contains('active')){ pararCamaraSim(); return; }
+      simCamaraVideo.srcObject = simCamaraStream;
+      await simCamaraVideo.play().catch(()=>{});
+      ajustarMarcoSim();
+      simCamaraAviso('');
+      document.getElementById('simCamaraDisparar').disabled = false;
+    } catch(err){
+      const sinPermiso = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+      simCamaraAviso(sinPermiso
+        ? 'Para hacer la foto aquí, permite el uso de la cámara. También puedes usar una de estas opciones:'
+        : 'No se pudo abrir la cámara. Prueba con una de estas opciones:', ['Reintentar','UsarApp','Galeria']);
+    }
+  }
+  function abrirCamaraSim(){
+    simCamara.classList.add('active');
+    document.body.style.overflow = 'hidden';
+    ajustarMarcoSim();
+    encenderCamaraSim();
+  }
+  function cerrarCamaraSim(){
+    pararCamaraSim();
+    simCamara.classList.remove('active');
+    document.body.style.overflow = '';
+  }
+  // Foto de verdad de la cámara (resolución completa); si no se puede, el fotograma del vídeo.
+  async function fotoCamaraSim(){
+    const track = simCamaraStream && simCamaraStream.getVideoTracks()[0];
+    if(!track || typeof window.ImageCapture !== 'function') return null;
+    try{
+      const ic = new ImageCapture(track);
+      const blob = await Promise.race([ ic.takePhoto(), new Promise((_, rej) => setTimeout(()=> rej(new Error('tiempo')), 8000)) ]);
+      return blob && blob.size ? blob : null;
+    } catch(err){ return null; }
+  }
+  function fotogramaSim(){
+    const w = simCamaraVideo.videoWidth, h = simCamaraVideo.videoHeight;
+    if(!w || !h) return Promise.resolve(null);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(simCamaraVideo, 0, 0, w, h);
+    return new Promise(res => c.toBlob(res, 'image/jpeg', 0.95));
+  }
+  // Endereza si hace falta, recorta al centro en 4:3 (o 3:4) y deja la foto en 1600 px.
+  function prepararFotoSim(blob, vertical){
+    return new Promise((resolve, reject)=>{
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = ()=>{
+        try{
+          const W0 = img.naturalWidth, H0 = img.naturalHeight;
+          const girar = vertical !== (H0 > W0) && Math.abs(W0 - H0) > 4;
+          const rot = girar ? (simCamaraTrasera ? 90 : -90) : 0;
+          const W = girar ? H0 : W0, H = girar ? W0 : H0;
+          const aspecto = vertical ? 3 / 4 : 4 / 3;
+          let cw = W, ch = H;
+          if(W / H > aspecto) cw = Math.round(H * aspecto); else ch = Math.round(W / aspecto);
+          const escala = Math.min(1, 1600 / Math.max(cw, ch));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(cw * escala); canvas.height = Math.round(ch * escala);
+          const ctx = canvas.getContext('2d');
+          ctx.scale(escala, escala);
+          ctx.translate(cw / 2, ch / 2);
+          if(rot) ctx.rotate(rot * Math.PI / 180);
+          ctx.drawImage(img, -W0 / 2, -H0 / 2, W0, H0);
+          URL.revokeObjectURL(url);
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        } catch(err){ URL.revokeObjectURL(url); reject(err); }
+      };
+      img.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error('foto')); };
+      img.src = url;
+    });
+  }
+  document.getElementById('simCamaraDisparar').addEventListener('click', async ()=>{
+    if(simCamaraOcupada || !simCamaraVideo.videoWidth) return;
+    simCamaraOcupada = true;
+    const boton = document.getElementById('simCamaraDisparar');
+    boton.disabled = true;
+    const flash = document.getElementById('simCamaraFlash');
+    flash.classList.add('on'); setTimeout(()=> flash.classList.remove('on'), 60);
+    if(navigator.vibrate) navigator.vibrate(30);
+    try{
+      const vertical = simCamaraVertical();
+      let original = await fotoCamaraSim();
+      let dataUrl = null;
+      if(original){ try{ dataUrl = await prepararFotoSim(original, vertical); } catch(e){ dataUrl = null; } }
+      if(!dataUrl){
+        const fotograma = await fotogramaSim();
+        if(fotograma) dataUrl = await prepararFotoSim(fotograma, vertical);
+      }
+      if(!dataUrl) throw new Error('foto');
+      simFotoDataUrl = dataUrl;
+      simFotoTipo = 'image/jpeg';
+      cerrarCamaraSim();
+      renderPasoTiempo();
+    } catch(err){
+      simCamaraAviso('No se pudo hacer la foto. Inténtalo otra vez o usa otra opción.', ['Reintentar','UsarApp','Galeria']);
+    } finally {
+      simCamaraOcupada = false;
+      if(simCamaraStream) boton.disabled = false;
+    }
+  });
+  document.getElementById('simCamaraCerrar').addEventListener('click', cerrarCamaraSim);
+  document.getElementById('simCamaraGirar').addEventListener('click', ()=>{ simCamaraTrasera = !simCamaraTrasera; encenderCamaraSim(); });
+  document.getElementById('simCamaraReintentar').addEventListener('click', encenderCamaraSim);
+  document.getElementById('simCamaraUsarApp').addEventListener('click', ()=>{
+    cerrarCamaraSim();
+    const input = document.getElementById('simCamaraInput');
+    if(input) input.click();
+  });
+  document.getElementById('simCamaraGaleria').addEventListener('click', ()=>{
+    cerrarCamaraSim();
+    const input = document.getElementById('simFotoInput');
+    if(input) input.click();
+  });
+  document.addEventListener('visibilitychange', ()=>{
+    if(!simCamara.classList.contains('active')) return;
+    if(document.visibilityState === 'hidden') pararCamaraSim(); else encenderCamaraSim();
+  });
 
   function renderPasoTiempo(){
     mostrarTituloHero(false);
