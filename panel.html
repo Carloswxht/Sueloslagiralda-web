@@ -684,17 +684,25 @@
   }
   .foto-lightbox.chrome-oculto .foto-lightbox-barra{ opacity:0; pointer-events:none; }
   /* v2.36: tres iconos abajo, en este orden: papelera, descargar, cerrar (Carlos, 2 dic) */
-  .foto-lightbox-barra.iconos{ justify-content:space-evenly; gap:0; }
+  /* v2.37: los tres iconos juntos en una pieza, a la derecha (al alcance del pulgar); el contador a la izquierda */
+  .foto-lightbox-barra.iconos{ justify-content:space-between; gap:12px; padding-left:20px; }
+  .foto-lightbox-barra .foto-lightbox-contador{ font-size:0.78rem; letter-spacing:0.04em; opacity:0.8; }
+  .foto-lightbox-grupo{
+    display:flex; align-items:center; gap:2px; margin-left:auto; padding:5px;
+    background:rgba(32,26,20,0.92); border:1px solid rgba(244,239,228,0.14); border-radius:30px;
+    box-shadow:0 6px 20px rgba(0,0,0,0.35);
+  }
   .foto-lightbox-icono{
-    width:58px; height:58px; border-radius:50%; display:flex; align-items:center; justify-content:center; padding:0;
-    border:1px solid rgba(244,239,228,0.3); background:rgba(255,255,255,0.1); color:#F4EFE4; cursor:pointer;
+    width:46px; height:46px; border-radius:50%; display:flex; align-items:center; justify-content:center; padding:0;
+    border:none; background:transparent; color:#F4EFE4; cursor:pointer; transition:background .12s;
   }
   .foto-lightbox-icono[hidden]{ display:none; }
-  .foto-lightbox-icono svg{ width:24px; height:24px; }
-  .foto-lightbox-icono:active{ background:rgba(255,255,255,0.25); }
-  .foto-lightbox-icono.peligro{ color:#F2A59B; border-color:rgba(242,165,155,0.5); }
-  .foto-lightbox-icono.peligro:active{ background:rgba(220,80,60,0.35); }
-  .foto-lightbox-icono.cerrar{ background:#F4EFE4; color:var(--walnut); border-color:#F4EFE4; }
+  .foto-lightbox-icono svg{ width:21px; height:21px; }
+  .foto-lightbox-icono:active{ background:rgba(255,255,255,0.14); }
+  .foto-lightbox-icono.peligro{ color:#EE9A8E; }
+  .foto-lightbox-icono.peligro:active{ background:rgba(220,80,60,0.3); }
+  .foto-lightbox-separador{ width:1px; height:22px; background:rgba(244,239,228,0.16); margin:0 3px; }
+  .foto-lightbox-icono.cerrar{ background:#F4EFE4; color:var(--walnut); margin-left:4px; }
   .foto-lightbox-icono.cerrar:active{ background:#E7E0D2; }
   .foto-lightbox-icono.ocupado{ opacity:0.5; pointer-events:none; }
   .foto-lightbox-accion{
@@ -1201,7 +1209,7 @@
     position:fixed; bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px); left:50%;
     transform:translateX(-50%) translateY(20px);
     background:var(--walnut); color:var(--stone-light); padding:10px 18px; border-radius:8px;
-    font-size:0.85rem; opacity:0; transition:all .25s; pointer-events:none; z-index:25;
+    font-size:0.85rem; opacity:0; transition:all .25s; pointer-events:none; z-index:400;
   }
   .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
 
@@ -2307,8 +2315,11 @@
 <div class="foto-lightbox" id="leadFotoOverlay">
   <img id="leadFotoImg" src="" alt="Foto del suelo del cliente">
   <div class="foto-lightbox-barra iconos">
-    <button type="button" class="foto-lightbox-icono" id="leadFotoDescargar" aria-label="Descargar foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></button>
-    <button type="button" class="foto-lightbox-icono cerrar" id="leadFotoCerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="foto-lightbox-grupo">
+      <button type="button" class="foto-lightbox-icono" id="leadFotoDescargar" aria-label="Descargar foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></button>
+      <span class="foto-lightbox-separador"></span>
+      <button type="button" class="foto-lightbox-icono cerrar" id="leadFotoCerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
   </div>
 </div>
 
@@ -2323,14 +2334,15 @@
 
 <!-- ===================== VISOR DE FOTO AMPLIADA ===================== -->
 <div class="foto-lightbox" id="fotoLightboxOverlay">
-  <div class="foto-lightbox-chrome foto-lightbox-arriba">
-    <span class="foto-lightbox-contador" id="fotoLightboxContador"></span>
-  </div>
   <img id="fotoLightboxImg" src="" alt="Foto ampliada">
   <div class="foto-lightbox-barra iconos">
-    <button type="button" class="foto-lightbox-icono peligro" id="fotoLightboxBorrar" aria-label="Eliminar foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
-    <button type="button" class="foto-lightbox-icono" id="fotoLightboxDescargar" aria-label="Descargar foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></button>
-    <button type="button" class="foto-lightbox-icono cerrar" id="fotoLightboxCerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <span class="foto-lightbox-contador" id="fotoLightboxContador"></span>
+    <div class="foto-lightbox-grupo">
+      <button type="button" class="foto-lightbox-icono peligro" id="fotoLightboxBorrar" aria-label="Eliminar foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
+      <button type="button" class="foto-lightbox-icono" id="fotoLightboxDescargar" aria-label="Descargar foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></button>
+      <span class="foto-lightbox-separador"></span>
+      <button type="button" class="foto-lightbox-icono cerrar" id="fotoLightboxCerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
   </div>
 </div>
 
@@ -2419,7 +2431,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.36 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.37 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
