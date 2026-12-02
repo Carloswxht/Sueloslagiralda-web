@@ -839,6 +839,11 @@
   /* ---------- PRESUPUESTADOR ---------- */
   .presu-wrap{ padding:28px 18px 110px; }
   #proyectoDetalleContenido{ margin:0 -18px; }
+  /* v2.25: en la ficha de la obra, la misma margen (12 px) a los lados en todo: cabecera, pestañas y tarjetas */
+  #proyectoDetalleContenido .proyecto-grupo{ margin-left:12px; margin-right:12px; }
+  #proyectoDetalleContenido .obra-hero{ margin-left:12px; margin-right:12px; }
+  #proyectoDetalleContenido .ficha-tabs{ padding-left:12px; padding-right:12px; }
+  #proyectoDetalleContenido .dinero-panel-row{ margin-left:12px !important; margin-right:12px !important; }
   .presu-header h2{ font-family:'Fraunces',serif; font-size:1.28rem; margin:0 0 6px; }
   .presu-header p{ font-size:0.85rem; color:var(--walnut-soft); line-height:1.5; margin:0 0 20px; }
 
@@ -2178,7 +2183,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.24 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.25 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
