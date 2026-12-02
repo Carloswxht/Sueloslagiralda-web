@@ -1145,6 +1145,34 @@
 
   /* Ficha de la obra con pestañas (v2.20) */
   .ficha-resumen{ margin:4px 15px 10px; display:flex; flex-direction:column; gap:8px; }
+  /* Cabecera de la obra (v2.23) */
+  #view-proyecto-detalle .presu-header h2, #proyectoDetalleSubtitulo, #proyectoDetalleHistorialWrap{ display:none; }
+  #view-proyecto-detalle .presu-header{ margin-bottom:0; }
+  .obra-hero{ margin:0 15px 12px; border-radius:12px; overflow:hidden; border:1px solid var(--line); background:var(--card,#FBF8F1); box-shadow:0 1px 3px rgba(42,33,24,0.08); }
+  .obra-hero-top{ background:var(--walnut); padding:14px 16px 15px; }
+  .obra-hero-fila{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .obra-hero-eyebrow{ font-family:'IBM Plex Mono',monospace; font-size:0.66rem; letter-spacing:0.12em; text-transform:uppercase; color:var(--ocre,#C0932E); }
+  .obra-hero-estado{ flex-shrink:0; font-family:'IBM Plex Mono',monospace; font-size:0.66rem; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; padding:4px 9px; border-radius:20px; }
+  .obra-hero-titulo{ font-family:'Fraunces',serif; font-weight:600; font-size:1.32rem; line-height:1.2; color:#F4EFE4; margin:6px 0 8px; }
+  .obra-hero-meta{ display:flex; flex-wrap:wrap; gap:4px 12px; font-family:'Work Sans',sans-serif; font-size:0.8rem; color:rgba(244,239,228,0.78); }
+  .obra-hero-meta span{ white-space:nowrap; }
+  .obra-hero-acciones{ display:grid; grid-template-columns:repeat(4, 1fr); border-bottom:1px solid var(--line); }
+  .obra-hero-accion{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:11px 2px 10px; background:none; border:none; border-right:1px solid var(--line); font-family:'Work Sans',sans-serif; font-size:0.72rem; font-weight:600; color:var(--walnut); text-decoration:none; cursor:pointer; }
+  .obra-hero-accion:last-child{ border-right:none; }
+  .obra-hero-accion .ico{ font-size:1.15rem; line-height:1; }
+  .obra-hero-accion.inactivo{ opacity:0.35; pointer-events:none; }
+  .obra-hero-accion:active{ background:var(--stone); }
+  .obra-hero-dinero{ padding:12px 16px 4px; }
+  .obra-hero-dinero-fila{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-family:'Work Sans',sans-serif; font-size:0.78rem; color:var(--walnut-soft); }
+  .obra-hero-dinero-fila b{ font-family:'IBM Plex Mono',monospace; font-size:0.95rem; color:var(--walnut); font-weight:600; }
+  .obra-hero-dinero-fila b.positiva{ color:#2C6B3F; } .obra-hero-dinero-fila b.pendiente{ color:#A0720F; }
+  .obra-hero-barra{ height:7px; border-radius:4px; background:var(--stone,#E7E0D2); overflow:hidden; margin:7px 0 7px; }
+  .obra-hero-barra span{ display:block; height:100%; background:#2C6B3F; border-radius:4px; }
+  .obra-hero-paso{ display:flex; align-items:center; gap:8px; width:100%; padding:11px 16px 12px; background:none; border:none; border-top:1px solid var(--line); font-family:'Work Sans',sans-serif; font-size:0.82rem; color:var(--walnut); text-align:left; cursor:pointer; }
+  .obra-hero-paso-label{ font-family:'IBM Plex Mono',monospace; font-size:0.64rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--walnut-soft); flex-shrink:0; }
+  .obra-hero-paso .paso-resumen-texto{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+  .obra-hero-paso .paso-fecha{ flex-shrink:0; font-size:0.74rem; }
+  .obra-hero-sinpaso{ color:var(--walnut-soft); font-style:italic; }
   .ficha-resumen-cifras{ display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; }
   .ficha-cifra{ background:var(--card,#FBF8F1); border:1px solid var(--line); border-radius:8px; padding:8px 8px 7px; min-width:0; }
   .ficha-cifra-label{ display:block; font-family:'Work Sans',sans-serif; font-size:0.66rem; letter-spacing:0.04em; text-transform:uppercase; color:var(--walnut-soft); }
@@ -2147,7 +2175,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.22 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.23 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -5680,7 +5708,7 @@
     wrapFeedback.innerHTML = renderBloqueFeedback(proyecto);
     conectarBotonesFeedback(proyecto, wrapFeedback);
     const contenedor = document.getElementById('proyectoDetalleContenido');
-    contenedor.innerHTML = '<div class="loading">Cargando…</div>';
+    contenedor.innerHTML = htmlCabeceraObra(proyecto, null) + '<div class="loading">Cargando…</div>';
     try{
       let datos = detalleProyectoCache[proyecto.nombre];
       if(!datos){
@@ -5706,6 +5734,57 @@
     } catch(err){
       contenedor.innerHTML = '<div class="empty"><h3>No se pudo cargar</h3></div>';
     }
+  }
+
+  // Cabecera de la obra (v2.23): nombre, estado, datos clave, acciones rápidas, cobro y próximo paso.
+  function htmlCabeceraObra(proyecto, totalAbonos){
+    const puedeVerFinanzas = (perfilActual && perfilActual.es_dueno) || tienePermiso('ver_finanzas');
+    const telefono = telefonoClienteDe(proyecto);
+    const numero = normalizarTelefonoWhatsapp(telefono);
+    const mapa = enlaceMapa((proyecto.direccion || '').trim());
+    const instaladores = nombresInstaladores(proyecto.instaladores_ids);
+    const fechas = textoFechasObra(proyecto);
+    const meta = [
+      proyecto.cliente ? '👤 ' + escapeHtml(proyecto.cliente) : '',
+      escapeHtml(proyecto.tipo_suelo || '') + (proyecto.metros_cuadrados ? ' · ' + proyecto.metros_cuadrados + ' m²' : ''),
+      instaladores ? '👷 ' + escapeHtml(instaladores) : '',
+      fechas ? '📅 ' + escapeHtml(fechas) : ''
+    ].filter(t => t && t.trim() && t.trim() !== '·');
+    const valor = parseFloat(proyecto.ingreso) || 0;
+    const cobrado = totalAbonos == null ? null : totalAbonos;
+    const pct = valor > 0 && cobrado != null ? Math.min(100, Math.round(cobrado / valor * 100)) : 0;
+    const hayPaso = !!(proyecto.proximo_paso && proyecto.proximo_paso.trim());
+    const puedeCliente = proyecto.cliente_id && puedeAbrirClientes();
+    return `
+      <div class="obra-hero">
+        <div class="obra-hero-top">
+          <div class="obra-hero-fila">
+            <span class="obra-hero-eyebrow">Obra${proyecto.id ? ' · nº ' + proyecto.id : ''}</span>
+            <span class="obra-hero-estado" style="${estiloEstadoProyecto(proyecto.estado)}">${escapeHtml(ESTADO_PROYECTO_LABEL[proyecto.estado] || proyecto.estado || '')}</span>
+          </div>
+          <div class="obra-hero-titulo">${escapeHtml(proyecto.nombre)}</div>
+          <div class="obra-hero-meta">${meta.map(t => `<span>${t}</span>`).join('')}</div>
+        </div>
+        <div class="obra-hero-acciones">
+          <a class="obra-hero-accion${numero ? '' : ' inactivo'}" href="${numero ? 'tel:+' + numero : '#'}"><span class="ico">📞</span>Llamar</a>
+          <a class="obra-hero-accion${numero ? '' : ' inactivo'}" href="${numero ? 'https://wa.me/' + numero : '#'}" target="_blank" rel="noopener"><span class="ico">💬</span>WhatsApp</a>
+          <a class="obra-hero-accion${mapa ? '' : ' inactivo'}" href="${mapa || '#'}" target="_blank" rel="noopener"><span class="ico">📍</span>Cómo llegar</a>
+          <button type="button" class="obra-hero-accion${puedeCliente ? '' : ' inactivo'}" id="btnHeroCliente"><span class="ico">🗂️</span>Cliente</button>
+        </div>
+        ${puedeVerFinanzas && cobrado != null ? `
+        <div class="obra-hero-dinero">
+          <div class="obra-hero-dinero-fila"><span>Cobrado <b class="positiva">${euros(cobrado)}</b> de ${euros(valor)}</span><span>${pct} %</span></div>
+          <div class="obra-hero-barra"><span style="width:${pct}%"></span></div>
+          <div class="obra-hero-dinero-fila"><span>Por cobrar</span><b class="pendiente">${euros(Math.max(0, valor - cobrado))}</b></div>
+        </div>` : ''}
+        ${cobrado != null ? `
+        <button type="button" class="obra-hero-paso" data-ir="obra">
+          <span class="obra-hero-paso-label">Próximo paso</span>
+          ${hayPaso
+            ? `<span class="paso-resumen-texto">${escapeHtml(proyecto.proximo_paso)}</span><span class="paso-fecha ${estadoFechaPaso(proyecto.proximo_paso_fecha)}">${escapeHtml(textoFechaPaso(proyecto.proximo_paso_fecha))}</span>`
+            : `<span class="paso-resumen-texto obra-hero-sinpaso">Sin próximo paso · toca para poner uno</span>`}
+        </button>` : ''}
+      </div>`;
   }
 
   function renderProyectoDetalleContenido(contenedor, datos, proyecto){
@@ -5777,25 +5856,11 @@
     let pestanaActiva = 'obra';
     try{ pestanaActiva = localStorage.getItem('fichaObraPestana') || 'obra'; } catch(err){}
     if(!pestanas.some(t => t.id === pestanaActiva)) pestanaActiva = 'obra';
-    const valorObra = parseFloat(proyecto.ingreso) || 0;
-    const hayPaso = !!(proyecto.proximo_paso && proyecto.proximo_paso.trim());
     const panel = (id, html) => `<div class="ficha-panel" data-panel="${id}"${id === pestanaActiva ? '' : ' hidden'}>${html}</div>`;
     const fotosObraFicha = datos.fotos || [];
 
     contenedor.innerHTML = `
-      <div class="ficha-resumen">
-        ${puedeVerFinanzas ? `
-        <div class="ficha-resumen-cifras">
-          <div class="ficha-cifra"><span class="ficha-cifra-label">Valor</span><span class="ficha-cifra-valor">${euros(valorObra)}</span></div>
-          <div class="ficha-cifra"><span class="ficha-cifra-label">Cobrado</span><span class="ficha-cifra-valor positiva">${euros(totalAbonos)}</span></div>
-          <div class="ficha-cifra"><span class="ficha-cifra-label">Por cobrar</span><span class="ficha-cifra-valor pendiente">${euros(Math.max(0, valorObra - totalAbonos))}</span></div>
-        </div>` : ''}
-        ${hayPaso ? `
-        <button type="button" class="ficha-resumen-paso" data-ir="obra">
-          <span>⏭️</span><span class="paso-resumen-texto">${escapeHtml(proyecto.proximo_paso)}</span>
-          <span class="paso-fecha ${estadoFechaPaso(proyecto.proximo_paso_fecha)}">${escapeHtml(textoFechaPaso(proyecto.proximo_paso_fecha))}</span>
-        </button>` : ''}
-      </div>
+      ${htmlCabeceraObra(proyecto, totalAbonos)}
 
       <div class="ficha-tabs" id="fichaTabs" role="tablist">
         ${pestanas.map(t => `<button type="button" class="ficha-tab${t.id === pestanaActiva ? ' activa' : ''}" data-tab="${t.id}" role="tab">${t.label}${t.num ? `<span class="ficha-tab-num${t.alerta ? ' alerta' : ''}">${t.num}</span>` : ''}</button>`).join('')}
@@ -5943,6 +6008,8 @@
     contenedor.querySelectorAll('.ficha-tab').forEach(b => b.addEventListener('click', ()=> irPestana(b.dataset.tab)));
     contenedor.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', ()=> irPestana(b.dataset.ir)));
     contenedor.querySelectorAll('.ficha-fotos-grid .obra-thumb').forEach(t => t.addEventListener('click', ()=> abrirFotoAmpliada(fotosObraFicha, parseInt(t.dataset.i))));
+    const btnHeroCliente = contenedor.querySelector('#btnHeroCliente');
+    if(btnHeroCliente && proyecto.cliente_id) btnHeroCliente.addEventListener('click', ()=> abrirClientePorId(proyecto.cliente_id));
     const btnFichaTomarFoto = contenedor.querySelector('#btnFichaTomarFoto');
     if(btnFichaTomarFoto) btnFichaTomarFoto.addEventListener('click', ()=>{ proyectoSeleccionadoObra = proyecto.nombre; abrirCamaraObra(); });
     const btnFichaSubirFotos = contenedor.querySelector('#btnFichaSubirFotos');
