@@ -68,29 +68,6 @@
     color:#B3401F; font-family:'Work Sans',sans-serif; font-size:0.84rem; font-weight:600; cursor:pointer;
   }
 
-  /* ---------- IFRAME AVISOS (banner) ---------- */
-  .avisos-wrap{ padding:12px 18px 0; }
-  .avisos-push-tarjeta, .avisos-push-ajustes{ background:#FBF3E0; border:1px solid #E8D3A2; border-radius:12px; padding:12px 14px; display:flex; flex-direction:column; gap:10px; margin-bottom:14px; }
-  .avisos-push-ajustes{ margin:0 18px 16px; flex-direction:row; align-items:center; justify-content:space-between; }
-  .avisos-push-tarjeta[hidden], .avisos-push-ajustes[hidden]{ display:none; }
-  .avisos-push-texto{ display:flex; flex-direction:column; gap:3px; font-family:'Work Sans',sans-serif; font-size:0.8rem; color:var(--walnut-soft,#6e4626); line-height:1.35; }
-  .avisos-push-texto b{ font-size:0.9rem; color:var(--walnut,#2A2118); }
-  .avisos-push-botones{ display:flex; gap:8px; }
-  .avisos-push-activar{ flex:1; padding:10px 14px; border:none; border-radius:8px; background:var(--walnut,#2A2118); color:#F4EFE4; font-family:'Work Sans',sans-serif; font-size:0.86rem; font-weight:600; cursor:pointer; flex-shrink:0; }
-  .avisos-push-activar.secundario{ background:transparent; color:var(--walnut); border:1px solid var(--line); }
-  .avisos-push-luego{ padding:10px 14px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--walnut-soft); font-family:'Work Sans',sans-serif; font-size:0.86rem; cursor:pointer; }
-  .barra-sin-red{ position:sticky; top:0; z-index:9; background:#5B4636; color:#F4EFE4; font-family:'Work Sans',sans-serif; font-size:0.8rem; font-weight:600; text-align:center; padding:8px 14px; }
-  .barra-sin-red[hidden]{ display:none; }
-  .avisos-banda{
-    display:grid; grid-template-columns:1fr auto; grid-template-rows:auto auto; column-gap:10px; align-items:center;
-    padding:10px 16px; border-radius:12px; background:#0A0B0D; text-decoration:none;
-    box-shadow:0 2px 8px rgba(0,0,0,0.08);
-  }
-  .avisos-marca{ font-family:'IBM Plex Mono',monospace; font-size:0.88rem; font-weight:600; color:#3B82F6; letter-spacing:0.01em; }
-  .avisos-corchete{ color:#6B7280; }
-  .avisos-cursor{ display:inline-block; width:6px; height:0.9em; margin-left:4px; vertical-align:-1px; background:#3B82F6; }
-  .avisos-sub{ grid-column:1; font-family:'Work Sans',sans-serif; font-size:0.72rem; color:#9CA3AF; margin-top:2px; line-height:1.3; }
-  .avisos-flecha{ grid-column:2; grid-row:1 / span 2; color:#3B82F6; font-size:1.4rem; line-height:1; }
 
   /* ---------- VIEWS ---------- */
   .view{ display:none; }
@@ -476,8 +453,22 @@
   }
   .auth-gate{
     position:fixed; inset:0; z-index:200; background:var(--stone-light,#F4EFE4);
-    display:flex; align-items:center; justify-content:center; padding:24px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:24px;
   }
+  .avisos-push-tarjeta, .avisos-push-ajustes{ background:#FBF3E0; border:1px solid #E8D3A2; border-radius:12px; padding:12px 14px; display:flex; flex-direction:column; gap:10px; margin-bottom:14px; }
+  .avisos-push-ajustes{ margin:0 18px 16px; flex-direction:row; align-items:center; justify-content:space-between; }
+  .avisos-push-tarjeta[hidden], .avisos-push-ajustes[hidden]{ display:none; }
+  .avisos-push-texto{ display:flex; flex-direction:column; gap:3px; font-family:'Work Sans',sans-serif; font-size:0.8rem; color:var(--walnut-soft,#6e4626); line-height:1.35; }
+  .avisos-push-texto b{ font-size:0.9rem; color:var(--walnut,#2A2118); }
+  .avisos-push-botones{ display:flex; gap:8px; }
+  .avisos-push-activar{ flex:1; padding:10px 14px; border:none; border-radius:8px; background:var(--walnut,#2A2118); color:#F4EFE4; font-family:'Work Sans',sans-serif; font-size:0.86rem; font-weight:600; cursor:pointer; flex-shrink:0; }
+  .avisos-push-activar.secundario{ background:transparent; color:var(--walnut); border:1px solid var(--line); }
+  .avisos-push-luego{ padding:10px 14px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--walnut-soft); font-family:'Work Sans',sans-serif; font-size:0.86rem; cursor:pointer; }
+  .barra-sin-red{ position:sticky; top:0; z-index:9; background:#5B4636; color:#F4EFE4; font-family:'Work Sans',sans-serif; font-size:0.8rem; font-weight:600; text-align:center; padding:8px 14px; }
+  .barra-sin-red[hidden]{ display:none; }
+  .auth-firma{ font-family:'Work Sans',sans-serif; font-size:0.78rem; color:var(--walnut-soft,#6e4626); text-decoration:none; }
+  .firma-autonomia{ font-family:'IBM Plex Mono',monospace; font-weight:600; color:#2F6FD6; }
+  .nav-more-version a{ text-decoration:none; }
   body.auth-locked .view, body.auth-locked .bottom-nav, body.auth-locked .refresh-btn,
   body.auth-locked .nav-more-menu, body.auth-locked .foto-lightbox, body.auth-locked .dinero-sheet-overlay{
     display:none !important;
@@ -1270,18 +1261,12 @@
 </header>
 
 <div class="barra-sin-red" id="barraSinRed" hidden></div>
-<div class="avisos-wrap">
-  <!-- Franja de autonomIA Lab (quien hace y mantiene esta aplicación): lleva a su web. -->
-  <a class="avisos-banda" href="https://autonomialab.es" target="_blank" rel="noopener">
-    <span class="avisos-marca"><span class="avisos-corchete">[</span>autonomIA Lab<span class="avisos-cursor"></span><span class="avisos-corchete">]</span></span>
-    <span class="avisos-sub">Tu socio en inteligencia artificial y aplicaciones empresariales</span>
-    <span class="avisos-flecha">›</span>
-  </a>
-</div>
+<!-- v2.28: la franja de autonomIA Lab se quitó de arriba; su firma va en la pantalla de entrar y al final del menú. -->
 
 <!-- ===================== PORTAL DE ACCESO (login / registro / pendiente de rol) ===================== -->
 <div class="auth-gate" id="authGate" style="display:none;">
   <div class="auth-gate-card" id="authGateCard"></div>
+  <a class="auth-firma" href="https://autonomialab.es" target="_blank" rel="noopener">Hecho por <span class="firma-autonomia">[autonomIA Lab]</span></a>
 </div>
 
 <!-- ===================== VISTA: INICIO ===================== -->
@@ -2201,7 +2186,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.27 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.28 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -8658,7 +8643,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
 
   document.getElementById('clientesBuscar').addEventListener('input', renderClientes);
   document.getElementById('btnVolverCliente').addEventListener('click', () => { try{ history.back(); } catch(err){ irAVista('clientes'); } });
-  document.getElementById('panelVersion').textContent = 'Panel ' + VERSION_PANEL;
+  document.getElementById('panelVersion').innerHTML = 'Panel ' + escapeHtml(VERSION_PANEL) + ' · <a href="https://autonomialab.es" target="_blank" rel="noopener" class="firma-autonomia">[autonomIA Lab]</a>';
 
 
   // ===================== VISTA EQUIPO (usuarios y roles) =====================
