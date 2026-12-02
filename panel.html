@@ -1142,6 +1142,29 @@
   .proy-mensaje-form .nota-etiqueta{ width:auto; padding:6px 9px; font-size:0.76rem; border-radius:2px; }
   .nota-etiqueta.activa, .hist-filtro.activo{ background:var(--walnut); border-color:var(--walnut); color:#fff; }
   .hist-filtros{ display:flex; gap:6px; overflow-x:auto; padding:0 15px 10px; -webkit-overflow-scrolling:touch; }
+
+  /* Ficha de la obra con pestañas (v2.20) */
+  .ficha-resumen{ margin:4px 15px 10px; display:flex; flex-direction:column; gap:8px; }
+  .ficha-resumen-cifras{ display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; }
+  .ficha-cifra{ background:var(--card,#FBF8F1); border:1px solid var(--line); border-radius:8px; padding:8px 8px 7px; min-width:0; }
+  .ficha-cifra-label{ display:block; font-family:'Work Sans',sans-serif; font-size:0.66rem; letter-spacing:0.04em; text-transform:uppercase; color:var(--walnut-soft); }
+  .ficha-cifra-valor{ display:block; font-family:'IBM Plex Mono',monospace; font-size:0.86rem; font-weight:600; color:var(--walnut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ficha-cifra-valor.positiva{ color:#2C6B3F; } .ficha-cifra-valor.pendiente{ color:#A0720F; }
+  .ficha-resumen-paso{ display:flex; align-items:center; gap:8px; background:var(--card,#FBF8F1); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-family:'Work Sans',sans-serif; font-size:0.82rem; color:var(--walnut); cursor:pointer; text-align:left; width:100%; }
+  .ficha-resumen-paso .paso-fecha{ margin-left:auto; flex-shrink:0; font-size:0.74rem; }
+  .ficha-resumen-paso .paso-resumen-texto{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ficha-tabs{ position:sticky; z-index:5; display:flex; gap:6px; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; padding:8px 15px; background:var(--stone-light,#F4EFE4); border-bottom:1px solid var(--line); margin-bottom:12px; }
+  .ficha-tabs::-webkit-scrollbar{ display:none; }
+  .ficha-tab{ flex-shrink:0; display:inline-flex; align-items:center; gap:6px; padding:8px 13px; border-radius:20px; border:1px solid var(--line); background:var(--card,#FBF8F1); font-family:'Work Sans',sans-serif; font-size:0.84rem; font-weight:600; color:var(--walnut-soft); cursor:pointer; }
+  .ficha-tab.activa{ background:var(--walnut); border-color:var(--walnut); color:#fff; }
+  .ficha-tab-num{ min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:var(--ocre,#C0932E); color:#2A2118; font-family:'IBM Plex Mono',monospace; font-size:0.7rem; line-height:18px; text-align:center; }
+  .ficha-tab-num.alerta{ background:#B3261E; color:#fff; }
+  .ficha-panel[hidden]{ display:none !important; }
+  .ficha-fotos-botones{ display:flex; gap:8px; padding:0 15px 12px; }
+  .ficha-fotos-botones button{ flex:1; padding:11px 8px; border-radius:8px; border:1px dashed var(--line); background:var(--stone-light); color:var(--walnut); font-family:'Work Sans',sans-serif; font-size:0.84rem; font-weight:600; cursor:pointer; }
+  .ficha-fotos-grid{ display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; padding:0 15px 14px; }
+  .ficha-fotos-grid .obra-thumb{ aspect-ratio:1; }
+  .ficha-fotos-grid .obra-thumb img{ width:100%; height:100%; object-fit:cover; display:block; }
   .hist-filtro{ flex:0 0 auto; }
   .hist-item{ display:flex; gap:10px; padding:9px 15px; border-top:1px solid var(--line); }
   .hist-icono{ flex:0 0 auto; width:20px; text-align:center; }
@@ -2124,7 +2147,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.19 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.20 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -5607,16 +5630,17 @@
         // Todo lo de la obra se pide por su número de proyecto (ya no por el nombre).
         const porId = { proyecto_id: proyecto.id };
         const opcional = p => p.catch(() => []);
-        const [gastos, abonos, pdfHistorial, pendientesTodos, historial, materiales] = await Promise.all([
+        const [gastos, abonos, pdfHistorial, pendientesTodos, historial, materiales, fotos] = await Promise.all([
           db.listar('gastos', porId, 'fecha.desc,created_at.desc'),
           db.listar('abonos', porId, 'fecha.desc,created_at.desc'),
           opcional(db.listar('pdf_historial', porId, 'created_at.desc')),
           opcional(db.listar('pendientes', porId, 'created_at.desc')),
           opcional(db.listar('proyecto_historial', porId, 'created_at.desc')),
-          opcional(db.listar('materiales_obra', porId, 'created_at.asc'))
+          opcional(db.listar('materiales_obra', porId, 'created_at.asc')),
+          opcional(db.listar('fotos_obra', porId, 'created_at.desc'))
         ]);
         datos = {
-          gastos, abonos, pdfHistorial, historial, materiales, pendientesTodos,
+          gastos, abonos, pdfHistorial, historial, materiales, pendientesTodos, fotos,
           pendientes: pendientesTodos.filter(pe => !pe.resuelto)
         };
         detalleProyectoCache[proyecto.nombre] = datos;
@@ -5684,16 +5708,64 @@
     const eventosHistorial = eventosHistorialObra(datos, puedeVerFinanzas);
     const puedePlanObra = tienePermiso('cambiar_estado_proyecto') || tienePermiso('editar_presupuesto');
 
+    const pestanas = [
+      { id: 'obra', label: 'Obra' },
+      { id: 'pendientes', label: 'Pendientes', num: pendientes.length, alerta: true },
+      { id: 'material', label: 'Material', num: (datos.materiales || []).filter(m => m.estado !== 'en_obra').length },
+      puedeVerFinanzas ? { id: 'dinero', label: 'Dinero' } : null,
+      { id: 'fotos', label: 'Fotos', num: (datos.fotos || []).length },
+      { id: 'notas', label: 'Notas' },
+      { id: 'cliente', label: 'Cliente' }
+    ].filter(Boolean);
+    let pestanaActiva = 'obra';
+    try{ pestanaActiva = localStorage.getItem('fichaObraPestana') || 'obra'; } catch(err){}
+    if(!pestanas.some(t => t.id === pestanaActiva)) pestanaActiva = 'obra';
+    const valorObra = parseFloat(proyecto.ingreso) || 0;
+    const hayPaso = !!(proyecto.proximo_paso && proyecto.proximo_paso.trim());
+    const panel = (id, html) => `<div class="ficha-panel" data-panel="${id}"${id === pestanaActiva ? '' : ' hidden'}>${html}</div>`;
+    const fotosObraFicha = datos.fotos || [];
+
     contenedor.innerHTML = `
+      <div class="ficha-resumen">
+        ${puedeVerFinanzas ? `
+        <div class="ficha-resumen-cifras">
+          <div class="ficha-cifra"><span class="ficha-cifra-label">Valor</span><span class="ficha-cifra-valor">${euros(valorObra)}</span></div>
+          <div class="ficha-cifra"><span class="ficha-cifra-label">Cobrado</span><span class="ficha-cifra-valor positiva">${euros(totalAbonos)}</span></div>
+          <div class="ficha-cifra"><span class="ficha-cifra-label">Por cobrar</span><span class="ficha-cifra-valor pendiente">${euros(Math.max(0, valorObra - totalAbonos))}</span></div>
+        </div>` : ''}
+        ${hayPaso ? `
+        <button type="button" class="ficha-resumen-paso" data-ir="obra">
+          <span>⏭️</span><span class="paso-resumen-texto">${escapeHtml(proyecto.proximo_paso)}</span>
+          <span class="paso-fecha ${estadoFechaPaso(proyecto.proximo_paso_fecha)}">${escapeHtml(textoFechaPaso(proyecto.proximo_paso_fecha))}</span>
+        </button>` : ''}
+      </div>
+
+      <div class="ficha-tabs" id="fichaTabs" role="tablist">
+        ${pestanas.map(t => `<button type="button" class="ficha-tab${t.id === pestanaActiva ? ' activa' : ''}" data-tab="${t.id}" role="tab">${t.label}${t.num ? `<span class="ficha-tab-num${t.alerta ? ' alerta' : ''}">${t.num}</span>` : ''}</button>`).join('')}
+      </div>
+
+      ${panel('obra', `
+      ${htmlDatosObra(proyecto, puedePlanObra)}
+      ${htmlProximoPaso(proyecto, puedePlanObra)}`)}
+
+      ${panel('pendientes', `
+      <div class="proyecto-grupo" id="grupoPendientes">
+        <div class="proyecto-header"><h3 class="proyecto-nombre">📝 Pendientes</h3></div>
+        ${pendientes.length ? pendientesHtml : '<p class="pendientes-vacio" id="pendientesVacio">No hay nada pendiente en esta obra.</p>'}
+        <button type="button" class="btn-anotar-pendiente" id="btnAnotarPendienteFicha">➕ Anotar pendiente</button>
+      </div>
+
+`)}
+
+      ${panel('material', htmlMaterialObra(datos.materiales || []))}
+
+      ${puedeVerFinanzas ? panel('dinero', `
       <div class="dinero-panel-row" style="margin:12px 15px 14px;">
         <button type="button" class="pd-link proy-detalle-ingreso" style="margin:0; flex:1; justify-content:center; background:#DCEEDD; border-color:#BFE0C4; color:#2C6B3F;">➕ Ingreso</button>
         <button type="button" class="pd-link proy-detalle-gasto" style="margin:0; flex:1; justify-content:center; background:#F5DBD8; border-color:#E9B9B2; color:var(--red);">➖ Gasto</button>
       </div>
 
-      ${htmlDatosObra(proyecto, puedePlanObra)}
-      ${htmlProximoPaso(proyecto, puedePlanObra)}
 
-      ${puedeVerFinanzas ? `
       <div class="proyecto-grupo">
         <div class="proyecto-header"><h3 class="proyecto-nombre">Resumen</h3></div>
         <div class="proyecto-gasto-linea">
@@ -5719,15 +5791,8 @@
           </div>
         </div>
       </div>
-      ` : ''}
+      
 
-      <div class="proyecto-grupo" id="grupoPendientes">
-        <div class="proyecto-header"><h3 class="proyecto-nombre">📝 Pendientes</h3></div>
-        ${pendientes.length ? pendientesHtml : '<p class="pendientes-vacio" id="pendientesVacio">No hay nada pendiente en esta obra.</p>'}
-        <button type="button" class="btn-anotar-pendiente" id="btnAnotarPendienteFicha">➕ Anotar pendiente</button>
-      </div>
-
-      ${puedeVerFinanzas ? `
       <div class="proyecto-grupo">
         <div class="proyecto-header"><h3 class="proyecto-nombre">Abonos</h3></div>
         ${abonosHtml}
@@ -5753,25 +5818,21 @@
           </div>
         </div>
       </div>
-      ` : ''}
+      `) : ''}
 
-      ${htmlMaterialObra(datos.materiales || [])}
-
-      ${versionesPresupuesto.length ? `
+      ${panel('fotos', `
       <div class="proyecto-grupo">
-        <div class="proyecto-header"><h3 class="proyecto-nombre">📄 Presupuesto</h3></div>
-        ${versionesHtml}
-      </div>
-      ` : ''}
-
-      <div class="proyecto-grupo proyecto-grupo-cliente">
-        <div class="proyecto-header"><h3 class="proyecto-nombre">💬 Mensaje al cliente</h3></div>
-        <div class="proy-mensaje-form">
-          <textarea id="textareaMensajeCliente" placeholder="Escribe lo que quieres decirle al cliente por WhatsApp…" rows="3"></textarea>
-          <button type="button" id="btnEnviarMensajeCliente" class="btn-mensaje-cliente">📤 Enviar por WhatsApp</button>
+        <div class="proyecto-header"><h3 class="proyecto-nombre">📷 Fotos de la obra</h3></div>
+        <div class="ficha-fotos-botones">
+          <button type="button" id="btnFichaTomarFoto">📷 Tomar foto</button>
+          <button type="button" id="btnFichaSubirFotos">🖼️ Subir fotos</button>
         </div>
-      </div>
+        ${fotosObraFicha.length
+          ? `<div class="ficha-fotos-grid">${fotosObraFicha.map((f, i) => `<div class="obra-thumb" data-i="${i}"><img src="${escapeHtml(f.url)}" loading="lazy" alt="Foto de obra"></div>`).join('')}</div>`
+          : '<p class="pendientes-vacio" style="padding:0 16px 14px;">Aún no hay fotos de esta obra.</p>'}
+      </div>`)}
 
+      ${panel('notas', `
       <div class="proyecto-grupo proyecto-grupo-interna">
         <div class="proyecto-header"><h3 class="proyecto-nombre">🗒️ Nota interna</h3></div>
         <div class="proy-mensaje-form">
@@ -5789,8 +5850,46 @@
           ${FILTROS_HISTORIAL.filter(f => puedeVerFinanzas || f.clave !== 'dinero').map(f => `<button type="button" class="hist-filtro${f.clave === 'todo' ? ' activo' : ''}" data-filtro="${f.clave}">${f.label}</button>`).join('')}
         </div>
         <div id="histLista">${htmlListaHistorial(eventosHistorial, 'todo')}</div>
+      </div>`)}
+
+      ${panel('cliente', `
+      <div class="proyecto-grupo proyecto-grupo-cliente">
+        <div class="proyecto-header"><h3 class="proyecto-nombre">💬 Mensaje al cliente</h3></div>
+        <div class="proy-mensaje-form">
+          <textarea id="textareaMensajeCliente" placeholder="Escribe lo que quieres decirle al cliente por WhatsApp…" rows="3"></textarea>
+          <button type="button" id="btnEnviarMensajeCliente" class="btn-mensaje-cliente">📤 Enviar por WhatsApp</button>
+        </div>
       </div>
+
+      ${versionesPresupuesto.length ? `
+      <div class="proyecto-grupo">
+        <div class="proyecto-header"><h3 class="proyecto-nombre">📄 Presupuesto</h3></div>
+        ${versionesHtml}
+      </div>
+      ` : ''}`)}
     `;
+
+    // Pestañas: se recuerda la última abierta.
+    const tabsEl = contenedor.querySelector('#fichaTabs');
+    const cabecera = document.querySelector('header');
+    if(tabsEl && cabecera) tabsEl.style.top = cabecera.offsetHeight + 'px';
+    const irPestana = (id)=>{
+      contenedor.querySelectorAll('.ficha-tab').forEach(b => b.classList.toggle('activa', b.dataset.tab === id));
+      contenedor.querySelectorAll('.ficha-panel').forEach(p => { p.hidden = p.dataset.panel !== id; });
+      try{ localStorage.setItem('fichaObraPestana', id); } catch(err){}
+      const activa = contenedor.querySelector('.ficha-tab.activa');
+      if(activa && activa.scrollIntoView) activa.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if(tabsEl && tabsEl.getBoundingClientRect().top < (cabecera ? cabecera.offsetHeight : 0) + 1){
+        window.scrollTo({ top: tabsEl.offsetTop - (cabecera ? cabecera.offsetHeight : 0), behavior: 'auto' });
+      }
+    };
+    contenedor.querySelectorAll('.ficha-tab').forEach(b => b.addEventListener('click', ()=> irPestana(b.dataset.tab)));
+    contenedor.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', ()=> irPestana(b.dataset.ir)));
+    contenedor.querySelectorAll('.ficha-fotos-grid .obra-thumb').forEach(t => t.addEventListener('click', ()=> abrirFotoAmpliada(fotosObraFicha, parseInt(t.dataset.i))));
+    const btnFichaTomarFoto = contenedor.querySelector('#btnFichaTomarFoto');
+    if(btnFichaTomarFoto) btnFichaTomarFoto.addEventListener('click', ()=>{ proyectoSeleccionadoObra = proyecto.nombre; abrirCamaraObra(); });
+    const btnFichaSubirFotos = contenedor.querySelector('#btnFichaSubirFotos');
+    if(btnFichaSubirFotos) btnFichaSubirFotos.addEventListener('click', ()=>{ proyectoSeleccionadoObra = proyecto.nombre; fotoObraInputArchivo.click(); });
 
     const btnEditarActual = contenedor.querySelector('.proy-historial-editar');
     if(btnEditarActual){
@@ -5817,6 +5916,8 @@
         pendientesPorProyectoCache[proyecto.nombre] = datos.pendientes.length;
         const fila = btn.closest('.proyecto-gasto-linea');
         if(fila) fila.remove();
+        const numPend = contenedor.querySelector('.ficha-tab[data-tab="pendientes"] .ficha-tab-num');
+        if(numPend){ if(datos.pendientes.length) numPend.textContent = datos.pendientes.length; else numPend.remove(); }
         if(datos.pendientes.length === 0){
           const grupoPendientes = document.getElementById('grupoPendientes');
           const btnAnotar = document.getElementById('btnAnotarPendienteFicha');
@@ -7252,6 +7353,12 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     if(subidas > 0){
       await registrarHistorial(proyecto, 'foto', subidas === 1 ? 'Foto de obra añadida' : `${subidas} fotos de obra añadidas`);
       cargarFotosObra();
+      // Si se subieron desde la ficha de esa obra, se actualiza su pestaña de fotos.
+      const vistaFicha = document.getElementById('view-proyecto-detalle');
+      if(vistaFicha && vistaFicha.classList.contains('active') && proyectoDetalleActivo && proyectoDetalleActivo.nombre === proyecto){
+        delete detalleProyectoCache[proyecto];
+        cargarProyectoDetalle(proyectoDetalleActivo);
+      }
     }
     if(fallidas === 0){
       toast(subidas === 1 ? `Foto guardada en "${proyecto}"` : `${subidas} fotos guardadas en "${proyecto}"`);
