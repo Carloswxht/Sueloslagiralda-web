@@ -87,7 +87,7 @@ Las bases comunes están en PLATAFORMA.md (copia de la maestra de Carloswxht/Aut
 - Anotar que `https://sueloslagiralda.es/**` ya está en las Redirect URLs de Supabase (lo añadió Carlos el 29 nov).
 
 ## Dónde lo dejamos (2 dic 2026)
-- **Último publicado:** panel **v2.37** (PR #52 fusionado el 2 dic; v2.33 a v2.37 publicadas). **v2.38 (cámara a tamaño máximo) en PR aparte, esperando el «¿lo fusiono?».** Sin cambios de base.
+- **Último publicado:** panel **v2.37** (PR #52 fusionado el 2 dic; v2.33 a v2.37 publicadas). **v2.38 (cámara a tamaño máximo) publicada (PR #53 fusionado el 2 dic).** Sin cambios de base.
 - **Forma de trabajar (Carlos, 2 dic):** cuando un cambio esté listo, preguntarle «¿lo fusiono?» y, si dice que sí, fusionarlo desde la sesión (`gh api -X PUT …/pulls/N/merge`).
 - **Fotos de obra borrosas (2 dic):** las subidas medían 1080×1440 y salían movidas: en su Samsung la foto de verdad (`takePhoto`) falla sin avisar y se guardaba un solo fotograma del vídeo, en el momento del toque (y el destello salía antes de hacerse). Arreglado en v2.34 (abajo). **Carlos tiene que probar** la cámara del panel y decir qué pone el texto pequeño de arriba («Última: cámara …» o «vídeo …» y «Foto real: motivo»); según eso se ve si la foto de verdad se puede arreglar. Mientras, para fotos para enseñar: cámara del Samsung + «Subir fotos».
 - **Diagnóstico de la cámara (2 dic, capturas de Carlos):** en su Samsung la foto de verdad (`takePhoto`) sí funciona, pero sin pedir tamaño la daba a 1080×2336 (tamaño de pantalla), que recortada a 3:4 quedaba en 1080×1440. La v2.38 le pide el máximo. **Carlos tiene que probar** y decir qué pone ahora el texto de arriba («Vista previa … · máx. …» y, tras la foto, «Foto … (cámara) → guardada …»).
