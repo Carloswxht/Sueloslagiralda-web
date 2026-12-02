@@ -1062,7 +1062,8 @@
   .camara-obra-proyecto{ font-size:0.84rem; opacity:0.9; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .camara-obra-cerrar{ flex-shrink:0; background:rgba(255,255,255,0.15); color:#fff; border:none; border-radius:20px; padding:8px 14px; font-family:'Work Sans',sans-serif; font-size:0.86rem; font-weight:600; cursor:pointer; }
   .camara-obra-visor{ position:relative; flex:1; min-height:0; display:flex; align-items:center; justify-content:center; }
-  .camara-obra-visor video{ width:100%; height:100%; object-fit:contain; background:#000; }
+  .camara-obra-marco{ position:relative; overflow:hidden; background:#000; width:100%; aspect-ratio:3/4; }
+  .camara-obra-marco video{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#000; }
   .camara-obra-flash{ position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; transition:opacity .15s; }
   .camara-obra-flash.on{ opacity:0.7; transition:none; }
   .camara-obra-aviso{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px; text-align:center; color:#fff; font-family:'Work Sans',sans-serif; font-size:0.92rem; line-height:1.45; }
@@ -1078,6 +1079,16 @@
   .camara-obra-girar{ justify-self:start; background:rgba(255,255,255,0.15); color:#fff; border:none; border-radius:50%; width:46px; height:46px; font-size:1.2rem; cursor:pointer; }
   .camara-obra-guardar{ justify-self:end; background:var(--ocre,#C0932E); color:#2A2118; border:none; border-radius:10px; padding:12px 14px; font-family:'Work Sans',sans-serif; font-size:0.88rem; font-weight:700; cursor:pointer; }
   .camara-obra-guardar:disabled{ opacity:0.35; }
+  /* Móvil tumbado: los botones van a la derecha y la vista ocupa todo el alto */
+  @media (orientation: landscape) and (max-height: 560px){
+    .camara-obra{ flex-direction:row; flex-wrap:wrap; }
+    .camara-obra-top{ position:absolute; top:0; left:0; right:120px; z-index:2; padding:8px 14px; background:linear-gradient(rgba(0,0,0,0.55), transparent); }
+    .camara-obra-visor{ flex:1; height:100%; }
+    .camara-obra-miniaturas{ position:absolute; left:0; right:120px; bottom:0; z-index:2; padding:8px 14px calc(env(safe-area-inset-bottom) + 8px); background:linear-gradient(transparent, rgba(0,0,0,0.55)); }
+    .camara-obra-abajo{ width:120px; height:100%; grid-template-columns:1fr; grid-template-rows:1fr auto 1fr; justify-items:center; padding:12px 10px; }
+    .camara-obra-girar{ justify-self:center; align-self:start; }
+    .camara-obra-guardar{ justify-self:center; align-self:end; padding:10px 8px; font-size:0.8rem; }
+  }
   /* ---------- Ficha de proyecto v2.3: datos de la obra, próximo paso, material e historial ---------- */
   .obra-datos{ padding:4px 15px 14px; display:flex; flex-direction:column; gap:8px; font-size:0.84rem; }
   .obra-dato{ display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
@@ -1926,8 +1937,10 @@
     <button type="button" class="camara-obra-cerrar" id="camaraObraCerrar">✕ Cerrar</button>
   </div>
   <div class="camara-obra-visor">
-    <video id="camaraObraVideo" autoplay playsinline muted></video>
-    <div class="camara-obra-flash" id="camaraObraFlash"></div>
+    <div class="camara-obra-marco" id="camaraObraMarco">
+      <video id="camaraObraVideo" autoplay playsinline muted></video>
+      <div class="camara-obra-flash" id="camaraObraFlash"></div>
+    </div>
     <div class="camara-obra-aviso oculto" id="camaraObraAviso">
       <p id="camaraObraAvisoTexto">Abriendo la cámara…</p>
       <button type="button" id="camaraObraReintentar" class="oculto">🔄 Intentar otra vez</button>
@@ -2111,7 +2124,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.18 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.19 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -7282,11 +7295,12 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     try{
       camaraObraStream = await navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: { facingMode: { ideal: camaraObraTrasera ? 'environment' : 'user' }, width: { ideal: 4096 }, height: { ideal: 3072 } }
+        video: { facingMode: { ideal: camaraObraTrasera ? 'environment' : 'user' }, width: { ideal: 4096 }, height: { ideal: 3072 }, aspectRatio: { ideal: 4 / 3 } }
       });
       if(!camaraObra.classList.contains('active')){ pararCamaraObra(); return; }
       camaraObraVideo.srcObject = camaraObraStream;
       await camaraObraVideo.play().catch(()=>{});
+      ajustarMarcoCamaraObra();
       camaraObraAviso('');
       document.getElementById('camaraObraDisparar').disabled = false;
     } catch(err){
@@ -7319,6 +7333,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     pintarMiniaturasCamaraObra();
     document.getElementById('camaraObraProyecto').textContent = '📷 ' + camaraObraProyecto;
     camaraObra.classList.add('active');
+    ajustarMarcoCamaraObra();
     encenderCamaraObra();
   }
   function cerrarCamaraObra(){
@@ -7348,13 +7363,9 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     if(!track || typeof window.ImageCapture !== 'function') return null;
     try{
       const ic = new ImageCapture(track);
-      let ajustes = {};
-      try{
-        const cap = await ic.getPhotoCapabilities();
-        if(cap && cap.imageWidth && cap.imageWidth.max) ajustes = { imageWidth: cap.imageWidth.max, imageHeight: cap.imageHeight.max };
-      } catch(e){}
+      // Sin forzar ancho y alto: así la cámara usa su formato normal (4:3) y no uno cuadrado.
       const blob = await Promise.race([
-        ic.takePhoto(ajustes),
+        ic.takePhoto(),
         new Promise((_, rej) => setTimeout(()=> rej(new Error('tiempo')), 8000))
       ]);
       return blob && blob.size ? blob : null;
@@ -7367,6 +7378,55 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       const img = new Image();
       img.onload = ()=>{ URL.revokeObjectURL(url); res({ w: img.naturalWidth, h: img.naturalHeight }); };
       img.onerror = ()=>{ URL.revokeObjectURL(url); res(null); };
+      img.src = url;
+    });
+  }
+  // v2.19: formato 4:3 como la cámara normal (3:4 con el móvil de pie, 4:3 tumbado).
+  // Lo que se ve en el recuadro es lo que queda en la foto.
+  function camaraObraVertical(){
+    const w = camaraObraVideo.videoWidth, h = camaraObraVideo.videoHeight;
+    return (w && h) ? h > w : window.innerHeight > window.innerWidth;
+  }
+  function ajustarMarcoCamaraObra(){
+    const marco = document.getElementById('camaraObraMarco');
+    const visor = marco.parentElement;
+    const a = camaraObraVertical() ? 3 / 4 : 4 / 3;
+    const W = visor.clientWidth, H = visor.clientHeight;
+    if(!W || !H) return;
+    let ancho = W, alto = W / a;
+    if(alto > H){ alto = H; ancho = H * a; }
+    marco.style.aspectRatio = 'auto';
+    marco.style.width = Math.floor(ancho) + 'px';
+    marco.style.height = Math.floor(alto) + 'px';
+  }
+  camaraObraVideo.addEventListener('resize', ajustarMarcoCamaraObra);
+  camaraObraVideo.addEventListener('loadedmetadata', ajustarMarcoCamaraObra);
+  window.addEventListener('resize', ()=>{ if(camaraObra.classList.contains('active')) ajustarMarcoCamaraObra(); });
+  // Endereza (si hace falta), recorta al centro con el formato pedido y reduce a CALIDAD_FOTO_OBRA, en una sola pasada.
+  function prepararFotoCamaraObra(blob, rotar, aspecto){
+    return new Promise((resolve, reject)=>{
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = ()=>{
+        try{
+          const girar = rotar === 90 || rotar === -90;
+          const W0 = img.naturalWidth, H0 = img.naturalHeight;
+          const W = girar ? H0 : W0, H = girar ? W0 : H0;   // medidas ya enderezadas
+          let cw = W, ch = H;
+          if(W / H > aspecto) cw = Math.round(H * aspecto); else ch = Math.round(W / aspecto);
+          const escala = Math.min(1, CALIDAD_FOTO_OBRA.max / Math.max(cw, ch));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(cw * escala); canvas.height = Math.round(ch * escala);
+          const ctx = canvas.getContext('2d');
+          ctx.scale(escala, escala);
+          ctx.translate(cw / 2, ch / 2);              // centro del recorte
+          if(girar) ctx.rotate(rotar * Math.PI / 180);
+          ctx.drawImage(img, -W0 / 2, -H0 / 2, W0, H0);
+          URL.revokeObjectURL(url);
+          canvas.toBlob(b => b ? resolve(b) : reject(new Error('foto')), 'image/jpeg', CALIDAD_FOTO_OBRA.calidad);
+        } catch(err){ URL.revokeObjectURL(url); reject(err); }
+      };
+      img.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error('foto')); };
       img.src = url;
     });
   }
@@ -7391,7 +7451,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       }
       if(!original){ original = await fotoDelVideo(); rotar = 0; }
       if(!original) return;
-      const blob = await reducirFoto(original, Object.assign({ rotar }, CALIDAD_FOTO_OBRA));
+      const blob = await prepararFotoCamaraObra(original, rotar, vertical ? 3 / 4 : 4 / 3);
       camaraObraFotos.push({ blob, url: URL.createObjectURL(blob) });
       pintarMiniaturasCamaraObra();
     } catch(err){
