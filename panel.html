@@ -1154,6 +1154,9 @@
   .obra-hero-eyebrow{ font-family:'IBM Plex Mono',monospace; font-size:0.66rem; letter-spacing:0.12em; text-transform:uppercase; color:var(--ocre,#C0932E); }
   .obra-hero-estado{ flex-shrink:0; font-family:'IBM Plex Mono',monospace; font-size:0.66rem; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; padding:4px 9px; border-radius:20px; }
   .obra-hero-titulo{ font-family:'Fraunces',serif; font-weight:600; font-size:1.32rem; line-height:1.2; color:#F4EFE4; margin:6px 0 8px; }
+  .obra-hero-direccion{ display:block; font-family:'Work Sans',sans-serif; font-size:0.88rem; font-weight:500; color:#F4EFE4; text-decoration:none; margin:-2px 0 8px; }
+  a.obra-hero-direccion{ text-decoration:underline; text-decoration-color:rgba(244,239,228,0.35); text-underline-offset:3px; }
+  .obra-hero-sindir{ color:rgba(244,239,228,0.7); font-weight:400; }
   .obra-hero-meta{ display:flex; flex-wrap:wrap; gap:4px 12px; font-family:'Work Sans',sans-serif; font-size:0.8rem; color:rgba(244,239,228,0.78); }
   .obra-hero-meta span{ white-space:nowrap; }
   .obra-hero-acciones{ display:grid; grid-template-columns:repeat(4, 1fr); border-bottom:1px solid var(--line); }
@@ -5743,8 +5746,11 @@
     const mapa = enlaceMapa((proyecto.direccion || '').trim());
     const instaladores = nombresInstaladores(proyecto.instaladores_ids);
     const fechas = textoFechasObra(proyecto);
+    // Título: el cliente; debajo, la dirección (se toca para el mapa). Si faltan, el nombre de la obra.
+    const direccionObra = (proyecto.direccion || '').trim();
+    const clienteObra = (proyecto.cliente || '').trim();
+    const titulo = clienteObra || proyecto.nombre;
     const meta = [
-      proyecto.cliente ? '👤 ' + escapeHtml(proyecto.cliente) : '',
       escapeHtml(proyecto.tipo_suelo || '') + (proyecto.metros_cuadrados ? ' · ' + proyecto.metros_cuadrados + ' m²' : ''),
       instaladores ? '👷 ' + escapeHtml(instaladores) : '',
       fechas ? '📅 ' + escapeHtml(fechas) : ''
@@ -5759,7 +5765,10 @@
             <span class="obra-hero-eyebrow">Obra${proyecto.id ? ' · nº ' + proyecto.id : ''}</span>
             <span class="obra-hero-estado" style="${estiloEstadoProyecto(proyecto.estado)}">${escapeHtml(ESTADO_PROYECTO_LABEL[proyecto.estado] || proyecto.estado || '')}</span>
           </div>
-          <div class="obra-hero-titulo">${escapeHtml(proyecto.nombre)}</div>
+          <div class="obra-hero-titulo">${escapeHtml(titulo)}</div>
+          ${direccionObra
+            ? (mapa ? `<a class="obra-hero-direccion" href="${mapa}" target="_blank" rel="noopener">📍 ${escapeHtml(direccionObra)}</a>` : `<div class="obra-hero-direccion">📍 ${escapeHtml(direccionObra)}</div>`)
+            : (clienteObra ? `<div class="obra-hero-direccion obra-hero-sindir">${escapeHtml(proyecto.nombre)}</div>` : '')}
           <div class="obra-hero-meta">${meta.map(t => `<span>${t}</span>`).join('')}</div>
         </div>
         <div class="obra-hero-acciones">
