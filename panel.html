@@ -1322,12 +1322,15 @@
   .obra-hero-eyebrow{ font-family:'IBM Plex Mono',monospace; font-size:0.66rem; letter-spacing:0.12em; text-transform:uppercase; color:var(--ocre,#C0932E); }
   .obra-hero-estado{ flex-shrink:0; font-family:'IBM Plex Mono',monospace; font-size:0.66rem; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; padding:4px 9px; border-radius:20px; }
   .obra-hero-titulo{ font-family:'Fraunces',serif; font-weight:600; font-size:1.32rem; line-height:1.2; color:#F4EFE4; margin:6px 0 8px; }
+  .obra-hero-titulo-btn{ display:block; background:none; border:none; padding:0; text-align:left; cursor:pointer; }
+  .obra-hero-titulo-btn:active{ opacity:0.75; }
+  .obra-hero-titulo-flecha{ color:var(--ocre); font-family:'Work Sans',sans-serif; font-weight:400; }
   .obra-hero-direccion{ display:block; font-family:'Work Sans',sans-serif; font-size:0.88rem; font-weight:500; color:#F4EFE4; text-decoration:none; margin:-2px 0 8px; }
   a.obra-hero-direccion{ text-decoration:underline; text-decoration-color:rgba(244,239,228,0.35); text-underline-offset:3px; }
   .obra-hero-sindir{ color:rgba(244,239,228,0.7); font-weight:400; }
   .obra-hero-meta{ display:flex; flex-wrap:wrap; gap:4px 12px; font-family:'Work Sans',sans-serif; font-size:0.8rem; color:rgba(244,239,228,0.78); }
   .obra-hero-meta span{ white-space:nowrap; }
-  .obra-hero-acciones{ display:grid; grid-template-columns:repeat(4, 1fr); border-bottom:1px solid var(--line); }
+  .obra-hero-acciones{ display:grid; grid-template-columns:repeat(2, 1fr); border-bottom:1px solid var(--line); }
   .obra-hero-accion{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:11px 2px 10px; background:none; border:none; border-right:1px solid var(--line); font-family:'Work Sans',sans-serif; font-size:0.72rem; font-weight:600; color:var(--walnut); text-decoration:none; cursor:pointer; }
   .obra-hero-accion:last-child{ border-right:none; }
   .obra-hero-accion .ico{ font-size:1.15rem; line-height:1; }
@@ -2480,7 +2483,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.41 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.42 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -7026,7 +7029,9 @@
             <span class="obra-hero-eyebrow">Obra${proyecto.id ? ' · nº ' + proyecto.id : ''}</span>
             <span class="obra-hero-estado" style="${estiloEstadoProyecto(proyecto.estado)}">${escapeHtml(ESTADO_PROYECTO_LABEL[proyecto.estado] || proyecto.estado || '')}</span>
           </div>
-          <div class="obra-hero-titulo">${escapeHtml(titulo)}</div>
+          ${puedeCliente
+            ? `<button type="button" class="obra-hero-titulo obra-hero-titulo-btn" id="btnHeroCliente" aria-label="Ver ficha del cliente">${escapeHtml(titulo)} <span class="obra-hero-titulo-flecha">›</span></button>`
+            : `<div class="obra-hero-titulo">${escapeHtml(titulo)}</div>`}
           ${direccionObra
             ? (mapa ? `<a class="obra-hero-direccion" href="${mapa}" target="_blank" rel="noopener">📍 ${escapeHtml(direccionObra)}</a>` : `<div class="obra-hero-direccion">📍 ${escapeHtml(direccionObra)}</div>`)
             : (clienteObra ? `<div class="obra-hero-direccion obra-hero-sindir">${escapeHtml(proyecto.nombre)}</div>` : '')}
@@ -7035,8 +7040,6 @@
         <div class="obra-hero-acciones">
           <a class="obra-hero-accion${numero ? '' : ' inactivo'}" href="${numero ? 'tel:+' + numero : '#'}"><span class="ico">📞</span>Llamar</a>
           <a class="obra-hero-accion${numero ? '' : ' inactivo'}" href="${numero ? 'https://wa.me/' + numero : '#'}" target="_blank" rel="noopener"><span class="ico">💬</span>WhatsApp</a>
-          <a class="obra-hero-accion${mapa ? '' : ' inactivo'}" href="${mapa || '#'}" target="_blank" rel="noopener"><span class="ico">📍</span>Cómo llegar</a>
-          <button type="button" class="obra-hero-accion${puedeCliente ? '' : ' inactivo'}" id="btnHeroCliente"><span class="ico">🗂️</span>Cliente</button>
         </div>
         ${cobrado != null ? `
         <button type="button" class="obra-hero-paso" data-ir="obra">
