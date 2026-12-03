@@ -1350,6 +1350,11 @@
   .obra-hero-barra span{ display:block; height:100%; background:#2C6B3F; border-radius:4px; }
   .tarea-fila{ display:flex; align-items:center; gap:10px; padding:10px 16px 11px; border-top:1px solid var(--line); background:var(--card,#FBF8F1); transition:opacity .25s, transform .25s; }
   .tarea-fila[hidden]{ display:none; }
+  .obra-grupo .tarea-fila{ background:transparent; }
+  .tarea-cuerpo-col{ flex-direction:column; align-items:flex-start; gap:2px; }
+  .tarea-cuerpo-col .tarea-texto{ white-space:normal; font-size:0.86rem; }
+  .tarea-cuerpo-col .paso-fecha{ font-family:'IBM Plex Mono',monospace; font-size:0.64rem; letter-spacing:0.04em; }
+  .obra-nombre-btn{ background:none; border:none; padding:0; text-align:left; cursor:pointer; color:inherit; }
   .tarea-fila.saliendo{ opacity:0; transform:translateX(30px); }
   .tarea-check{ flex-shrink:0; width:30px; height:30px; border-radius:50%; border:1.5px solid #4C7A4C; background:none; color:#4C7A4C; font-size:0.85rem; font-weight:700; cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; }
   .tarea-check:active, .tarea-fila.saliendo .tarea-check{ background:#4C7A4C; color:#fff; }
@@ -2188,7 +2193,7 @@
   <div class="presu-wrap">
     <div class="presu-header">
       <h2>Pendientes de obra</h2>
-      <p>Todo lo que falta resolver, en todos los proyectos.</p>
+      <p>Próximos pasos y todo lo que falta resolver, en todos los proyectos.</p>
     </div>
     <div id="pendientesListaGeneral">
       <div class="loading">Cargando…</div>
@@ -2502,7 +2507,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.46 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.47 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -5905,63 +5910,110 @@
     }
   }
 
+  // v2.47: por obra, el próximo paso y los pendientes, cada uno con su ✓ verde (como en la ficha)
   async function cargarPendientesGeneral(){
     const listaEl = document.getElementById('pendientesListaGeneral');
     listaEl.innerHTML = '<div class="loading">Cargando…</div>';
+    const VACIO = '<div class="empty"><h3>Sin pendientes</h3><p>No hay pasos ni pendientes en ningún proyecto ahora mismo.</p></div>';
     try{
-      const res = await dbFetch('/rest/v1/pendientes?resuelto=eq.false&select=*&order=created_at.desc', {
-        headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
-      });
+      const [res, proyectos] = await Promise.all([
+        dbFetch('/rest/v1/pendientes?resuelto=eq.false&select=*&order=created_at.desc', {
+          headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+        }),
+        db.listar('proyectos', {}).catch(()=> [])
+      ]);
       if(!res.ok) throw new Error();
       const todos = await res.json();
-      if(todos.length === 0){
-        listaEl.innerHTML = '<div class="empty"><h3>Sin pendientes</h3><p>No hay nada pendiente en ningún proyecto ahora mismo.</p></div>';
-        return;
-      }
-      const grupos = {};
-      const orden = [];
-      todos.forEach(pe=>{
-        const key = pe.proyecto || '(sin proyecto)';
-        if(!grupos[key]){ grupos[key] = []; orden.push(key); }
-        grupos[key].push(pe);
+      const puedePlan = tienePermiso('cambiar_estado_proyecto') || tienePermiso('editar_presupuesto');
+      const activos = (proyectos || []).filter(p => !['finalizado','cancelado','rechazado'].includes(p.estado));
+      const grupos = new Map();
+      const grupoDe = (clave, nombre, proyecto) => {
+        if(!grupos.has(clave)) grupos.set(clave, { nombre, proyecto: proyecto || null, pendientes: [] });
+        const g = grupos.get(clave);
+        if(proyecto && !g.proyecto) g.proyecto = proyecto;
+        return g;
+      };
+      activos.filter(p => p.proximo_paso && p.proximo_paso.trim()).forEach(p => grupoDe('id' + p.id, p.nombre, p));
+      todos.forEach(pe => {
+        const proyecto = (proyectos || []).find(p => pe.proyecto_id != null ? p.id === pe.proyecto_id : p.nombre === pe.proyecto);
+        const clave = proyecto ? 'id' + proyecto.id : 'n' + (pe.proyecto || '');
+        grupoDe(clave, proyecto ? proyecto.nombre : (pe.proyecto || '(sin proyecto)'), proyecto).pendientes.push(pe);
       });
-      listaEl.innerHTML = orden.map(nombreProyecto=>{
-        const items = grupos[nombreProyecto];
-        const filas = items.map(pe => `
-          <div class="proyecto-gasto-linea">
-            <span class="proyecto-gasto-nombre">${escapeHtml(pe.categoria)}${pe.nota ? ' — ' + escapeHtml(pe.nota) : ''}</span>
-            <span class="proyecto-gasto-derecha">
-              <span class="proyecto-gasto-fecha">${pe.created_at ? new Date(pe.created_at).toLocaleDateString('es-ES', {day:'numeric', month:'short'}) : ''}</span>
-              <button type="button" class="proy-pendiente-resolver" data-id="${pe.id}" data-proyecto="${escapeHtml(nombreProyecto)}" aria-label="Marcar como resuelto">✓</button>
-            </span>
-          </div>
-        `).join('');
+      if(!grupos.size){ listaEl.innerHTML = VACIO; return; }
+      const conPaso = g => !!(g.proyecto && g.proyecto.proximo_paso && g.proyecto.proximo_paso.trim() && !['finalizado','cancelado','rechazado'].includes(g.proyecto.estado));
+      const orden = [...grupos.entries()].sort((x, y) => {
+        const fx = conPaso(x[1]) ? (x[1].proyecto.proximo_paso_fecha || '9999') : '99999';
+        const fy = conPaso(y[1]) ? (y[1].proyecto.proximo_paso_fecha || '9999') : '99999';
+        return fx < fy ? -1 : fx > fy ? 1 : 0;
+      });
+      listaEl.innerHTML = orden.map(([clave, g]) => {
+        const p = g.proyecto;
+        const filaPaso = conPaso(g) ? `
+          <div class="tarea-fila" data-fila="paso-${p.id}">
+            <span class="tarea-cuerpo tarea-cuerpo-col"><span class="tarea-label">Próximo paso · <span class="paso-fecha ${estadoFechaPaso(p.proximo_paso_fecha)}">${escapeHtml(textoFechaPaso(p.proximo_paso_fecha))}</span></span><span class="tarea-texto">${escapeHtml(p.proximo_paso)}</span></span>
+            ${puedePlan ? `<button type="button" class="tarea-check" data-paso="${p.id}" aria-label="Marcar el próximo paso como hecho">✓</button>` : ''}
+          </div>` : '';
+        const filasPend = g.pendientes.map(pe => `
+          <div class="tarea-fila" data-fila="pend-${pe.id}">
+            <span class="tarea-cuerpo"><span class="tarea-label">Pendiente</span><span class="tarea-texto">${escapeHtml(pe.nota || pe.categoria)}</span></span>
+            <button type="button" class="tarea-check" data-pend="${pe.id}" data-proyecto="${escapeHtml(g.nombre)}" aria-label="Marcar como resuelto">✓</button>
+          </div>`).join('');
+        const cuenta = (conPaso(g) ? 1 : 0) + g.pendientes.length;
         return `
-          <div class="obra-grupo">
+          <div class="obra-grupo" data-grupo="${escapeHtml(clave)}">
             <div class="obra-header">
-              <h3 class="obra-nombre">${nombreProyecto}</h3>
-              <span class="obra-count">${items.length} pendiente${items.length === 1 ? '' : 's'}</span>
+              ${p ? `<button type="button" class="obra-nombre obra-nombre-btn" data-abrir="${p.id}">${escapeHtml(g.nombre)} ›</button>` : `<h3 class="obra-nombre">${escapeHtml(g.nombre)}</h3>`}
+              <span class="obra-count">${cuenta}</span>
             </div>
-            ${filas}
-          </div>
-        `;
+            ${filaPaso}${filasPend}
+          </div>`;
       }).join('');
 
-      listaEl.querySelectorAll('.proy-pendiente-resolver').forEach(btn=>{
-        btn.addEventListener('click', async ()=>{
-          const id = parseInt(btn.dataset.id);
-          const nombreProyecto = btn.dataset.proyecto;
-          await marcarPendienteResuelto(id, nombreProyecto);
-          pendientesPorProyectoCache[nombreProyecto] = Math.max(0, (pendientesPorProyectoCache[nombreProyecto] || 1) - 1);
-          const fila = btn.closest('.proyecto-gasto-linea');
-          if(fila) fila.remove();
-          const grupo = btn.closest('.obra-grupo');
-          if(grupo && !grupo.querySelector('.proyecto-gasto-linea')) grupo.remove();
-          if(!listaEl.querySelector('.obra-grupo')){
-            listaEl.innerHTML = '<div class="empty"><h3>Sin pendientes</h3><p>No hay nada pendiente en ningún proyecto ahora mismo.</p></div>';
+      const quitarFila = (fila) => {
+        const grupo = fila.closest('.obra-grupo');
+        fila.classList.add('saliendo');
+        setTimeout(() => {
+          fila.remove();
+          if(grupo){
+            const quedan = grupo.querySelectorAll('.tarea-fila').length;
+            const num = grupo.querySelector('.obra-count');
+            if(num) num.textContent = quedan;
+            if(!quedan) grupo.remove();
           }
-        });
-      });
+          if(!listaEl.querySelector('.obra-grupo')) listaEl.innerHTML = VACIO;
+        }, 250);
+      };
+      listaEl.querySelectorAll('[data-abrir]').forEach(btn => btn.addEventListener('click', () => {
+        const p = (proyectos || []).find(x => String(x.id) === btn.dataset.abrir);
+        if(p) abrirProyectoDetalle(p);
+      }));
+      listaEl.querySelectorAll('.tarea-check[data-pend]').forEach(btn => btn.addEventListener('click', async () => {
+        const fila = btn.closest('.tarea-fila');
+        if(fila.classList.contains('saliendo')) return;
+        quitarFila(fila);
+        const nombreProyecto = btn.dataset.proyecto;
+        await marcarPendienteResuelto(parseInt(btn.dataset.pend), nombreProyecto);
+        pendientesPorProyectoCache[nombreProyecto] = Math.max(0, (pendientesPorProyectoCache[nombreProyecto] || 1) - 1);
+      }));
+      listaEl.querySelectorAll('.tarea-check[data-paso]').forEach(btn => btn.addEventListener('click', async () => {
+        const fila = btn.closest('.tarea-fila');
+        if(fila.classList.contains('saliendo')) return;
+        const p = (proyectos || []).find(x => String(x.id) === btn.dataset.paso);
+        if(!p) return;
+        const texto = p.proximo_paso;
+        quitarFila(fila);
+        try{
+          const filas = await db.actualizar('proyectos', { id: p.id }, { proximo_paso: null, proximo_paso_fecha: null });
+          if(!filas || !filas.length) throw errorDeBase('SIN_PERMISO');
+          Object.assign(p, { proximo_paso: null, proximo_paso_fecha: null });
+          delete detalleProyectoCache[p.nombre];
+          await registrarHistorial(p, 'paso_hecho', 'Hecho: ' + texto, { proyecto_id: p.id });
+          toast('¡Hecho! Queda apuntado en el historial.');
+        } catch(err){
+          toast(mensajeErrorObra(err, 'No se pudo guardar. Inténtalo de nuevo.'));
+          cargarPendientesGeneral();
+        }
+      }));
     } catch(err){
       listaEl.innerHTML = '<div class="empty"><h3>No se pudo conectar</h3><p>Revisa tu conexión e inténtalo de nuevo.</p></div>';
     }
@@ -6350,7 +6402,10 @@
 
       // Pendientes de obra
       const obrasConPendientes = new Set(pendientesAbiertos.map(pe => pe.proyecto_id != null ? 'id' + pe.proyecto_id : 'n' + (pe.proyecto || '')));
-      pintarTarjetaInicio('pendientes', { numero: pendientesAbiertos.length,
+      // v2.47: los próximos pasos de las obras activas cuentan también
+      const obrasConPaso = activos.filter(p => p.proximo_paso && p.proximo_paso.trim());
+      obrasConPaso.forEach(p => obrasConPendientes.add('id' + p.id));
+      pintarTarjetaInicio('pendientes', { numero: pendientesAbiertos.length + obrasConPaso.length,
         texto: pendientesAbiertos.length ? 'En ' + plural(obrasConPendientes.size, 'obra', 'obras') : 'Nada pendiente' });
 
       // Proyectos
