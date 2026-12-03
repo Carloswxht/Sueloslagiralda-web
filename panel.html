@@ -953,6 +953,24 @@
   }
 
   .fin-resumen{ display:flex; gap:10px; padding:0 18px 16px; }
+  /* Cobros pendientes (v2.50) */
+  .cobros-wrap{ padding:0 18px 18px; }
+  .cobros-titulo{ font-family:'Work Sans',sans-serif; font-size:0.8rem; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--walnut-soft); margin:4px 0 8px; }
+  .cobros-total{ background:var(--walnut); color:var(--stone-light, #F4EEE4); border-radius:14px; padding:14px 16px; margin-bottom:12px; font-family:'Work Sans',sans-serif; font-size:0.9rem; }
+  .cobros-total strong{ display:block; font-family:'IBM Plex Mono',monospace; font-size:1.5rem; color:var(--ocre); margin-top:2px; }
+  .cobros-todo{ background:#DCEEDD; color:#2C6B3F; border-radius:12px; padding:14px; text-align:center; font-family:'Work Sans',sans-serif; font-weight:600; font-size:0.9rem; }
+  .cobro-card{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:13px 14px; margin-bottom:10px; }
+  .cobro-nombre{ display:block; width:100%; text-align:left; background:none; border:none; padding:0; cursor:pointer; font-family:'Work Sans',sans-serif; font-size:0.98rem; font-weight:700; color:var(--walnut); }
+  .cobro-nombre .flecha{ color:var(--ocre); }
+  .cobro-obra{ font-family:'Work Sans',sans-serif; font-size:0.78rem; color:var(--walnut-soft); margin-top:2px; }
+  .cobro-lineas{ margin:10px -14px 8px; border-top:1px solid var(--line); }
+  .cobro-lineas .proyecto-gasto-linea{ padding-left:14px; padding-right:14px; }
+  .cobro-desde{ font-family:'Work Sans',sans-serif; font-size:0.78rem; color:var(--walnut-soft); }
+  .cobro-desde.tarde{ color:var(--red); font-weight:600; }
+  .cobro-recordado{ font-family:'Work Sans',sans-serif; font-size:0.76rem; color:#2C6B3F; margin-top:2px; }
+  .cobro-acciones{ display:flex; gap:8px; margin-top:10px; }
+  .cobro-acciones .pd-link{ margin:0; flex:1; justify-content:center; text-decoration:none; }
+  .cobro-acciones .inactivo{ opacity:0.45; pointer-events:none; }
   .fin-resumen-item{
     flex:1; background:var(--card); border:1px solid var(--line); border-radius:12px;
     padding:12px 10px; display:flex; flex-direction:column; gap:3px; text-align:center;
@@ -1826,6 +1844,8 @@
     <button type="button" class="pd-link" id="btnFactGasto" style="margin:0; flex:1; justify-content:center; background:#F5DBD8; border-color:#E9B9B2; color:var(--red);">➖ Registrar gasto</button>
   </div>
 
+  <div id="cobrosPendientes"></div>
+
   <div class="presu-wrap" style="padding-top:0;">
     <button type="button" class="presu-btn-generar" id="btnVerInformes">📊 Ver informes</button>
   </div>
@@ -2484,7 +2504,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.49 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.50 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -3849,6 +3869,7 @@
     if(nombre === 'leads') cargarLeads(); // siempre: así salen los leads que han entrado mientras el panel estaba abierto
     if(nombre === 'informes' && typeof gastosCargados !== 'undefined' && !gastosCargados) cargarGastos();
     if(nombre === 'informes' && typeof cargarMovimientos === 'function') cargarMovimientos();
+    if(nombre === 'facturacion' && typeof cargarCobrosPendientes === 'function') cargarCobrosPendientes();
     if(nombre === 'fotos'){
       if(typeof fotosObraCargadas !== 'undefined' && !fotosObraCargadas) cargarFotosObra();
       else if(typeof renderFotosObra === 'function') renderFotosObra();
@@ -6056,7 +6077,7 @@
     return `hace ${meses} meses`;
   }
 
-  const HISTORIAL_ICONO = { creado: '🆕', edicion: '✏️', pdf_enviado: '📤', mensaje_enviado: '💬', cambio_estado: '🔀', nota: '🗒️', foto: '📷', ingreso: '💰', gasto: '🧾', gasto_borrado: '🗑️', foto_borrada: '🗑️', instalador_asignado: '👷', proximo_paso: '⏭️', paso_hecho: '✅', material: '📦', fechas: '📅', direccion: '📍', pendiente: '📝', pendiente_resuelto: '✔️' };
+  const HISTORIAL_ICONO = { creado: '🆕', edicion: '✏️', pdf_enviado: '📤', mensaje_enviado: '💬', cambio_estado: '🔀', nota: '🗒️', foto: '📷', ingreso: '💰', gasto: '🧾', gasto_borrado: '🗑️', foto_borrada: '🗑️', instalador_asignado: '👷', proximo_paso: '⏭️', paso_hecho: '✅', material: '📦', fechas: '📅', direccion: '📍', pendiente: '📝', pendiente_resuelto: '✔️', recordatorio_pago: '🔔' };
 
   const HISTORIAL_ICONO_LEAD = { 'Presupuesto': '📋', 'Presupuestador': '🧮', 'Visita técnica': '🏠', 'Simulador': '📷', 'Manual': '✏️' };
 
@@ -7505,7 +7526,7 @@
     { nombre: 'Clavos / puntas', unidad: 'cajas' },
     { nombre: 'Tornillos y tacos', unidad: 'cajas' }
   ];
-  const TIPOS_HISTORIAL_DINERO = ['ingreso', 'gasto', 'gasto_borrado', 'edicion'];
+  const TIPOS_HISTORIAL_DINERO = ['ingreso', 'gasto', 'gasto_borrado', 'edicion', 'recordatorio_pago'];
 
   // Fechas de obra: se guardan como 'AAAA-MM-DD' y se comparan como texto, en la hora de aquí.
   function hoyISO(){
@@ -7936,6 +7957,104 @@
     renderDinero();
   }
   document.getElementById('btnFactIngreso').addEventListener('click', ()=> abrirDinero('ingreso'));
+
+  /* ---------- COBROS PENDIENTES (v2.50, en Finanzas) ---------- */
+  // Días entre una fecha (AAAA-MM-DD o fecha completa) y hoy, contando días de calendario.
+  function diasDesdeFecha(valor){
+    if(!valor) return null;
+    const d = String(valor).length === 10 ? new Date(valor + 'T00:00:00') : new Date(valor);
+    if(isNaN(d)) return null;
+    const a = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const h = new Date(); const b = new Date(h.getFullYear(), h.getMonth(), h.getDate());
+    return Math.round((b - a) / 86400000);
+  }
+  function textoHaceDias(n){ return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : 'hace ' + n + ' días'; }
+  function importeMensaje(n){ return Math.abs(n - Math.round(n)) < 0.005 ? eurosRedondo(n) : euros(n); }
+  function textoRecordatorioPago(p, falta){
+    const responsable = (ajustesConfig && ajustesConfig.responsable) || '';
+    const negocio = (ajustesConfig && ajustesConfig.negocio_nombre) || 'Suelos La Giralda';
+    const nombre = (p.cliente || '').trim();
+    const donde = (p.direccion || '').trim();
+    return `Hola${nombre ? ' ' + nombre : ''}, ${responsable ? `soy ${responsable} de ${negocio}` : `te escribo de ${negocio}`}. `
+      + `Te recuerdo que queda pendiente el pago de ${importeMensaje(falta)} de la obra${donde ? ' de ' + donde : ''}. `
+      + 'Cuando puedas, me dices. ¡Muchas gracias!';
+  }
+
+  async function cargarCobrosPendientes(){
+    const el = document.getElementById('cobrosPendientes');
+    if(!el) return;
+    const puede = (perfilActual && perfilActual.es_dueno) || tienePermiso('ver_finanzas');
+    if(!puede){ el.innerHTML = ''; return; }
+    el.innerHTML = '<div class="cobros-wrap"><div class="loading">Cargando cobros pendientes…</div></div>';
+    let proyectos, abonos, recordatorios;
+    try{
+      [proyectos, abonos, recordatorios] = await Promise.all([
+        fetchProyectos(),
+        db.listar('abonos', {}, 'fecha.desc'),
+        db.listar('proyecto_historial', { tipo: 'recordatorio_pago' }, 'created_at.desc').catch(() => [])
+      ]);
+    } catch(err){
+      el.innerHTML = '<div class="cobros-wrap"><div class="empty"><h3>No se pudieron cargar los cobros</h3><p>Revisa tu conexión.</p></div></div>';
+      return;
+    }
+    const deLaObra = (fila, p) => fila.proyecto_id != null ? String(fila.proyecto_id) === String(p.id) : fila.proyecto === p.nombre;
+    const deudas = proyectos.filter(p => ESTADOS_QUE_CUENTAN_INGRESO.includes(p.estado)).map(p => {
+      const suyos = abonos.filter(a => deLaObra(a, p));
+      const cobrado = suyos.reduce((t, a) => t + (parseFloat(a.monto) || 0), 0);
+      const valor = parseFloat(p.ingreso) || 0;
+      const falta = Math.round((valor - cobrado) * 100) / 100;
+      const ultimoCobro = suyos.map(a => a.fecha || a.created_at).filter(Boolean).sort().pop() || null;
+      const terminada = p.estado === 'finalizado' && p.fecha_fin && diasDesdeFecha(p.fecha_fin) >= 0;
+      let desde, etiqueta;
+      if(terminada && (!ultimoCobro || String(ultimoCobro).slice(0,10) <= p.fecha_fin)){ desde = p.fecha_fin; etiqueta = 'Obra terminada'; }
+      else if(ultimoCobro){ desde = ultimoCobro; etiqueta = 'Último cobro'; }
+      else if(p.fecha_inicio && diasDesdeFecha(p.fecha_inicio) >= 0){ desde = p.fecha_inicio; etiqueta = 'Obra empezada'; }
+      else { desde = p.created_at; etiqueta = 'Obra creada'; }
+      const dias = Math.max(0, diasDesdeFecha(desde) || 0);
+      const rec = recordatorios.find(h => deLaObra(h, p));
+      return { p, valor, cobrado, falta, dias, etiqueta, recordado: rec ? diasDesdeFecha(rec.created_at) : null };
+    }).filter(d => d.falta > 0.005).sort((a, b) => b.dias - a.dias || b.falta - a.falta);
+
+    if(!deudas.length){
+      el.innerHTML = '<div class="cobros-wrap"><div class="cobros-titulo">Cobros pendientes</div><div class="cobros-todo">✅ Todo cobrado</div></div>';
+      return;
+    }
+    const total = deudas.reduce((t, d) => t + d.falta, 0);
+    el.innerHTML = `<div class="cobros-wrap">
+      <div class="cobros-titulo">Cobros pendientes</div>
+      <div class="cobros-total">Te deben, en ${plural(deudas.length, 'obra', 'obras')}<strong>${euros(total)}</strong></div>
+      ${deudas.map((d, i) => {
+        const tel = normalizarTelefonoWhatsapp(telefonoClienteDe(d.p));
+        const wa = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(textoRecordatorioPago(d.p, d.falta))}` : '#';
+        return `<div class="cobro-card" data-i="${i}">
+          <button type="button" class="cobro-nombre" data-i="${i}">${escapeHtml(d.p.cliente || d.p.nombre)} <span class="flecha">›</span></button>
+          ${d.p.cliente ? `<div class="cobro-obra">${escapeHtml(d.p.direccion || d.p.nombre)} · ${ESTADO_PROYECTO_LABEL[d.p.estado] || d.p.estado}</div>` : `<div class="cobro-obra">${ESTADO_PROYECTO_LABEL[d.p.estado] || d.p.estado}</div>`}
+          <div class="cobro-lineas">
+            <div class="proyecto-gasto-linea"><span class="proyecto-gasto-nombre">Valor del proyecto</span><span class="proyecto-gasto-valor">${euros(d.valor)}</span></div>
+            <div class="proyecto-gasto-linea"><span class="proyecto-gasto-nombre">Cobrado</span><span class="proyecto-gasto-valor positiva">${euros(d.cobrado)}</span></div>
+            <div class="proyecto-gasto-linea"><span class="proyecto-gasto-nombre">Pendiente por cobrar</span><span class="proyecto-gasto-valor pendiente">${euros(d.falta)}</span></div>
+          </div>
+          <div class="cobro-desde${d.dias > 15 ? ' tarde' : ''}">${d.etiqueta} ${textoHaceDias(d.dias)}</div>
+          <div class="cobro-recordado" ${d.recordado == null ? 'hidden' : ''}>🔔 Recordado ${d.recordado == null ? '' : textoHaceDias(d.recordado)}</div>
+          <div class="cobro-acciones">
+            <a class="pd-link cobro-recordar${tel ? '' : ' inactivo'}" data-i="${i}" href="${wa}" target="_blank" rel="noopener" style="background:#DCEEDD; border-color:#BFE0C4; color:#2C6B3F;">💬 Recordar pago</a>
+            <button type="button" class="pd-link cobro-apuntar" data-i="${i}">➕ Apuntar cobro</button>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+    el.querySelectorAll('.cobro-nombre').forEach(b => b.addEventListener('click', () => {
+      try{ localStorage.setItem('fichaObraPestana', 'dinero'); } catch(err){}
+      abrirProyectoDetalle(deudas[+b.dataset.i].p);
+    }));
+    el.querySelectorAll('.cobro-apuntar').forEach(b => b.addEventListener('click', () => abrirDineroDesdeProyecto('ingreso', deudas[+b.dataset.i].p)));
+    el.querySelectorAll('.cobro-recordar').forEach(a => a.addEventListener('click', () => {
+      const d = deudas[+a.dataset.i];
+      const linea = a.closest('.cobro-card').querySelector('.cobro-recordado');
+      linea.hidden = false; linea.textContent = '🔔 Recordado hoy';
+      registrarHistorial(d.p, 'recordatorio_pago', 'Recordatorio de pago enviado por WhatsApp (faltaban ' + euros(d.falta) + ')');
+    }));
+  }
   document.getElementById('btnFactGasto').addEventListener('click', ()=> abrirDinero('gasto'));
   document.getElementById('navMoreIngreso').addEventListener('click', ()=>{ cerrarNavMore(); abrirDinero('ingreso'); });
   document.getElementById('navMoreGasto').addEventListener('click', ()=>{ cerrarNavMore(); abrirDinero('gasto'); });
