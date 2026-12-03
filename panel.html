@@ -2340,6 +2340,7 @@
     <h3>Anotar pendiente</h3>
     <p class="pendiente-sheet-proyecto" id="pendienteSheetProyecto"></p>
     <div class="pendiente-chips">
+      <button type="button" class="pendiente-chip" data-cat="Obra">🏗️ Obra</button>
       <button type="button" class="pendiente-chip" data-cat="Pegante">🧴 Pegante</button>
       <button type="button" class="pendiente-chip" data-cat="Madera/Tarima">🪵 Madera/Tarima</button>
       <button type="button" class="pendiente-chip" data-cat="Rodapié">📏 Rodapié</button>
@@ -2501,7 +2502,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.45 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.46 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -5741,7 +5742,9 @@
     chip.addEventListener('click', ()=>{
       pendienteCategoriaElegida = chip.dataset.cat;
       document.querySelectorAll('.pendiente-chip').forEach(c => c.classList.toggle('activa', c === chip));
-      document.getElementById('pendienteNotaLabel').textContent = chip.dataset.cat === 'Otro' ? '¿Qué falta?' : 'Observación (opcional)';
+      const cat = chip.dataset.cat;
+      document.getElementById('pendienteNotaLabel').textContent = cat === 'Obra' ? '¿Qué falta hacer en la obra?' : (cat === 'Otro' ? '¿Qué falta?' : 'Observación (opcional)');
+      document.getElementById('pendienteNotaOtro').placeholder = cat === 'Obra' ? 'Ej.: Falta quitar el rodapié de la habitación' : 'Escribe o dicta qué hace falta…';
       document.getElementById('pendienteOtroWrap').classList.remove('oculto');
     });
   });
@@ -5749,7 +5752,7 @@
     pararDictado();
     if(!pendienteCategoriaElegida){ toast('Elige qué falta.'); return; }
     const nota = document.getElementById('pendienteNotaOtro').value.trim();
-    if(pendienteCategoriaElegida === 'Otro' && !nota){ toast('Escribe o dicta qué falta.'); return; }
+    if((pendienteCategoriaElegida === 'Otro' || pendienteCategoriaElegida === 'Obra') && !nota){ toast('Escribe o dicta qué falta.'); return; }
     guardarPendiente(pendienteCategoriaElegida, nota);
   });
 
