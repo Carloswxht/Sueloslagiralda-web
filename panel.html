@@ -2480,7 +2480,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.40 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.41 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -7212,7 +7212,7 @@
         </div>
         <p class="fotos-consejo en-ficha">💡 Para fotos de calidad (para enseñar a clientes), hazlas con la cámara del móvil y súbelas con «Subir fotos».</p>
         ${fotosObraFicha.length
-          ? `<div class="ficha-fotos-grid">${fotosObraFicha.map((f, i) => `<div class="obra-thumb" data-i="${i}"><img src="${escapeHtml(f.url)}" loading="lazy" alt="Foto de obra"></div>`).join('')}</div>`
+          ? `<div class="ficha-fotos-grid">${fotosObraFicha.map((f, i) => `<div class="obra-thumb" data-i="${i}" data-url="${escapeHtml(f.url)}"><img src="${escapeHtml(f.url)}" loading="lazy" alt="Foto de obra"></div>`).join('')}</div>`
           : '<p class="pendientes-vacio" style="padding:0 16px 14px;">Aún no hay fotos de esta obra.</p>'}
       </div>`)}
 
@@ -7269,7 +7269,11 @@
     };
     contenedor.querySelectorAll('.ficha-tab').forEach(b => b.addEventListener('click', ()=> irPestana(b.dataset.tab)));
     contenedor.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', ()=> irPestana(b.dataset.ir)));
-    contenedor.querySelectorAll('.ficha-fotos-grid .obra-thumb').forEach(t => t.addEventListener('click', ()=> abrirFotoAmpliada(fotosObraFicha, parseInt(t.dataset.i))));
+    // v2.41: se busca por la dirección de la foto (al borrar una, las demás cambian de posición)
+    contenedor.querySelectorAll('.ficha-fotos-grid .obra-thumb').forEach(t => t.addEventListener('click', ()=>{
+      const i = fotosObraFicha.findIndex(f => f.url === t.dataset.url);
+      abrirFotoAmpliada(fotosObraFicha, i >= 0 ? i : parseInt(t.dataset.i));
+    }));
     const btnHeroCliente = contenedor.querySelector('#btnHeroCliente');
     if(btnHeroCliente && proyecto.cliente_id) btnHeroCliente.addEventListener('click', ()=> abrirClientePorId(proyecto.cliente_id));
     const btnFichaTomarFoto = contenedor.querySelector('#btnFichaTomarFoto');
@@ -8563,6 +8567,17 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     const foto = lightboxFotos[lightboxIndex];
     if(!foto) return;
     if(!confirm('¿Borrar esta foto? No se puede deshacer.')) return;
+    // v2.41: la foto desaparece de la pantalla al momento; el borrado en la base va detrás.
+    // Si la base no la borra, vuelve a aparecer y se avisa.
+    const lista = lightboxFotos;
+    const posicion = lista.indexOf(foto);
+    cerrarFotoAmpliada();
+    if(posicion >= 0) lista.splice(posicion, 1);
+    const enFotosObra = fotosObra.indexOf(foto) >= 0 || fotosObra.some(f => f.id === foto.id);
+    fotosObra = fotosObra.filter(f => f.id !== foto.id);
+    quitarFotoDeLaFicha(foto.url);
+    if(document.getElementById('view-fotos').classList.contains('active')) renderFotosObra();
+    toast('Foto borrada');
     try{
       const res = await dbFetch('/rest/v1/fotos_obra?id=eq.' + foto.id, {
         method: 'DELETE',
@@ -8570,19 +8585,26 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       });
       if(!res.ok) throw new Error();
       // El archivo se queda en el almacén (la web no puede borrar archivos); la foto ya no aparece en el panel.
-
-      fotosObra = fotosObra.filter(f => f.id !== foto.id);
       if(foto.proyecto){
         if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[foto.proyecto];
-        await registrarHistorial({ nombre: foto.proyecto, id: foto.proyecto_id }, 'foto_borrada', 'Foto de obra eliminada');
+        registrarHistorial({ nombre: foto.proyecto, id: foto.proyecto_id }, 'foto_borrada', 'Foto de obra eliminada');
       }
-      toast('Foto borrada');
-      cerrarFotoAmpliada();
-      renderFotosObra();
     } catch(err){
-      toast('No se pudo borrar la foto. Intenta de nuevo.');
+      // No se borró: se vuelve a poner donde estaba.
+      if(posicion >= 0) lista.splice(Math.min(posicion, lista.length), 0, foto);
+      if(enFotosObra){ fotosObra.push(foto); }
+      if(document.getElementById('view-fotos').classList.contains('active')) renderFotosObra();
+      if(document.getElementById('view-proyecto-detalle').classList.contains('active') && proyectoDetalleActivo) recargarFichaObra(proyectoDetalleActivo);
+      toast('No se pudo borrar la foto. Ha vuelto a su sitio: inténtalo de nuevo.');
     }
   });
+  // Quita la miniatura de la ficha de la obra abierta (si está), sin recargar la ficha.
+  function quitarFotoDeLaFicha(url){
+    document.querySelectorAll('.ficha-fotos-grid .obra-thumb').forEach(t => { if(t.dataset.url === url) t.remove(); });
+    document.querySelectorAll('.ficha-fotos-grid').forEach(g => {
+      if(!g.querySelector('.obra-thumb')) g.outerHTML = '<p class="pendientes-vacio" style="padding:0 16px 14px;">Aún no hay fotos de esta obra.</p>';
+    });
+  }
   document.getElementById('fotoLightboxOverlay').addEventListener('click', (e)=>{
     if(e.target.id === 'fotoLightboxOverlay') cerrarFotoAmpliada();
   });
