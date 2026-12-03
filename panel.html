@@ -963,12 +963,8 @@
   .cobro-nombre{ display:block; width:100%; text-align:left; background:none; border:none; padding:0; cursor:pointer; font-family:'Work Sans',sans-serif; font-size:0.98rem; font-weight:700; color:var(--walnut); }
   .cobro-nombre .flecha{ color:var(--ocre); }
   .cobro-obra{ font-family:'Work Sans',sans-serif; font-size:0.78rem; color:var(--walnut-soft); margin-top:2px; }
-  .cobro-cifras{ display:flex; gap:8px; margin:10px 0 8px; }
-  .cobro-cifra{ flex:1; background:var(--stone); border-radius:10px; padding:7px 6px; text-align:center; }
-  .cobro-cifra span{ display:block; font-family:'Work Sans',sans-serif; font-size:0.62rem; text-transform:uppercase; letter-spacing:0.03em; color:var(--walnut-soft); }
-  .cobro-cifra b{ font-family:'IBM Plex Mono',monospace; font-size:0.86rem; color:var(--walnut); }
-  .cobro-cifra.falta{ background:#F5DBD8; }
-  .cobro-cifra.falta b{ color:var(--red); }
+  .cobro-lineas{ margin:10px -14px 8px; border-top:1px solid var(--line); }
+  .cobro-lineas .proyecto-gasto-linea{ padding-left:14px; padding-right:14px; }
   .cobro-desde{ font-family:'Work Sans',sans-serif; font-size:0.78rem; color:var(--walnut-soft); }
   .cobro-desde.tarde{ color:var(--red); font-weight:600; }
   .cobro-recordado{ font-family:'Work Sans',sans-serif; font-size:0.76rem; color:#2C6B3F; margin-top:2px; }
@@ -8033,10 +8029,10 @@
         return `<div class="cobro-card" data-i="${i}">
           <button type="button" class="cobro-nombre" data-i="${i}">${escapeHtml(d.p.cliente || d.p.nombre)} <span class="flecha">›</span></button>
           ${d.p.cliente ? `<div class="cobro-obra">${escapeHtml(d.p.direccion || d.p.nombre)} · ${ESTADO_PROYECTO_LABEL[d.p.estado] || d.p.estado}</div>` : `<div class="cobro-obra">${ESTADO_PROYECTO_LABEL[d.p.estado] || d.p.estado}</div>`}
-          <div class="cobro-cifras">
-            <div class="cobro-cifra"><span>Valor</span><b>${euros(d.valor)}</b></div>
-            <div class="cobro-cifra"><span>Cobrado</span><b>${euros(d.cobrado)}</b></div>
-            <div class="cobro-cifra falta"><span>Falta</span><b>${euros(d.falta)}</b></div>
+          <div class="cobro-lineas">
+            <div class="proyecto-gasto-linea"><span class="proyecto-gasto-nombre">Valor del proyecto</span><span class="proyecto-gasto-valor">${euros(d.valor)}</span></div>
+            <div class="proyecto-gasto-linea"><span class="proyecto-gasto-nombre">Cobrado</span><span class="proyecto-gasto-valor positiva">${euros(d.cobrado)}</span></div>
+            <div class="proyecto-gasto-linea"><span class="proyecto-gasto-nombre">Pendiente por cobrar</span><span class="proyecto-gasto-valor pendiente">${euros(d.falta)}</span></div>
           </div>
           <div class="cobro-desde${d.dias > 15 ? ' tarde' : ''}">${d.etiqueta} ${textoHaceDias(d.dias)}</div>
           <div class="cobro-recordado" ${d.recordado == null ? 'hidden' : ''}>🔔 Recordado ${d.recordado == null ? '' : textoHaceDias(d.recordado)}</div>
