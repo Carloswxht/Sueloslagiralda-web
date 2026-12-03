@@ -1354,6 +1354,8 @@
   .obra-hero-sindir{ color:rgba(244,239,228,0.7); font-weight:400; }
   .obra-hero-meta{ display:flex; flex-wrap:wrap; gap:4px 12px; font-family:'Work Sans',sans-serif; font-size:0.8rem; color:rgba(244,239,228,0.78); }
   .obra-hero-meta span{ white-space:nowrap; }
+  .obra-hero-instalador{ background:rgba(244,239,228,0.1); border:1px solid rgba(192,147,46,0.55); border-radius:14px; padding:2px 9px; color:#F4EFE4; font-family:'Work Sans',sans-serif; font-size:0.8rem; cursor:pointer; white-space:nowrap; }
+  .obra-hero-instalador .flecha{ color:var(--ocre, #C0932E); }
   .obra-hero-acciones{ display:grid; grid-template-columns:repeat(2, 1fr); border-bottom:1px solid var(--line); }
   .obra-hero-accion{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:11px 2px 10px; background:none; border:none; border-right:1px solid var(--line); font-family:'Work Sans',sans-serif; font-size:0.72rem; font-weight:600; color:var(--walnut); text-decoration:none; cursor:pointer; }
   .obra-hero-accion:last-child{ border-right:none; }
@@ -2336,6 +2338,18 @@
   </div>
 </div>
 
+<!-- ===================== INSTALADOR DE LA OBRA (v2.52) ===================== -->
+<div class="foto-modal" id="instaladorSheet">
+  <div class="foto-modal-box cita-box">
+    <h3>¿Quién va a la obra?</h3>
+    <p class="pendiente-sheet-proyecto" id="instaladorSheetProyecto"></p>
+    <div class="cita-etiqueta">Toca para poner o quitar</div>
+    <div class="cita-asignados" id="instaladorSheetLista"></div>
+    <button type="button" class="presu-btn-generar" id="btnGuardarInstalador">Guardar</button>
+    <button type="button" class="foto-modal-cancelar" id="btnCerrarInstalador">Cancelar</button>
+  </div>
+</div>
+
 <!-- ===================== ANOTAR PENDIENTE DE OBRA ===================== -->
 <div class="foto-modal" id="pendienteSheet">
   <div class="foto-modal-box">
@@ -2496,7 +2510,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.51 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.52 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -5697,6 +5711,59 @@
     if(ok){ cerrarPasoSheet(); toast('Próximo paso guardado.'); }
   });
 
+  // v2.52: asignar instalador desde la ficha de la obra (cabecera y pestaña Obra)
+  const instaladorSheet = document.getElementById('instaladorSheet');
+  let instaladorSheetProyecto = null;
+  let instaladorSel = new Set();
+  function pintarInstaladorSheet(){
+    const cont = document.getElementById('instaladorSheetLista');
+    const lista = equipoParaAsignarCache || [];
+    cont.innerHTML = lista.length
+      ? lista.map(u => `<button type="button" class="cita-asignado${instaladorSel.has(u.id) ? ' activo' : ''}" data-id="${escapeHtml(u.id)}">${instaladorSel.has(u.id) ? '✓ ' : ''}${escapeHtml(u.nombre || '(sin nombre)')}</button>`).join('')
+      : '<p class="pendientes-vacio">No se pudo cargar el equipo. Revisa tu conexión.</p>';
+    cont.querySelectorAll('.cita-asignado').forEach(b => b.addEventListener('click', ()=>{
+      if(instaladorSel.has(b.dataset.id)) instaladorSel.delete(b.dataset.id); else instaladorSel.add(b.dataset.id);
+      pintarInstaladorSheet();
+    }));
+  }
+  async function abrirInstaladorSheet(proyecto){
+    if(!puedeAsignarInstalador()){ toast('No tienes permiso para asignar instalador.'); return; }
+    if(equipoParaAsignarCache.length === 0){
+      try{
+        const resEquipo = await dbFetch('/rest/v1/usuarios_perfil?select=id,nombre&activo=eq.true&order=nombre.asc');
+        equipoParaAsignarCache = resEquipo.ok ? await resEquipo.json() : [];
+      } catch(err){}
+    }
+    instaladorSheetProyecto = proyecto;
+    instaladorSel = new Set((Array.isArray(proyecto.instaladores_ids) ? proyecto.instaladores_ids : []).map(String));
+    document.getElementById('instaladorSheetProyecto').textContent = proyecto.nombre || '';
+    document.getElementById('btnGuardarInstalador').disabled = false;
+    pintarInstaladorSheet();
+    instaladorSheet.classList.add('active');
+  }
+  function cerrarInstaladorSheet(){
+    instaladorSheet.classList.remove('active');
+    instaladorSheetProyecto = null;
+  }
+  document.getElementById('btnCerrarInstalador').addEventListener('click', cerrarInstaladorSheet);
+  document.getElementById('btnGuardarInstalador').addEventListener('click', async ()=>{
+    const proyecto = instaladorSheetProyecto;
+    if(!proyecto) return;
+    const anteriores = Array.isArray(proyecto.instaladores_ids) ? proyecto.instaladores_ids : [];
+    const equipo = equipoParaAsignarCache || [];
+    // se respeta el orden del equipo; se guarda el id tal como viene de la base
+    const nuevos = equipo.map(u => u.id).filter(id => instaladorSel.has(String(id)))
+      .concat(anteriores.filter(id => instaladorSel.has(String(id)) && !equipo.some(u => String(u.id) === String(id))));
+    const puestos = nuevos.filter(id => !anteriores.some(a => String(a) === String(id)));
+    const quitados = anteriores.filter(id => !nuevos.some(n => String(n) === String(id)));
+    if(!puestos.length && !quitados.length){ cerrarInstaladorSheet(); return; }
+    const partes = [];
+    if(puestos.length) partes.push('Instalador asignado: ' + puestos.map(nombreInstalador).join(', '));
+    if(quitados.length) partes.push('Instalador quitado: ' + quitados.map(nombreInstalador).join(', '));
+    const ok = await guardarEnProyecto(proyecto, { instaladores_ids: nuevos }, 'instalador_asignado', partes.join(' · '), document.getElementById('btnGuardarInstalador'));
+    if(ok){ cerrarInstaladorSheet(); toast(nuevos.length ? 'Instalador guardado.' : 'Obra sin instalador.'); }
+  });
+
   const leadManualSheet = document.getElementById('leadManualSheet');
   const btnNuevoLeadManual = document.getElementById('btnNuevoLeadManual');
   if(btnNuevoLeadManual){
@@ -7113,9 +7180,13 @@
     const direccionObra = (proyecto.direccion || '').trim();
     const clienteObra = (proyecto.cliente || '').trim();
     const titulo = clienteObra || proyecto.nombre;
+    const asignar = puedeAsignarInstalador();
     const meta = [
       escapeHtml(proyecto.tipo_suelo || '') + (proyecto.metros_cuadrados ? ' · ' + proyecto.metros_cuadrados + ' m²' : ''),
-      instaladores ? '👷 ' + escapeHtml(instaladores) : '',
+      // v2.52: quien puede asignar toca el instalador para cambiarlo
+      asignar
+        ? `<button type="button" class="obra-hero-instalador" data-asignar-instalador>👷 ${escapeHtml(instaladores || 'Sin instalador')} <span class="flecha">▾</span></button>`
+        : (instaladores ? '👷 ' + escapeHtml(instaladores) : ''),
       fechas ? '📅 ' + escapeHtml(fechas) : ''
     ].filter(t => t && t.trim() && t.trim() !== '·');
     const cobrado = totalAbonos == null ? null : totalAbonos;   // null mientras carga
@@ -7387,6 +7458,7 @@
     }));
     const btnHeroCliente = contenedor.querySelector('#btnHeroCliente');
     if(btnHeroCliente && proyecto.cliente_id) btnHeroCliente.addEventListener('click', ()=> abrirClientePorId(proyecto.cliente_id));
+    contenedor.querySelectorAll('[data-asignar-instalador]').forEach(b => b.addEventListener('click', ()=> abrirInstaladorSheet(proyecto)));
     const btnFichaTomarFoto = contenedor.querySelector('#btnFichaTomarFoto');
     if(btnFichaTomarFoto) btnFichaTomarFoto.addEventListener('click', ()=>{ proyectoSeleccionadoObra = proyecto.nombre; proyectoSeleccionadoObraId = proyecto.id; abrirCamaraObra(); });
     const btnFichaSubirFotos = contenedor.querySelector('#btnFichaSubirFotos');
@@ -7577,6 +7649,12 @@
               : `<span class="obra-dato-valor">${nombreCliente}</span>`}
           </div>
           <div class="obra-dato"><span class="obra-dato-label">Teléfono</span><span class="obra-dato-valor">${escapeHtml(telefono) || '—'}</span></div>
+          <div class="obra-dato">
+            <span class="obra-dato-label">Instalador</span>
+            ${puedeAsignarInstalador()
+              ? `<button type="button" class="obra-enlace" data-asignar-instalador>${escapeHtml(nombresInstaladores(proyecto.instaladores_ids) || 'Asignar')} ›</button>`
+              : `<span class="obra-dato-valor">${escapeHtml(nombresInstaladores(proyecto.instaladores_ids)) || 'Sin asignar'}</span>`}
+          </div>
           ${puedeDireccion ? `
           <div class="obra-form-fila">
             <label>Dirección<input type="text" id="obraDireccion" value="${escapeHtml(direccion)}" placeholder="Calle, número, localidad"></label>
