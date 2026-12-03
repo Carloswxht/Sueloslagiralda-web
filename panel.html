@@ -1348,21 +1348,18 @@
   .obra-hero-dinero-fila b.positiva{ color:#2C6B3F; } .obra-hero-dinero-fila b.pendiente{ color:#A0720F; }
   .obra-hero-barra{ height:7px; border-radius:4px; background:var(--stone,#E7E0D2); overflow:hidden; margin:7px 0 7px; }
   .obra-hero-barra span{ display:block; height:100%; background:#2C6B3F; border-radius:4px; }
-  .tareas-tarjetas{ margin:0 15px 12px; display:flex; flex-direction:column; gap:8px; }
-  #proyectoDetalleContenido .tareas-tarjetas{ margin-left:12px; margin-right:12px; }
-  .tarea-card{ display:flex; align-items:center; gap:12px; padding:11px 14px; border-radius:12px; border:1px solid var(--line); background:var(--card,#FBF8F1); box-shadow:0 1px 3px rgba(42,33,24,0.08); transition:opacity .25s, transform .25s; }
-  .tarea-card[hidden]{ display:none; }
-  .tarea-card.saliendo{ opacity:0; transform:translateX(30px); }
-  .tarea-check{ flex-shrink:0; width:30px; height:30px; border-radius:50%; border:1.5px solid #4C7A4C; background:none; color:#4C7A4C; font-size:0.95rem; font-weight:700; cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; }
-  .tarea-check:active, .tarea-card.saliendo .tarea-check{ background:#4C7A4C; color:#fff; }
-  .tarea-cuerpo{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; background:none; border:none; padding:0; text-align:left; font-family:'Work Sans',sans-serif; color:var(--walnut); cursor:pointer; }
-  .tarea-label{ font-family:'IBM Plex Mono',monospace; font-size:0.62rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--walnut-soft); }
-  .tarea-texto{ font-size:0.88rem; }
-  .tarea-card .paso-fecha{ flex-shrink:0; font-size:0.74rem; }
-  .tarea-vacia .tarea-texto{ color:var(--walnut-soft); font-style:italic; }
+  .tarea-fila{ display:flex; align-items:center; gap:10px; padding:10px 16px 11px; border-top:1px solid var(--line); background:var(--card,#FBF8F1); transition:opacity .25s, transform .25s; }
+  .tarea-fila[hidden]{ display:none; }
+  .tarea-fila.saliendo{ opacity:0; transform:translateX(30px); }
+  .tarea-check{ flex-shrink:0; width:26px; height:26px; border-radius:50%; border:1.5px solid #4C7A4C; background:none; color:#4C7A4C; font-size:0.85rem; font-weight:700; cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; }
+  .tarea-check:active, .tarea-fila.saliendo .tarea-check{ background:#4C7A4C; color:#fff; }
+  .tarea-cuerpo{ flex:1; min-width:0; display:flex; align-items:baseline; gap:8px; background:none; border:none; padding:0; text-align:left; font-family:'Work Sans',sans-serif; font-size:0.82rem; color:var(--walnut); cursor:pointer; }
+  .tarea-label{ flex-shrink:0; font-family:'IBM Plex Mono',monospace; font-size:0.64rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--walnut-soft); }
+  .tarea-texto{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tarea-sin{ font-style:italic; }
+  .tarea-fila .paso-fecha{ flex-shrink:0; font-size:0.74rem; }
   .pendientes-vacio[hidden]{ display:none; }
-  .tareas-tarjetas .btn-anotar-pendiente{ width:100%; margin:0; }
-  .tareas-tarjetas .pendientes-vacio{ padding:4px 4px 0; }
+  .tareas-grupo .btn-anotar-pendiente{ margin-top:12px; }
   .obra-hero-paso{ display:flex; align-items:center; gap:8px; width:100%; padding:11px 16px 12px; background:none; border:none; border-top:1px solid var(--line); font-family:'Work Sans',sans-serif; font-size:0.82rem; color:var(--walnut); text-align:left; cursor:pointer; }
   .obra-hero-paso-label{ font-family:'IBM Plex Mono',monospace; font-size:0.64rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--walnut-soft); flex-shrink:0; }
   .obra-hero-paso .paso-resumen-texto{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
@@ -7062,12 +7059,8 @@
           <a class="obra-hero-accion${numero ? '' : ' inactivo'}" href="${numero ? 'tel:+' + numero : '#'}"><span class="ico">📞</span>Llamar</a>
           <a class="obra-hero-accion${numero ? '' : ' inactivo'}" href="${numero ? 'https://wa.me/' + numero : '#'}" target="_blank" rel="noopener"><span class="ico">💬</span>WhatsApp</a>
         </div>
-      </div>
-      ${cobrado != null ? `
-      <div class="tareas-tarjetas">
-        ${htmlTareaPaso(proyecto)}
-        ${(pendientes || []).map(htmlTareaPendiente).join('')}
-      </div>` : ''}`;
+        ${cobrado != null ? htmlTareaPaso(proyecto) + (pendientes || []).map(htmlTareaPendiente).join('') : ''}
+      </div>`;
   }
 
   // v2.44: próximo paso y pendientes como lista para marcar (cabecera y pestaña Pendientes)
@@ -7075,11 +7068,11 @@
     const hay = !!(proyecto.proximo_paso && proyecto.proximo_paso.trim());
     const puedePlan = tienePermiso('cambiar_estado_proyecto') || tienePermiso('editar_presupuesto');
     if(!hay) return `
-      <div class="tarea-card tarea-vacia">
-        <button type="button" class="tarea-cuerpo" data-ir="obra"><span class="tarea-label">Próximo paso</span><span class="tarea-texto">Sin próximo paso${puedePlan ? ' · toca para poner uno' : ''}</span></button>
+      <div class="tarea-fila">
+        <button type="button" class="tarea-cuerpo" data-ir="obra"><span class="tarea-label">Próximo paso</span><span class="tarea-texto tarea-sin">Sin próximo paso${puedePlan ? ' · toca para poner uno' : ''}</span></button>
       </div>`;
     return `
-      <div class="tarea-card" data-tarea-card="paso">
+      <div class="tarea-fila" data-tarea-card="paso">
         ${puedePlan ? `<button type="button" class="tarea-check" data-tarea="paso" aria-label="Marcar el próximo paso como hecho">✓</button>` : ''}
         <button type="button" class="tarea-cuerpo" data-ir="obra"><span class="tarea-label">Próximo paso</span><span class="tarea-texto">${escapeHtml(proyecto.proximo_paso)}</span></button>
         <span class="paso-fecha ${estadoFechaPaso(proyecto.proximo_paso_fecha)}">${escapeHtml(textoFechaPaso(proyecto.proximo_paso_fecha))}</span>
@@ -7087,9 +7080,9 @@
   }
   function htmlTareaPendiente(pe){
     return `
-      <div class="tarea-card" data-tarea-card="pendiente-${pe.id}">
+      <div class="tarea-fila" data-tarea-card="pendiente-${pe.id}">
         <button type="button" class="tarea-check" data-tarea="pendiente" data-id="${pe.id}" aria-label="Marcar como resuelto">✓</button>
-        <button type="button" class="tarea-cuerpo" data-ir="pendientes"><span class="tarea-label">Pendiente · ${escapeHtml(pe.categoria)}</span>${pe.nota ? `<span class="tarea-texto">${escapeHtml(pe.nota)}</span>` : ''}</button>
+        <button type="button" class="tarea-cuerpo" data-ir="pendientes"><span class="tarea-label">Pendiente</span><span class="tarea-texto">${escapeHtml(pe.nota || pe.categoria)}</span></button>
       </div>`;
   }
 
@@ -7168,7 +7161,8 @@
       ${htmlProximoPaso(proyecto, puedePlanObra)}`)}
 
       ${panel('pendientes', `
-      <div class="tareas-tarjetas" id="grupoPendientes">
+      <div class="proyecto-grupo tareas-grupo" id="grupoPendientes">
+        <div class="proyecto-header"><h3 class="proyecto-nombre">📝 Pendientes</h3></div>
         ${htmlTareaPaso(proyecto)}
         ${pendientes.map(htmlTareaPendiente).join('')}
         <p class="pendientes-vacio" id="pendientesVacio"${pendientes.length ? ' hidden' : ''}>No hay pendientes en esta obra.</p>
