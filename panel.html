@@ -550,6 +550,9 @@
   .cita-box label{ display:block; font-family:'Work Sans',sans-serif; font-size:0.8rem; font-weight:600; color:var(--walnut); margin-bottom:10px; }
   .cita-box input, .cita-box select, .cita-box textarea{ display:block; margin-top:4px; font-family:'Work Sans',sans-serif; font-size:0.92rem; font-weight:400; padding:10px 11px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--walnut); width:100%; box-sizing:border-box; }
   .cita-opc{ font-weight:400; color:var(--walnut-soft); }
+  .proy-nuevo-btn{ display:block; width:calc(100% - 36px); margin:10px 18px 12px; border:none; border-radius:2px; background:var(--walnut); color:#F4EFE4; font-family:'Work Sans',sans-serif; font-size:0.95rem; font-weight:600; padding:14px; cursor:pointer; }
+  .proy-nuevo-btn:active{ background:var(--walnut-soft); }
+  .np-ayuda{ font-family:'Work Sans',sans-serif; font-size:0.8rem; color:var(--walnut-soft); margin:-4px 0 12px; line-height:1.4; }
   .cita-fila{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .cita-tipos{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
   .cita-tipo{ border:1px solid var(--line); background:var(--stone-light); border-radius:18px; padding:7px 11px; font-family:'Work Sans',sans-serif; font-size:0.8rem; color:var(--walnut); cursor:pointer; }
@@ -1733,6 +1736,7 @@
       <div class="filter-menu" id="proyFilterMenu"></div>
     </div>
   </div>
+  <button type="button" class="proy-nuevo-btn" id="btnNuevoProyecto" hidden>➕ Nuevo proyecto</button>
   <a href="#" class="pd-link" id="linkTodosProyectos">📋 Ver resumen</a>
   <div id="proyectosList">
     <div class="loading">Cargando proyectos…</div>
@@ -2227,6 +2231,49 @@
   </div>
 </div>
 
+<!-- NUEVO PROYECTO SIN PRESUPUESTO (v2.40) -->
+<div class="foto-modal" id="nuevoProyectoSheet">
+  <div class="foto-modal-box cita-box">
+    <h3>Nuevo proyecto</h3>
+    <p class="np-ayuda">Para una obra ya cerrada, sin hacer presupuesto. Si quieres mandarle un presupuesto, usa ☰ → Presupuesto.</p>
+    <label>Cliente<input type="text" id="npCliente" maxlength="200" placeholder="Nombre del cliente"></label>
+    <label>Teléfono <span class="cita-opc">(opcional)</span><input type="tel" id="npTelefono" maxlength="40" placeholder="600 000 000"></label>
+    <label>Dirección<input type="text" id="npDireccion" maxlength="300" placeholder="Calle, número, localidad"></label>
+    <div class="cita-fila">
+      <label>Material
+        <select id="npMaterial">
+          <option value="">Sin indicar</option>
+          <option value="laminada">Tarima laminada</option>
+          <option value="vinilica_lvt">Tarima vinílica (LVT)</option>
+          <option value="vinilica_spc">Tarima vinílica (SPC)</option>
+          <option value="multicapa">Tarima multicapa</option>
+          <option value="maciza">Tarima madera maciza</option>
+          <option value="wpc">Tarima exterior (WPC)</option>
+        </select>
+      </label>
+      <label>m² <span class="cita-opc">(opc.)</span><input type="number" id="npM2" min="0" step="0.1" inputmode="decimal" placeholder="0"></label>
+    </div>
+    <label>Precio total, IVA incluido <span class="cita-opc">(opcional)</span><input type="number" id="npPrecio" min="0" step="1" inputmode="decimal" placeholder="0 €"></label>
+    <label>Estado
+      <select id="npEstado">
+        <option value="creado">Creado</option>
+        <option value="espera">En espera</option>
+        <option value="en_proceso">En proceso</option>
+      </select>
+    </label>
+    <div class="cita-fila">
+      <label>Empieza <span class="cita-opc">(opc.)</span><input type="date" id="npInicio"></label>
+      <label>Termina <span class="cita-opc">(opc.)</span><input type="date" id="npFin"></label>
+    </div>
+    <div id="npQuienWrap" hidden>
+      <div class="cita-etiqueta">Quién va</div>
+      <div class="cita-asignados" id="npQuien"></div>
+    </div>
+    <button type="button" class="presu-btn-generar" id="btnGuardarNuevoProyecto">✅ Crear proyecto</button>
+    <button type="button" class="foto-modal-cancelar" id="btnCerrarNuevoProyecto">Cerrar</button>
+  </div>
+</div>
+
 <!-- CÁMARA DENTRO DEL PANEL (v2.17) -->
 <div class="camara-obra" id="camaraObra" role="dialog" aria-label="Cámara">
   <div class="camara-obra-top">
@@ -2433,7 +2480,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.39 · 2 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.40 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -5019,9 +5066,9 @@
 
   // La foto que mandó el cliente en el simulador pasa sola a las fotos de su obra (como «antes»).
   // Solo la foto real: la simulación no se copia, para no mezclar imágenes hechas con IA con fotos de obra.
-  async function copiarFotosClienteAObra(nombreProyecto, lead, idObra){
+  async function copiarFotosClienteAObra(nombreProyecto, lead, idObra, telefono){
     try{
-      const tel = normalizarTelefono((pTelefonoCliente.value || '').trim() || (lead && lead.telefono) || '');
+      const tel = normalizarTelefono(telefono !== undefined ? (telefono || '') : ((pTelefonoCliente.value || '').trim() || (lead && lead.telefono) || ''));
       if(!tel) return 0;
       const proyectos = await db.listar('proyectos', idObra ? { id: idObra } : { nombre: nombreProyecto }, 'created_at.desc', 1);
       const proyecto = proyectos[0];
@@ -5761,7 +5808,7 @@
   // web, contraseña ni buscadores.
   const CAMPOS_DICTABLES = new Set(['citaNota','citaAsunto','citaDireccion','leadManualNota','textareaNotaInterna',
     'textareaMensajeCliente','cliComentario','pDireccion','obraDireccion','pasoTexto','cliPasoTexto','matNombre',
-    'dgConcepto','diNota']);
+    'dgConcepto','diNota','npDireccion']);
   const btnDictarCampo = document.createElement('button');
   btnDictarCampo.type = 'button';
   btnDictarCampo.id = 'btnDictarCampo';
@@ -6370,7 +6417,94 @@
     }
   }
 
+  // ===================== NUEVO PROYECTO SIN PRESUPUESTO (v2.40) =====================
+  // Carlos, 3 dic: crear una obra ya cerrada (por teléfono, en persona…) sin pasar por el Presupuestador.
+  const nuevoProyectoSheet = document.getElementById('nuevoProyectoSheet');
+  let npQuienSel = new Set();
+  function puedeAsignarInstalador(){ return !!((perfilActual && perfilActual.es_dueno) || tienePermiso('asignar_instalador')); }
+  function pintarBotonNuevoProyecto(){
+    const b = document.getElementById('btnNuevoProyecto');
+    if(b) b.hidden = !tienePermiso('editar_presupuesto');
+  }
+  function pintarQuienNuevoProyecto(){
+    const wrap = document.getElementById('npQuienWrap');
+    const lista = equipoParaAsignarCache || [];
+    wrap.hidden = !puedeAsignarInstalador() || !lista.length;
+    const cont = document.getElementById('npQuien');
+    cont.innerHTML = lista.map(u => `<button type="button" class="cita-asignado${npQuienSel.has(u.id) ? ' activo' : ''}" data-id="${escapeHtml(u.id)}">${npQuienSel.has(u.id) ? '✓ ' : ''}${escapeHtml(u.nombre || '(sin nombre)')}</button>`).join('');
+    cont.querySelectorAll('.cita-asignado').forEach(b => b.addEventListener('click', ()=>{
+      if(npQuienSel.has(b.dataset.id)) npQuienSel.delete(b.dataset.id); else npQuienSel.add(b.dataset.id);
+      pintarQuienNuevoProyecto();
+    }));
+  }
+  async function abrirNuevoProyecto(){
+    if(!tienePermiso('editar_presupuesto')){ toast('No tienes permiso para crear proyectos.'); return; }
+    if(!navigator.onLine){ toast('📴 Para crear un proyecto hace falta conexión.'); return; }
+    if(puedeAsignarInstalador() && equipoParaAsignarCache.length === 0){
+      try{
+        const resEquipo = await dbFetch('/rest/v1/usuarios_perfil?select=id,nombre&activo=eq.true&order=nombre.asc');
+        equipoParaAsignarCache = resEquipo.ok ? await resEquipo.json() : [];
+      } catch(err){}
+    }
+    ['npCliente','npTelefono','npDireccion','npM2','npPrecio','npInicio','npFin'].forEach(id => { document.getElementById(id).value = ''; });
+    document.getElementById('npMaterial').value = '';
+    document.getElementById('npEstado').value = 'creado';
+    npQuienSel = new Set();
+    pintarQuienNuevoProyecto();
+    nuevoProyectoSheet.classList.add('active');
+    const caja = nuevoProyectoSheet.querySelector('.foto-modal-box');
+    if(caja) caja.scrollTop = 0;
+  }
+  function cerrarNuevoProyecto(){ nuevoProyectoSheet.classList.remove('active'); }
+  document.getElementById('btnNuevoProyecto').addEventListener('click', abrirNuevoProyecto);
+  document.getElementById('btnCerrarNuevoProyecto').addEventListener('click', cerrarNuevoProyecto);
+  document.getElementById('btnGuardarNuevoProyecto').addEventListener('click', async ()=>{
+    const cliente = document.getElementById('npCliente').value.trim();
+    const telefono = document.getElementById('npTelefono').value.trim();
+    const direccion = document.getElementById('npDireccion').value.trim();
+    const material = document.getElementById('npMaterial').value;
+    const m2 = parseFloat(String(document.getElementById('npM2').value).replace(',', '.')) || null;
+    const precio = parseFloat(String(document.getElementById('npPrecio').value).replace(',', '.')) || 0;
+    const estado = document.getElementById('npEstado').value || 'creado';
+    const inicio = document.getElementById('npInicio').value || null;
+    let fin = document.getElementById('npFin').value || null;
+    if(!cliente && !direccion){ toast('Escribe el nombre del cliente o la dirección.'); return; }
+    if(inicio && fin && fin < inicio){ toast('La fecha de fin es anterior a la de inicio.'); return; }
+    if(inicio && !fin) fin = inicio;
+    const btn = document.getElementById('btnGuardarNuevoProyecto');
+    btn.disabled = true; btn.textContent = 'Creando…';
+    try{
+      let nombre = [direccion, cliente].filter(Boolean).join(' - ');
+      // Si ya hay una obra con ese nombre, la nueva va aparte con « (2)», como en el Presupuestador.
+      const todos = await db.listar('proyectos', {});
+      const usados = new Set((todos || []).map(x => x.nombre));
+      if(usados.has(nombre)){ let n = 2; while(usados.has(`${nombre} (${n})`)) n++; nombre = `${nombre} (${n})`; }
+      const payload = {
+        nombre, cliente: cliente || null, ingreso: precio,
+        tipo_suelo: material ? (TIPO_SUELO_NOMBRES[material] || null) : null,
+        metros_cuadrados: m2,
+        telefono_cliente: telefono || null,
+        direccion: direccion || null,
+        estado, fecha_inicio: inicio, fecha_fin: fin
+      };
+      if(puedeAsignarInstalador() && npQuienSel.size) payload.instaladores_ids = [...npQuienSel];
+      const creada = await db.crear('proyectos', payload);
+      if(!creada || !creada.id) throw new Error();
+      await registrarHistorial({ nombre, id: creada.id }, 'creado', 'Proyecto creado sin presupuesto');
+      const fotos = await copiarFotosClienteAObra(nombre, null, creada.id, telefono);
+      cerrarNuevoProyecto();
+      toast(`Proyecto "${nombre}" creado.` + (fotos ? ' Su foto del simulador queda en las fotos de la obra.' : ''));
+      if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[nombre];
+      abrirProyectoDetalle(Object.assign({}, payload, creada));
+    } catch(err){
+      toast(err && err.codigo ? err.message : 'No se pudo crear el proyecto. Revisa tu conexión e inténtalo de nuevo.');
+    } finally {
+      btn.disabled = false; btn.textContent = '✅ Crear proyecto';
+    }
+  });
+
   async function cargarProyectosVista(){
+    pintarBotonNuevoProyecto();
     proyectosListEl.innerHTML = '<div class="loading">Cargando proyectos…</div>';
     try{
       const [todos, gastosTodos, abonosTodos, pendientesTodos] = await Promise.all([
