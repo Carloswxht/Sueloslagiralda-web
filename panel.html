@@ -1348,6 +1348,18 @@
   .obra-hero-dinero-fila b.positiva{ color:#2C6B3F; } .obra-hero-dinero-fila b.pendiente{ color:#A0720F; }
   .obra-hero-barra{ height:7px; border-radius:4px; background:var(--stone,#E7E0D2); overflow:hidden; margin:7px 0 7px; }
   .obra-hero-barra span{ display:block; height:100%; background:#2C6B3F; border-radius:4px; }
+  .obra-hero-tareas{ border-top:1px solid var(--line); padding:8px 16px 10px; }
+  .tareas-lista{ padding:4px 15px 8px; }
+  .tareas-titulo{ font-family:'IBM Plex Mono',monospace; font-size:0.64rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--walnut-soft); margin:8px 0 2px; }
+  .tarea-fila{ display:flex; align-items:center; gap:10px; width:100%; padding:7px 0; background:none; border:none; text-align:left; font-family:'Work Sans',sans-serif; font-size:0.86rem; color:var(--walnut); }
+  .tarea-fila + .tarea-fila{ border-top:1px dashed var(--line); }
+  .tarea-check{ flex-shrink:0; width:24px; height:24px; border-radius:6px; border:2px solid var(--walnut-soft); background:#fff; cursor:pointer; padding:0; position:relative; }
+  .tarea-check.hecho{ background:#2C6B3F; border-color:#2C6B3F; }
+  .tarea-check.hecho::after{ content:'✓'; position:absolute; inset:0; color:#fff; font-size:0.9rem; font-weight:700; line-height:20px; text-align:center; }
+  .tarea-texto{ flex:1; min-width:0; background:none; border:none; padding:0; text-align:left; font:inherit; color:inherit; cursor:pointer; }
+  .tarea-fila.hecha .tarea-texto{ text-decoration:line-through; opacity:0.55; }
+  .tarea-fila .paso-fecha{ flex-shrink:0; font-size:0.74rem; }
+  .tarea-vacia .tarea-texto{ color:var(--walnut-soft); font-style:italic; }
   .obra-hero-paso{ display:flex; align-items:center; gap:8px; width:100%; padding:11px 16px 12px; background:none; border:none; border-top:1px solid var(--line); font-family:'Work Sans',sans-serif; font-size:0.82rem; color:var(--walnut); text-align:left; cursor:pointer; }
   .obra-hero-paso-label{ font-family:'IBM Plex Mono',monospace; font-size:0.64rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--walnut-soft); flex-shrink:0; }
   .obra-hero-paso .paso-resumen-texto{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
@@ -2489,7 +2501,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.43 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.44 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -7010,7 +7022,7 @@
   }
 
   // Cabecera de la obra (v2.23): nombre, estado, datos clave, acciones rápidas, cobro y próximo paso.
-  function htmlCabeceraObra(proyecto, totalAbonos){
+  function htmlCabeceraObra(proyecto, totalAbonos, pendientes){
     const telefono = telefonoClienteDe(proyecto);
     const numero = normalizarTelefonoWhatsapp(telefono);
     const mapa = enlaceMapa((proyecto.direccion || '').trim());
@@ -7048,12 +7060,31 @@
           <a class="obra-hero-accion${numero ? '' : ' inactivo'}" href="${numero ? 'https://wa.me/' + numero : '#'}" target="_blank" rel="noopener"><span class="ico">💬</span>WhatsApp</a>
         </div>
         ${cobrado != null ? `
-        <button type="button" class="obra-hero-paso" data-ir="obra">
-          <span class="obra-hero-paso-label">Próximo paso</span>
-          ${hayPaso
-            ? `<span class="paso-resumen-texto">${escapeHtml(proyecto.proximo_paso)}</span><span class="paso-fecha ${estadoFechaPaso(proyecto.proximo_paso_fecha)}">${escapeHtml(textoFechaPaso(proyecto.proximo_paso_fecha))}</span>`
-            : `<span class="paso-resumen-texto obra-hero-sinpaso">Sin próximo paso · toca para poner uno</span>`}
-        </button>` : ''}
+        <div class="obra-hero-tareas">
+          <div class="tareas-titulo">Próximo paso</div>
+          ${htmlTareaPaso(proyecto)}
+          ${(pendientes || []).length ? `<div class="tareas-titulo">Pendientes</div>${pendientes.map(htmlTareaPendiente).join('')}` : ''}
+        </div>` : ''}
+      </div>`;
+  }
+
+  // v2.44: próximo paso y pendientes como lista para marcar (cabecera y pestaña Pendientes)
+  function htmlTareaPaso(proyecto){
+    const hay = !!(proyecto.proximo_paso && proyecto.proximo_paso.trim());
+    const puedePlan = tienePermiso('cambiar_estado_proyecto') || tienePermiso('editar_presupuesto');
+    if(!hay) return `<button type="button" class="tarea-fila tarea-vacia" data-ir="obra"><span class="tarea-texto">Sin próximo paso${puedePlan ? ' · toca para poner uno' : ''}</span></button>`;
+    return `
+      <div class="tarea-fila">
+        ${puedePlan ? `<button type="button" class="tarea-check" data-tarea="paso" aria-label="Marcar el próximo paso como hecho"></button>` : ''}
+        <button type="button" class="tarea-texto" data-ir="obra">${escapeHtml(proyecto.proximo_paso)}</button>
+        <span class="paso-fecha ${estadoFechaPaso(proyecto.proximo_paso_fecha)}">${escapeHtml(textoFechaPaso(proyecto.proximo_paso_fecha))}</span>
+      </div>`;
+  }
+  function htmlTareaPendiente(pe){
+    return `
+      <div class="tarea-fila">
+        <button type="button" class="tarea-check" data-tarea="pendiente" data-id="${pe.id}" aria-label="Marcar como resuelto"></button>
+        <button type="button" class="tarea-texto" data-ir="pendientes">${escapeHtml(pe.categoria)}${pe.nota ? ' — ' + escapeHtml(pe.nota) : ''}</button>
       </div>`;
   }
 
@@ -7101,15 +7132,6 @@
     `).join('');
 
     const pendientes = datos.pendientes || [];
-    const pendientesHtml = pendientes.map(pe => `
-      <div class="proyecto-gasto-linea">
-        <span class="proyecto-gasto-nombre">${escapeHtml(pe.categoria)}${pe.nota ? ' — ' + escapeHtml(pe.nota) : ''}</span>
-        <span class="proyecto-gasto-derecha">
-          <span class="proyecto-gasto-fecha">${pe.created_at ? new Date(pe.created_at).toLocaleDateString('es-ES', {day:'numeric', month:'short'}) : ''}</span>
-          <button type="button" class="proy-pendiente-resolver" data-id="${pe.id}" aria-label="Marcar como resuelto">✓</button>
-        </span>
-      </div>
-    `).join('');
 
     const eventosHistorial = eventosHistorialObra(datos, puedeVerFinanzas);
     const puedePlanObra = tienePermiso('cambiar_estado_proyecto') || tienePermiso('editar_presupuesto');
@@ -7130,7 +7152,7 @@
     const fotosObraFicha = datos.fotos || [];
 
     contenedor.innerHTML = `
-      ${htmlCabeceraObra(proyecto, totalAbonos)}
+      ${htmlCabeceraObra(proyecto, totalAbonos, pendientes)}
 
       <div class="ficha-tabs" id="fichaTabs" role="tablist">
         ${pestanas.map(t => `<button type="button" class="ficha-tab${t.id === pestanaActiva ? ' activa' : ''}" data-tab="${t.id}" role="tab">${t.label}${t.num ? `<span class="ficha-tab-num${t.alerta ? ' alerta' : ''}">${t.num}</span>` : ''}</button>`).join('')}
@@ -7143,7 +7165,12 @@
       ${panel('pendientes', `
       <div class="proyecto-grupo" id="grupoPendientes">
         <div class="proyecto-header"><h3 class="proyecto-nombre">📝 Pendientes</h3></div>
-        ${pendientes.length ? pendientesHtml : '<p class="pendientes-vacio" id="pendientesVacio">No hay nada pendiente en esta obra.</p>'}
+        <div class="tareas-lista">
+          <div class="tareas-titulo">Próximo paso</div>
+          ${htmlTareaPaso(proyecto)}
+          ${pendientes.length ? `<div class="tareas-titulo">Pendientes</div>${pendientes.map(htmlTareaPendiente).join('')}` : ''}
+        </div>
+        ${pendientes.length ? '' : '<p class="pendientes-vacio" id="pendientesVacio">No hay nada pendiente en esta obra.</p>'}
         <button type="button" class="btn-anotar-pendiente" id="btnAnotarPendienteFicha">➕ Anotar pendiente</button>
       </div>
 
@@ -7307,23 +7334,26 @@
       });
     }
 
-    contenedor.querySelectorAll('.proy-pendiente-resolver').forEach(btn=>{
+    // v2.44: marcar el próximo paso o un pendiente (en la cabecera o en la pestaña)
+    contenedor.querySelectorAll('.tarea-check').forEach(btn=>{
       btn.addEventListener('click', async ()=>{
+        if(btn.classList.contains('hecho')) return;
+        const filas = btn.dataset.tarea === 'paso'
+          ? contenedor.querySelectorAll('.tarea-check[data-tarea="paso"]')
+          : contenedor.querySelectorAll('.tarea-check[data-tarea="pendiente"][data-id="' + btn.dataset.id + '"]');
+        filas.forEach(b => { b.classList.add('hecho'); b.closest('.tarea-fila').classList.add('hecha'); });
+        if(btn.dataset.tarea === 'paso'){
+          const texto = proyecto.proximo_paso;
+          const ok = await guardarEnProyecto(proyecto, { proximo_paso: null, proximo_paso_fecha: null }, 'paso_hecho', 'Hecho: ' + texto, null);
+          if(ok) toast('¡Hecho! Queda apuntado en el historial.');
+          else filas.forEach(b => { b.classList.remove('hecho'); b.closest('.tarea-fila').classList.remove('hecha'); });
+          return;
+        }
         const id = parseInt(btn.dataset.id);
         await marcarPendienteResuelto(id, proyecto.nombre);
         datos.pendientes = (datos.pendientes || []).filter(pe => pe.id !== id);
         pendientesPorProyectoCache[proyecto.nombre] = datos.pendientes.length;
-        const fila = btn.closest('.proyecto-gasto-linea');
-        if(fila) fila.remove();
-        const numPend = contenedor.querySelector('.ficha-tab[data-tab="pendientes"] .ficha-tab-num');
-        if(numPend){ if(datos.pendientes.length) numPend.textContent = datos.pendientes.length; else numPend.remove(); }
-        if(datos.pendientes.length === 0){
-          const grupoPendientes = document.getElementById('grupoPendientes');
-          const btnAnotar = document.getElementById('btnAnotarPendienteFicha');
-          if(grupoPendientes && btnAnotar && !document.getElementById('pendientesVacio')){
-            btnAnotar.insertAdjacentHTML('beforebegin', '<p class="pendientes-vacio" id="pendientesVacio">No hay nada pendiente en esta obra.</p>');
-          }
-        }
+        await recargarFichaObra(proyecto);
       });
     });
     const btnAnotarPendienteFicha = contenedor.querySelector('#btnAnotarPendienteFicha');
