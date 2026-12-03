@@ -1821,44 +1821,9 @@
 
 <section class="view" id="view-facturacion">
 
-  <div class="presu-wrap" style="padding-bottom:0;">
-    <h4 class="dinero-panel-titulo ingreso" style="margin-top:8px;">Ingresos</h4>
-  </div>
-  <div class="dinero-panel-row" style="margin:0 18px 22px;">
-    <button type="button" class="metodo-btn" data-modo="ingreso" data-metodo="camara">
-      <div class="metodo-icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg></div>
-      <span class="metodo-label">Cámara</span>
-      <span class="metodo-tag">Próximamente</span>
-    </button>
-    <button type="button" class="metodo-btn" data-modo="ingreso" data-metodo="microfono">
-      <div class="metodo-icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/></svg></div>
-      <span class="metodo-label">Micrófono</span>
-      <span class="metodo-tag">Próximamente</span>
-    </button>
-    <button type="button" class="metodo-btn" data-modo="ingreso" data-metodo="teclado">
-      <div class="metodo-icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h12"/></svg></div>
-      <span class="metodo-label">Teclado</span>
-    </button>
-  </div>
-
-  <div class="presu-wrap" style="padding-top:0; padding-bottom:0;">
-    <h4 class="dinero-panel-titulo gasto">Gastos</h4>
-  </div>
-  <div class="dinero-panel-row" style="margin:0 18px 22px;">
-    <button type="button" class="metodo-btn" data-modo="gasto" data-metodo="camara">
-      <div class="metodo-icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg></div>
-      <span class="metodo-label">Cámara</span>
-      <span class="metodo-tag">Próximamente</span>
-    </button>
-    <button type="button" class="metodo-btn" data-modo="gasto" data-metodo="microfono">
-      <div class="metodo-icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/></svg></div>
-      <span class="metodo-label">Micrófono</span>
-      <span class="metodo-tag">Próximamente</span>
-    </button>
-    <button type="button" class="metodo-btn" data-modo="gasto" data-metodo="teclado">
-      <div class="metodo-icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h12"/></svg></div>
-      <span class="metodo-label">Teclado</span>
-    </button>
+  <div class="dinero-panel-row" style="margin:14px 18px 18px;">
+    <button type="button" class="pd-link" id="btnFactIngreso" style="margin:0; flex:1; justify-content:center; background:#DCEEDD; border-color:#BFE0C4; color:#2C6B3F;">➕ Registrar ingreso</button>
+    <button type="button" class="pd-link" id="btnFactGasto" style="margin:0; flex:1; justify-content:center; background:#F5DBD8; border-color:#E9B9B2; color:var(--red);">➖ Registrar gasto</button>
   </div>
 
   <div class="presu-wrap" style="padding-top:0;">
@@ -2519,7 +2484,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.48 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.49 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -7947,46 +7912,31 @@
   const dineroSheetTitle = document.getElementById('dineroSheetTitle');
   const dineroSheetList = document.getElementById('dineroSheetList');
   let modoDinero = 'gasto';       // 'ingreso' | 'gasto'
-  let pasoDinero = 'metodo';      // 'metodo' | 'formulario' | 'exito'
+  let pasoDinero = 'formulario';  // 'formulario' | 'exito' (v2.49: sin elegir método)
   let proyectoDinero = null;      // nombre del proyecto elegido, o '' para General
   let proyectoDineroId = null;    // su número (v2.23)
-  let metodoDineroPreelegido = null; // 'teclado' si ya se eligió el método antes de elegir proyecto (desde Inicio)
+  let dineroDesdeProyecto = false; // true si se abrió desde una obra: «Volver» regresa a ella
   let ultimoGuardadoDinero = null;
 
   function abrirDinero(modo){
     modoDinero = modo;
     proyectoDinero = null; proyectoDineroId = null;
-    metodoDineroPreelegido = null;
-    abrirDineroSheet();
-  }
-  function abrirDineroConMetodo(modo, metodo){
-    modoDinero = modo;
-    proyectoDinero = null; proyectoDineroId = null;
-    metodoDineroPreelegido = metodo;
+    dineroDesdeProyecto = false;
     abrirDineroSheet();
   }
   function abrirDineroDesdeProyecto(modo, proyecto){
     // Ya estamos dentro de la tarjeta de este proyecto: no hace falta
-    // preguntarlo de nuevo, se salta el sheet y va directo a elegir método.
+    // preguntarlo de nuevo, se salta el sheet y va directo al formulario.
     modoDinero = modo;
     proyectoDinero = proyecto.nombre;
     proyectoDineroId = proyecto.id || null;
-    metodoDineroPreelegido = null;
-    pasoDinero = 'metodo';
+    dineroDesdeProyecto = true;
+    pasoDinero = 'formulario';
     irAVista('dinero');
     renderDinero();
   }
-  document.querySelectorAll('#view-facturacion .metodo-btn').forEach(btn=>{
-    btn.addEventListener('click', ()=>{
-      const modo = btn.dataset.modo;
-      const metodo = btn.dataset.metodo;
-      if(metodo === 'teclado'){
-        abrirDineroConMetodo(modo, 'teclado');
-      } else {
-        toast('Próximamente: registrar por ' + (metodo === 'camara' ? 'foto' : 'voz') + '.');
-      }
-    });
-  });
+  document.getElementById('btnFactIngreso').addEventListener('click', ()=> abrirDinero('ingreso'));
+  document.getElementById('btnFactGasto').addEventListener('click', ()=> abrirDinero('gasto'));
   document.getElementById('navMoreIngreso').addEventListener('click', ()=>{ cerrarNavMore(); abrirDinero('ingreso'); });
   document.getElementById('navMoreGasto').addEventListener('click', ()=>{ cerrarNavMore(); abrirDinero('gasto'); });
   document.getElementById('navMoreFotos').addEventListener('click', ()=>{
@@ -8015,7 +7965,7 @@
           proyectoDinero = btn.dataset.nombre;
           proyectoDineroId = btn.dataset.id ? parseInt(btn.dataset.id) : null;
           cerrarDineroSheet();
-          pasoDinero = metodoDineroPreelegido === 'teclado' ? 'formulario' : 'metodo';
+          pasoDinero = 'formulario';
           irAVista('dinero');
           renderDinero();
         });
@@ -8031,49 +7981,8 @@
   dineroSheetOverlay.addEventListener('click', cerrarDineroSheet);
 
   function renderDinero(){
-    if(pasoDinero === 'metodo') return renderDineroMetodo();
     if(pasoDinero === 'formulario') return renderDineroFormulario();
     if(pasoDinero === 'exito') return renderDineroExito();
-  }
-
-  function renderDineroMetodo(){
-    const titulo = modoDinero === 'ingreso' ? 'Registrar ingreso' : 'Registrar gasto';
-    dineroContentEl.innerHTML = `
-      <div class="presu-wrap" style="padding-bottom:8px;">
-        <button type="button" class="volver-btn" id="dineroVolverProyecto">← Elegir otro proyecto</button>
-        <div class="presu-header">
-          <h2>${titulo}</h2>
-          <p>${proyectoDinero || 'General / Sin proyecto'}</p>
-        </div>
-      </div>
-      <div class="metodo-grid">
-        <button type="button" class="metodo-btn" data-metodo="camara">
-          <div class="metodo-icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg></div>
-          <span class="metodo-label">Cámara</span>
-          <span class="metodo-tag">Próximamente</span>
-        </button>
-        <button type="button" class="metodo-btn" data-metodo="microfono">
-          <div class="metodo-icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/></svg></div>
-          <span class="metodo-label">Micrófono</span>
-          <span class="metodo-tag">Próximamente</span>
-        </button>
-        <button type="button" class="metodo-btn" data-metodo="teclado">
-          <div class="metodo-icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h12"/></svg></div>
-          <span class="metodo-label">Teclado</span>
-        </button>
-      </div>
-    `;
-    document.getElementById('dineroVolverProyecto').addEventListener('click', abrirDineroSheet);
-    dineroContentEl.querySelectorAll('.metodo-btn').forEach(btn=>{
-      btn.addEventListener('click', ()=>{
-        if(btn.dataset.metodo === 'teclado'){
-          pasoDinero = 'formulario';
-          renderDinero();
-        } else {
-          toast('Próximamente: registrar por ' + (btn.dataset.metodo === 'camara' ? 'foto' : 'voz') + '.');
-        }
-      });
-    });
   }
 
   function renderDineroFormulario(){
@@ -8147,8 +8056,8 @@
     }
     const idBotonVolver = modoDinero === 'gasto' ? 'dineroVolverMetodoGasto' : 'dineroVolverMetodoIngreso';
     document.getElementById(idBotonVolver).addEventListener('click', ()=>{
-      pasoDinero = 'metodo';
-      renderDinero();
+      if(dineroDesdeProyecto){ try{ history.back(); } catch(err){ irAVista('inicio'); } }
+      else abrirDineroSheet();
     });
   }
 
@@ -8225,7 +8134,7 @@
       </div>
     `;
     document.getElementById('btnDineroOtro').addEventListener('click', ()=>{
-      pasoDinero = 'metodo';
+      pasoDinero = 'formulario';
       renderDinero();
     });
     document.getElementById('btnDineroInicio').addEventListener('click', ()=> irAVista('inicio'));
