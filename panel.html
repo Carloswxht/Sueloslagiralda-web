@@ -1351,7 +1351,7 @@
   .tarea-fila{ display:flex; align-items:center; gap:10px; padding:10px 16px 11px; border-top:1px solid var(--line); background:var(--card,#FBF8F1); transition:opacity .25s, transform .25s; }
   .tarea-fila[hidden]{ display:none; }
   .tarea-fila.saliendo{ opacity:0; transform:translateX(30px); }
-  .tarea-check{ flex-shrink:0; width:26px; height:26px; border-radius:50%; border:1.5px solid #4C7A4C; background:none; color:#4C7A4C; font-size:0.85rem; font-weight:700; cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; }
+  .tarea-check{ flex-shrink:0; width:30px; height:30px; border-radius:50%; border:1.5px solid #4C7A4C; background:none; color:#4C7A4C; font-size:0.85rem; font-weight:700; cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; }
   .tarea-check:active, .tarea-fila.saliendo .tarea-check{ background:#4C7A4C; color:#fff; }
   .tarea-cuerpo{ flex:1; min-width:0; display:flex; align-items:baseline; gap:8px; background:none; border:none; padding:0; text-align:left; font-family:'Work Sans',sans-serif; font-size:0.82rem; color:var(--walnut); cursor:pointer; }
   .tarea-label{ flex-shrink:0; font-family:'IBM Plex Mono',monospace; font-size:0.64rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--walnut-soft); }
@@ -7073,16 +7073,16 @@
       </div>`;
     return `
       <div class="tarea-fila" data-tarea-card="paso">
-        ${puedePlan ? `<button type="button" class="tarea-check" data-tarea="paso" aria-label="Marcar el próximo paso como hecho">✓</button>` : ''}
         <button type="button" class="tarea-cuerpo" data-ir="obra"><span class="tarea-label">Próximo paso</span><span class="tarea-texto">${escapeHtml(proyecto.proximo_paso)}</span></button>
         <span class="paso-fecha ${estadoFechaPaso(proyecto.proximo_paso_fecha)}">${escapeHtml(textoFechaPaso(proyecto.proximo_paso_fecha))}</span>
+        ${puedePlan ? `<button type="button" class="tarea-check" data-tarea="paso" aria-label="Marcar el próximo paso como hecho">✓</button>` : ''}
       </div>`;
   }
   function htmlTareaPendiente(pe){
     return `
       <div class="tarea-fila" data-tarea-card="pendiente-${pe.id}">
-        <button type="button" class="tarea-check" data-tarea="pendiente" data-id="${pe.id}" aria-label="Marcar como resuelto">✓</button>
         <button type="button" class="tarea-cuerpo" data-ir="pendientes"><span class="tarea-label">Pendiente</span><span class="tarea-texto">${escapeHtml(pe.nota || pe.categoria)}</span></button>
+        <button type="button" class="tarea-check" data-tarea="pendiente" data-id="${pe.id}" aria-label="Marcar como resuelto">✓</button>
       </div>`;
   }
 
