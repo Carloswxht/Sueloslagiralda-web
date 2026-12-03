@@ -2339,6 +2339,18 @@
   </div>
 </div>
 
+<!-- ===================== PRÓXIMO PASO DE LA OBRA (v2.48) ===================== -->
+<div class="foto-modal" id="pasoSheet">
+  <div class="foto-modal-box cita-box">
+    <h3 id="pasoSheetTitulo">Anotar próximo paso</h3>
+    <p class="pendiente-sheet-proyecto" id="pasoSheetProyecto"></p>
+    <label>Qué hay que hacer<input type="text" id="pasoTexto" maxlength="200" placeholder="Ej.: Llevar el rodapié a la obra"></label>
+    <label>Para cuándo <span class="cita-opc">(opcional)</span><input type="date" id="pasoFecha"></label>
+    <button type="button" class="presu-btn-generar" id="btnGuardarPaso">Guardar</button>
+    <button type="button" class="foto-modal-cancelar" id="btnCerrarPaso">Cancelar</button>
+  </div>
+</div>
+
 <!-- ===================== ANOTAR PENDIENTE DE OBRA ===================== -->
 <div class="foto-modal" id="pendienteSheet">
   <div class="foto-modal-box">
@@ -2507,7 +2519,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.47 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.48 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -5674,6 +5686,39 @@
   }
   document.getElementById('btnCancelarPendiente').addEventListener('click', cerrarPendienteSheet);
 
+  // v2.48: formulario del próximo paso (sube desde abajo)
+  const pasoSheet = document.getElementById('pasoSheet');
+  let pasoSheetProyecto = null;
+  function abrirPasoSheet(proyecto){
+    pasoSheetProyecto = proyecto;
+    const hay = !!(proyecto.proximo_paso && proyecto.proximo_paso.trim());
+    document.getElementById('pasoSheetTitulo').textContent = hay ? 'Cambiar próximo paso' : 'Anotar próximo paso';
+    document.getElementById('pasoSheetProyecto').textContent = proyecto.nombre || '';
+    document.getElementById('pasoTexto').value = hay ? proyecto.proximo_paso : '';
+    document.getElementById('pasoFecha').value = proyecto.proximo_paso_fecha || '';
+    document.getElementById('btnGuardarPaso').disabled = false;
+    pasoSheet.classList.add('active');
+    setTimeout(() => document.getElementById('pasoTexto').focus(), 50);
+  }
+  function cerrarPasoSheet(){
+    pararDictado();
+    pasoSheet.classList.remove('active');
+    pasoSheetProyecto = null;
+  }
+  document.getElementById('btnCerrarPaso').addEventListener('click', cerrarPasoSheet);
+  document.getElementById('btnGuardarPaso').addEventListener('click', async () => {
+    const proyecto = pasoSheetProyecto;
+    if(!proyecto) return;
+    const texto = document.getElementById('pasoTexto').value.trim();
+    const fecha = document.getElementById('pasoFecha').value || null;
+    if(!texto){ toast('Escribe o dicta qué hay que hacer.'); return; }
+    pararDictado();
+    const btn = document.getElementById('btnGuardarPaso');
+    const ok = await guardarEnProyecto(proyecto, { proximo_paso: texto, proximo_paso_fecha: fecha }, 'proximo_paso',
+      'Próximo paso: ' + texto + (fecha ? ' (' + fechaObraTexto(fecha) + ')' : ''), btn);
+    if(ok){ cerrarPasoSheet(); toast('Próximo paso guardado.'); }
+  });
+
   const leadManualSheet = document.getElementById('leadManualSheet');
   const btnNuevoLeadManual = document.getElementById('btnNuevoLeadManual');
   if(btnNuevoLeadManual){
@@ -7575,31 +7620,15 @@
       </div>`;
   }
 
+  // v2.48: el próximo paso con el mismo formato que los pendientes; se anota o se cambia en un formulario que sube desde abajo
   function htmlProximoPaso(proyecto, puedePlan){
     const hay = !!(proyecto.proximo_paso && proyecto.proximo_paso.trim());
     if(!hay && !puedePlan) return '';
-    const estado = estadoFechaPaso(proyecto.proximo_paso_fecha);
     return `
-      <div class="proyecto-grupo" id="grupoProximoPaso">
+      <div class="proyecto-grupo tareas-grupo" id="grupoProximoPaso">
         <div class="proyecto-header"><h3 class="proyecto-nombre">⏭️ Próximo paso</h3></div>
-        ${hay ? `
-        <div class="paso-actual" id="pasoActual">
-          <div class="paso-texto">${escapeHtml(proyecto.proximo_paso)}</div>
-          <div class="paso-fecha ${estado}">${escapeHtml(textoFechaPaso(proyecto.proximo_paso_fecha))}</div>
-          ${puedePlan ? `
-          <div class="obra-botones">
-            <button type="button" class="obra-guardar" id="btnPasoHecho">✓ Hecho</button>
-            <button type="button" class="obra-guardar secundario" id="btnPasoCambiar">Cambiar</button>
-          </div>` : ''}
-        </div>` : ''}
-        ${puedePlan ? `
-        <div class="obra-datos" id="formProximoPaso" style="${hay ? 'display:none;' : ''}">
-          <div class="obra-form-fila"><label>Qué hay que hacer<input type="text" id="pasoTexto" maxlength="200" placeholder="Ej.: Llevar el rodapié a la obra" value="${hay ? escapeHtml(proyecto.proximo_paso) : ''}"></label></div>
-          <div class="obra-form-fila">
-            <label>Para cuándo<input type="date" id="pasoFecha" value="${escapeHtml(proyecto.proximo_paso_fecha || '')}"></label>
-            <button type="button" class="obra-guardar" id="btnGuardarPaso">Guardar</button>
-          </div>
-        </div>` : ''}
+        ${hay ? htmlTareaPaso(proyecto) : '<p class="pendientes-vacio">Sin próximo paso.</p>'}
+        ${puedePlan ? `<button type="button" class="btn-anotar-pendiente" id="btnAnotarPaso">${hay ? '✏️ Cambiar próximo paso' : '➕ Anotar próximo paso'}</button>` : ''}
       </div>`;
   }
 
@@ -7745,27 +7774,8 @@
         .then(ok => { if(ok) toast('Fechas de obra guardadas.'); });
     });
 
-    const btnGuardarPaso = $('#btnGuardarPaso');
-    if(btnGuardarPaso) btnGuardarPaso.addEventListener('click', () => {
-      const texto = $('#pasoTexto').value.trim();
-      const fecha = $('#pasoFecha').value || null;
-      if(!texto){ toast('Escribe qué hay que hacer.'); return; }
-      guardarEnProyecto(proyecto, { proximo_paso: texto, proximo_paso_fecha: fecha }, 'proximo_paso',
-        'Próximo paso: ' + texto + (fecha ? ' (' + fechaObraTexto(fecha) + ')' : ''), btnGuardarPaso)
-        .then(ok => { if(ok) toast('Próximo paso guardado. Saldrá en Inicio.'); });
-    });
-    const btnCambiar = $('#btnPasoCambiar');
-    if(btnCambiar) btnCambiar.addEventListener('click', () => {
-      $('#formProximoPaso').style.display = '';
-      $('#pasoActual').style.display = 'none';
-      $('#pasoTexto').focus();
-    });
-    const btnHecho = $('#btnPasoHecho');
-    if(btnHecho) btnHecho.addEventListener('click', () => {
-      const texto = proyecto.proximo_paso;
-      guardarEnProyecto(proyecto, { proximo_paso: null, proximo_paso_fecha: null }, 'paso_hecho', 'Hecho: ' + texto, btnHecho)
-        .then(ok => { if(ok) toast('¡Hecho! Queda apuntado en el historial.'); });
-    });
+    const btnAnotarPaso = $('#btnAnotarPaso');
+    if(btnAnotarPaso) btnAnotarPaso.addEventListener('click', () => abrirPasoSheet(proyecto));
 
     contenedor.querySelectorAll('.material-rapido').forEach(chip => chip.addEventListener('click', () => {
       contenedor.querySelectorAll('.material-rapido').forEach(c => c.classList.toggle('activo', c === chip));
