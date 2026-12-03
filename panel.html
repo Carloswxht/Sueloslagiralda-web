@@ -1272,6 +1272,7 @@
   .obra-boton:active{ background:var(--stone); }
   .obra-boton.inactivo{ opacity:0.45; pointer-events:none; }
   .obra-form-fila{ display:flex; gap:8px; align-items:flex-end; }
+  .obra-form-fila[hidden]{ display:none; }
   .obra-form-fila label{ flex:1; display:flex; flex-direction:column; gap:4px; min-width:0;
     font-family:'IBM Plex Mono',monospace; font-size:0.64rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--walnut-soft); }
   .obra-form-fila input, .obra-form-fila select{
@@ -1301,6 +1302,11 @@
   .material-estado.en_obra{ background:#DCEEDD; color:#2C6B3F; }
   .material-estado:disabled{ cursor:default; }
   .material-form{ padding:10px 15px 14px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:8px; }
+  .material-rapidos-titulo{ font-size:0.8rem; font-weight:600; color:var(--walnut-soft); }
+  .material-rapidos{ display:flex; flex-wrap:wrap; gap:7px; }
+  .material-rapido{ padding:8px 12px; border-radius:18px; border:1px solid var(--line); background:var(--card,#FBF8F1); font-family:'Work Sans',sans-serif; font-size:0.84rem; color:var(--walnut); cursor:pointer; }
+  .material-rapido.otro{ border-style:dashed; }
+  .material-rapido.activo{ background:var(--walnut); border-color:var(--walnut); color:#fff; }
   .material-resumen{ padding:0 15px 8px; font-size:0.76rem; color:var(--walnut-soft); }
   .nota-etiquetas{ display:flex; flex-wrap:wrap; gap:6px; }
   .nota-etiqueta, .hist-filtro{
@@ -2483,7 +2489,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.42 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.43 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -7110,8 +7116,8 @@
 
     const pestanas = [
       { id: 'obra', label: 'Obra' },
-      { id: 'pendientes', label: 'Pendientes', num: pendientes.length, alerta: true },
-      { id: 'material', label: 'Material', num: (datos.materiales || []).filter(m => m.estado !== 'en_obra').length },
+      // v2.43: pendientes y material, juntos en una pestaña
+      { id: 'pendientes', label: 'Pendientes y material', num: pendientes.length + (datos.materiales || []).filter(m => m.estado !== 'en_obra').length, alerta: true },
       puedeVerFinanzas ? { id: 'dinero', label: 'Dinero' } : null,
       { id: 'fotos', label: 'Fotos', num: (datos.fotos || []).length },
       { id: 'notas', label: 'Notas' },
@@ -7119,6 +7125,7 @@
     ].filter(Boolean);
     let pestanaActiva = 'obra';
     try{ pestanaActiva = localStorage.getItem('fichaObraPestana') || 'obra'; } catch(err){}
+    if(pestanaActiva === 'material') pestanaActiva = 'pendientes';
     if(!pestanas.some(t => t.id === pestanaActiva)) pestanaActiva = 'obra';
     const panel = (id, html) => `<div class="ficha-panel" data-panel="${id}"${id === pestanaActiva ? '' : ' hidden'}>${html}</div>`;
     const fotosObraFicha = datos.fotos || [];
@@ -7141,9 +7148,8 @@
         <button type="button" class="btn-anotar-pendiente" id="btnAnotarPendienteFicha">➕ Anotar pendiente</button>
       </div>
 
+      ${htmlMaterialObra(datos.materiales || [])}
 `)}
-
-      ${panel('material', htmlMaterialObra(datos.materiales || []))}
 
       ${puedeVerFinanzas ? panel('dinero', `
       <div class="dinero-panel-row" style="margin:12px 15px 14px;">
@@ -7310,7 +7316,8 @@
         const fila = btn.closest('.proyecto-gasto-linea');
         if(fila) fila.remove();
         const numPend = contenedor.querySelector('.ficha-tab[data-tab="pendientes"] .ficha-tab-num');
-        if(numPend){ if(datos.pendientes.length) numPend.textContent = datos.pendientes.length; else numPend.remove(); }
+        const numTotal = datos.pendientes.length + (datos.materiales || []).filter(m => m.estado !== 'en_obra').length;
+        if(numPend){ if(numTotal) numPend.textContent = numTotal; else numPend.remove(); }
         if(datos.pendientes.length === 0){
           const grupoPendientes = document.getElementById('grupoPendientes');
           const btnAnotar = document.getElementById('btnAnotarPendienteFicha');
@@ -7391,6 +7398,19 @@
   const ESTADOS_MATERIAL = { falta: 'Falta', pedido: 'Pedido', en_obra: 'En obra' };
   const SIGUIENTE_ESTADO_MATERIAL = { falta: 'pedido', pedido: 'en_obra', en_obra: 'falta' };
   const UNIDADES_MATERIAL = ['m²', 'ml', 'cajas', 'uds', 'rollos', 'sacos', 'kg', 'l'];
+  // v2.43: lo que más se usa, para tocar en vez de escribir (con su unidad habitual)
+  const MATERIALES_RAPIDOS = [
+    { nombre: 'Rodapié', unidad: 'ml' },
+    { nombre: 'Manta aislante', unidad: 'm²' },
+    { nombre: 'Plástico antihumedad', unidad: 'm²' },
+    { nombre: 'Masilla', unidad: 'uds' },
+    { nombre: 'Perfiles de remate', unidad: 'uds' },
+    { nombre: 'Cola / adhesivo', unidad: 'uds' },
+    { nombre: 'Silicona', unidad: 'uds' },
+    { nombre: 'Autonivelante', unidad: 'sacos' },
+    { nombre: 'Clavos / puntas', unidad: 'cajas' },
+    { nombre: 'Tornillos y tacos', unidad: 'cajas' }
+  ];
   const TIPOS_HISTORIAL_DINERO = ['ingreso', 'gasto', 'gasto_borrado', 'edicion'];
 
   // Fechas de obra: se guardan como 'AAAA-MM-DD' y se comparan como texto, en la hora de aquí.
@@ -7520,8 +7540,13 @@
         ${partes.length ? `<div class="material-resumen">${partes.join(' · ')} · toca el estado para cambiarlo</div>` : '<p class="presu-hint" style="padding:0 15px 10px;">Apunta aquí lo que hace falta llevar a la obra.</p>'}
         ${lineas}
         <div class="material-form">
-          <div class="obra-form-fila"><label>Material<input type="text" id="matNombre" maxlength="200" placeholder="Ej.: Rodapié blanco 7 cm"></label></div>
-          <div class="obra-form-fila">
+          <div class="material-rapidos-titulo">¿Qué hace falta? Toca uno:</div>
+          <div class="material-rapidos" id="matRapidos">
+            ${MATERIALES_RAPIDOS.map(r => `<button type="button" class="material-rapido" data-nombre="${escapeHtml(r.nombre)}" data-unidad="${escapeHtml(r.unidad)}">${escapeHtml(r.nombre)}</button>`).join('')}
+            <button type="button" class="material-rapido otro" data-otro="1">✏️ Otro</button>
+          </div>
+          <div class="obra-form-fila" id="matNombreFila" hidden><label>Material<input type="text" id="matNombre" maxlength="200" placeholder="Ej.: Rodapié blanco 7 cm"></label></div>
+          <div class="obra-form-fila" id="matDetalleFila" hidden>
             <label>Cantidad<input type="number" id="matCantidad" min="0" step="any" inputmode="decimal" placeholder="—"></label>
             <label>Unidad<select id="matUnidad">${UNIDADES_MATERIAL.map(u => `<option value="${u}">${u}</option>`).join('')}</select></label>
             <button type="button" class="obra-guardar" id="btnAnadirMaterial">Añadir</button>
@@ -7658,12 +7683,29 @@
         .then(ok => { if(ok) toast('¡Hecho! Queda apuntado en el historial.'); });
     });
 
+    contenedor.querySelectorAll('.material-rapido').forEach(chip => chip.addEventListener('click', () => {
+      contenedor.querySelectorAll('.material-rapido').forEach(c => c.classList.toggle('activo', c === chip));
+      const nombreFila = $('#matNombreFila');
+      const nombre = $('#matNombre');
+      $('#matDetalleFila').hidden = false;
+      if(chip.dataset.otro){
+        nombreFila.hidden = false;
+        nombre.value = '';
+        nombre.focus();
+      } else {
+        nombreFila.hidden = true;
+        nombre.value = chip.dataset.nombre;
+        $('#matUnidad').value = chip.dataset.unidad;
+        $('#matCantidad').focus();
+      }
+    }));
+
     const btnMaterial = $('#btnAnadirMaterial');
     if(btnMaterial) btnMaterial.addEventListener('click', async () => {
       const material = $('#matNombre').value.trim();
       const cantidadTxt = $('#matCantidad').value;
       const unidad = $('#matUnidad').value;
-      if(!material){ toast('Escribe qué material hace falta.'); return; }
+      if(!material){ toast('Toca el material que hace falta (o «Otro» y escríbelo).'); return; }
       const cantidad = cantidadTxt === '' ? null : parseFloat(cantidadTxt);
       btnMaterial.disabled = true;
       try{
