@@ -7116,8 +7116,8 @@
 
     const pestanas = [
       { id: 'obra', label: 'Obra' },
-      // v2.43: pendientes y material, juntos en una pestaña
-      { id: 'pendientes', label: 'Pendientes y material', num: pendientes.length + (datos.materiales || []).filter(m => m.estado !== 'en_obra').length, alerta: true },
+      { id: 'pendientes', label: 'Pendientes', num: pendientes.length, alerta: true },
+      { id: 'material', label: 'Material', num: (datos.materiales || []).filter(m => m.estado !== 'en_obra').length },
       puedeVerFinanzas ? { id: 'dinero', label: 'Dinero' } : null,
       { id: 'fotos', label: 'Fotos', num: (datos.fotos || []).length },
       { id: 'notas', label: 'Notas' },
@@ -7125,7 +7125,6 @@
     ].filter(Boolean);
     let pestanaActiva = 'obra';
     try{ pestanaActiva = localStorage.getItem('fichaObraPestana') || 'obra'; } catch(err){}
-    if(pestanaActiva === 'material') pestanaActiva = 'pendientes';
     if(!pestanas.some(t => t.id === pestanaActiva)) pestanaActiva = 'obra';
     const panel = (id, html) => `<div class="ficha-panel" data-panel="${id}"${id === pestanaActiva ? '' : ' hidden'}>${html}</div>`;
     const fotosObraFicha = datos.fotos || [];
@@ -7148,8 +7147,9 @@
         <button type="button" class="btn-anotar-pendiente" id="btnAnotarPendienteFicha">➕ Anotar pendiente</button>
       </div>
 
-      ${htmlMaterialObra(datos.materiales || [])}
 `)}
+
+      ${panel('material', htmlMaterialObra(datos.materiales || []))}
 
       ${puedeVerFinanzas ? panel('dinero', `
       <div class="dinero-panel-row" style="margin:12px 15px 14px;">
@@ -7316,8 +7316,7 @@
         const fila = btn.closest('.proyecto-gasto-linea');
         if(fila) fila.remove();
         const numPend = contenedor.querySelector('.ficha-tab[data-tab="pendientes"] .ficha-tab-num');
-        const numTotal = datos.pendientes.length + (datos.materiales || []).filter(m => m.estado !== 'en_obra').length;
-        if(numPend){ if(numTotal) numPend.textContent = numTotal; else numPend.remove(); }
+        if(numPend){ if(datos.pendientes.length) numPend.textContent = datos.pendientes.length; else numPend.remove(); }
         if(datos.pendientes.length === 0){
           const grupoPendientes = document.getElementById('grupoPendientes');
           const btnAnotar = document.getElementById('btnAnotarPendienteFicha');
