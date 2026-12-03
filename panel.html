@@ -2501,7 +2501,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.44 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.45 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -7069,11 +7069,11 @@
     const puedePlan = tienePermiso('cambiar_estado_proyecto') || tienePermiso('editar_presupuesto');
     if(!hay) return `
       <div class="tarea-fila">
-        <button type="button" class="tarea-cuerpo" data-ir="obra"><span class="tarea-label">Próximo paso</span><span class="tarea-texto tarea-sin">Sin próximo paso${puedePlan ? ' · toca para poner uno' : ''}</span></button>
+        <button type="button" class="tarea-cuerpo" data-ir="pendientes"><span class="tarea-label">Próximo paso</span><span class="tarea-texto tarea-sin">Sin próximo paso${puedePlan ? ' · toca para poner uno' : ''}</span></button>
       </div>`;
     return `
       <div class="tarea-fila" data-tarea-card="paso">
-        <button type="button" class="tarea-cuerpo" data-ir="obra"><span class="tarea-label">Próximo paso</span><span class="tarea-texto">${escapeHtml(proyecto.proximo_paso)}</span></button>
+        <button type="button" class="tarea-cuerpo" data-ir="pendientes"><span class="tarea-label">Próximo paso</span><span class="tarea-texto">${escapeHtml(proyecto.proximo_paso)}</span></button>
         <span class="paso-fecha ${estadoFechaPaso(proyecto.proximo_paso_fecha)}">${escapeHtml(textoFechaPaso(proyecto.proximo_paso_fecha))}</span>
         ${puedePlan ? `<button type="button" class="tarea-check" data-tarea="paso" aria-label="Marcar el próximo paso como hecho">✓</button>` : ''}
       </div>`;
@@ -7157,13 +7157,12 @@
       </div>
 
       ${panel('obra', `
-      ${htmlDatosObra(proyecto, puedePlanObra)}
-      ${htmlProximoPaso(proyecto, puedePlanObra)}`)}
+      ${htmlDatosObra(proyecto, puedePlanObra)}`)}
 
       ${panel('pendientes', `
+      ${htmlProximoPaso(proyecto, puedePlanObra)}
       <div class="proyecto-grupo tareas-grupo" id="grupoPendientes">
         <div class="proyecto-header"><h3 class="proyecto-nombre">📝 Pendientes</h3></div>
-        ${htmlTareaPaso(proyecto)}
         ${pendientes.map(htmlTareaPendiente).join('')}
         <p class="pendientes-vacio" id="pendientesVacio"${pendientes.length ? ' hidden' : ''}>No hay pendientes en esta obra.</p>
         <button type="button" class="btn-anotar-pendiente" id="btnAnotarPendienteFicha">➕ Anotar pendiente</button>
