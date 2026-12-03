@@ -1272,6 +1272,7 @@
   .obra-boton:active{ background:var(--stone); }
   .obra-boton.inactivo{ opacity:0.45; pointer-events:none; }
   .obra-form-fila{ display:flex; gap:8px; align-items:flex-end; }
+  .obra-form-fila[hidden]{ display:none; }
   .obra-form-fila label{ flex:1; display:flex; flex-direction:column; gap:4px; min-width:0;
     font-family:'IBM Plex Mono',monospace; font-size:0.64rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--walnut-soft); }
   .obra-form-fila input, .obra-form-fila select{
@@ -1301,6 +1302,11 @@
   .material-estado.en_obra{ background:#DCEEDD; color:#2C6B3F; }
   .material-estado:disabled{ cursor:default; }
   .material-form{ padding:10px 15px 14px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:8px; }
+  .material-rapidos-titulo{ font-size:0.8rem; font-weight:600; color:var(--walnut-soft); }
+  .material-rapidos{ display:flex; flex-wrap:wrap; gap:7px; }
+  .material-rapido{ padding:8px 12px; border-radius:18px; border:1px solid var(--line); background:var(--card,#FBF8F1); font-family:'Work Sans',sans-serif; font-size:0.84rem; color:var(--walnut); cursor:pointer; }
+  .material-rapido.otro{ border-style:dashed; }
+  .material-rapido.activo{ background:var(--walnut); border-color:var(--walnut); color:#fff; }
   .material-resumen{ padding:0 15px 8px; font-size:0.76rem; color:var(--walnut-soft); }
   .nota-etiquetas{ display:flex; flex-wrap:wrap; gap:6px; }
   .nota-etiqueta, .hist-filtro{
@@ -1322,12 +1328,15 @@
   .obra-hero-eyebrow{ font-family:'IBM Plex Mono',monospace; font-size:0.66rem; letter-spacing:0.12em; text-transform:uppercase; color:var(--ocre,#C0932E); }
   .obra-hero-estado{ flex-shrink:0; font-family:'IBM Plex Mono',monospace; font-size:0.66rem; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; padding:4px 9px; border-radius:20px; }
   .obra-hero-titulo{ font-family:'Fraunces',serif; font-weight:600; font-size:1.32rem; line-height:1.2; color:#F4EFE4; margin:6px 0 8px; }
+  .obra-hero-titulo-btn{ display:block; background:none; border:none; padding:0; text-align:left; cursor:pointer; }
+  .obra-hero-titulo-btn:active{ opacity:0.75; }
+  .obra-hero-titulo-flecha{ color:var(--ocre); font-family:'Work Sans',sans-serif; font-weight:400; }
   .obra-hero-direccion{ display:block; font-family:'Work Sans',sans-serif; font-size:0.88rem; font-weight:500; color:#F4EFE4; text-decoration:none; margin:-2px 0 8px; }
   a.obra-hero-direccion{ text-decoration:underline; text-decoration-color:rgba(244,239,228,0.35); text-underline-offset:3px; }
   .obra-hero-sindir{ color:rgba(244,239,228,0.7); font-weight:400; }
   .obra-hero-meta{ display:flex; flex-wrap:wrap; gap:4px 12px; font-family:'Work Sans',sans-serif; font-size:0.8rem; color:rgba(244,239,228,0.78); }
   .obra-hero-meta span{ white-space:nowrap; }
-  .obra-hero-acciones{ display:grid; grid-template-columns:repeat(4, 1fr); border-bottom:1px solid var(--line); }
+  .obra-hero-acciones{ display:grid; grid-template-columns:repeat(2, 1fr); border-bottom:1px solid var(--line); }
   .obra-hero-accion{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:11px 2px 10px; background:none; border:none; border-right:1px solid var(--line); font-family:'Work Sans',sans-serif; font-size:0.72rem; font-weight:600; color:var(--walnut); text-decoration:none; cursor:pointer; }
   .obra-hero-accion:last-child{ border-right:none; }
   .obra-hero-accion .ico{ font-size:1.15rem; line-height:1; }
@@ -2480,7 +2489,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.41 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.43 · 3 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -7026,7 +7035,9 @@
             <span class="obra-hero-eyebrow">Obra${proyecto.id ? ' · nº ' + proyecto.id : ''}</span>
             <span class="obra-hero-estado" style="${estiloEstadoProyecto(proyecto.estado)}">${escapeHtml(ESTADO_PROYECTO_LABEL[proyecto.estado] || proyecto.estado || '')}</span>
           </div>
-          <div class="obra-hero-titulo">${escapeHtml(titulo)}</div>
+          ${puedeCliente
+            ? `<button type="button" class="obra-hero-titulo obra-hero-titulo-btn" id="btnHeroCliente" aria-label="Ver ficha del cliente">${escapeHtml(titulo)} <span class="obra-hero-titulo-flecha">›</span></button>`
+            : `<div class="obra-hero-titulo">${escapeHtml(titulo)}</div>`}
           ${direccionObra
             ? (mapa ? `<a class="obra-hero-direccion" href="${mapa}" target="_blank" rel="noopener">📍 ${escapeHtml(direccionObra)}</a>` : `<div class="obra-hero-direccion">📍 ${escapeHtml(direccionObra)}</div>`)
             : (clienteObra ? `<div class="obra-hero-direccion obra-hero-sindir">${escapeHtml(proyecto.nombre)}</div>` : '')}
@@ -7035,8 +7046,6 @@
         <div class="obra-hero-acciones">
           <a class="obra-hero-accion${numero ? '' : ' inactivo'}" href="${numero ? 'tel:+' + numero : '#'}"><span class="ico">📞</span>Llamar</a>
           <a class="obra-hero-accion${numero ? '' : ' inactivo'}" href="${numero ? 'https://wa.me/' + numero : '#'}" target="_blank" rel="noopener"><span class="ico">💬</span>WhatsApp</a>
-          <a class="obra-hero-accion${mapa ? '' : ' inactivo'}" href="${mapa || '#'}" target="_blank" rel="noopener"><span class="ico">📍</span>Cómo llegar</a>
-          <button type="button" class="obra-hero-accion${puedeCliente ? '' : ' inactivo'}" id="btnHeroCliente"><span class="ico">🗂️</span>Cliente</button>
         </div>
         ${cobrado != null ? `
         <button type="button" class="obra-hero-paso" data-ir="obra">
@@ -7388,6 +7397,19 @@
   const ESTADOS_MATERIAL = { falta: 'Falta', pedido: 'Pedido', en_obra: 'En obra' };
   const SIGUIENTE_ESTADO_MATERIAL = { falta: 'pedido', pedido: 'en_obra', en_obra: 'falta' };
   const UNIDADES_MATERIAL = ['m²', 'ml', 'cajas', 'uds', 'rollos', 'sacos', 'kg', 'l'];
+  // v2.43: lo que más se usa, para tocar en vez de escribir (con su unidad habitual)
+  const MATERIALES_RAPIDOS = [
+    { nombre: 'Rodapié', unidad: 'ml' },
+    { nombre: 'Manta aislante', unidad: 'm²' },
+    { nombre: 'Plástico antihumedad', unidad: 'm²' },
+    { nombre: 'Masilla', unidad: 'uds' },
+    { nombre: 'Perfiles de remate', unidad: 'uds' },
+    { nombre: 'Cola / adhesivo', unidad: 'uds' },
+    { nombre: 'Silicona', unidad: 'uds' },
+    { nombre: 'Autonivelante', unidad: 'sacos' },
+    { nombre: 'Clavos / puntas', unidad: 'cajas' },
+    { nombre: 'Tornillos y tacos', unidad: 'cajas' }
+  ];
   const TIPOS_HISTORIAL_DINERO = ['ingreso', 'gasto', 'gasto_borrado', 'edicion'];
 
   // Fechas de obra: se guardan como 'AAAA-MM-DD' y se comparan como texto, en la hora de aquí.
@@ -7517,8 +7539,13 @@
         ${partes.length ? `<div class="material-resumen">${partes.join(' · ')} · toca el estado para cambiarlo</div>` : '<p class="presu-hint" style="padding:0 15px 10px;">Apunta aquí lo que hace falta llevar a la obra.</p>'}
         ${lineas}
         <div class="material-form">
-          <div class="obra-form-fila"><label>Material<input type="text" id="matNombre" maxlength="200" placeholder="Ej.: Rodapié blanco 7 cm"></label></div>
-          <div class="obra-form-fila">
+          <div class="material-rapidos-titulo">¿Qué hace falta? Toca uno:</div>
+          <div class="material-rapidos" id="matRapidos">
+            ${MATERIALES_RAPIDOS.map(r => `<button type="button" class="material-rapido" data-nombre="${escapeHtml(r.nombre)}" data-unidad="${escapeHtml(r.unidad)}">${escapeHtml(r.nombre)}</button>`).join('')}
+            <button type="button" class="material-rapido otro" data-otro="1">✏️ Otro</button>
+          </div>
+          <div class="obra-form-fila" id="matNombreFila" hidden><label>Material<input type="text" id="matNombre" maxlength="200" placeholder="Ej.: Rodapié blanco 7 cm"></label></div>
+          <div class="obra-form-fila" id="matDetalleFila" hidden>
             <label>Cantidad<input type="number" id="matCantidad" min="0" step="any" inputmode="decimal" placeholder="—"></label>
             <label>Unidad<select id="matUnidad">${UNIDADES_MATERIAL.map(u => `<option value="${u}">${u}</option>`).join('')}</select></label>
             <button type="button" class="obra-guardar" id="btnAnadirMaterial">Añadir</button>
@@ -7655,12 +7682,29 @@
         .then(ok => { if(ok) toast('¡Hecho! Queda apuntado en el historial.'); });
     });
 
+    contenedor.querySelectorAll('.material-rapido').forEach(chip => chip.addEventListener('click', () => {
+      contenedor.querySelectorAll('.material-rapido').forEach(c => c.classList.toggle('activo', c === chip));
+      const nombreFila = $('#matNombreFila');
+      const nombre = $('#matNombre');
+      $('#matDetalleFila').hidden = false;
+      if(chip.dataset.otro){
+        nombreFila.hidden = false;
+        nombre.value = '';
+        nombre.focus();
+      } else {
+        nombreFila.hidden = true;
+        nombre.value = chip.dataset.nombre;
+        $('#matUnidad').value = chip.dataset.unidad;
+        $('#matCantidad').focus();
+      }
+    }));
+
     const btnMaterial = $('#btnAnadirMaterial');
     if(btnMaterial) btnMaterial.addEventListener('click', async () => {
       const material = $('#matNombre').value.trim();
       const cantidadTxt = $('#matCantidad').value;
       const unidad = $('#matUnidad').value;
-      if(!material){ toast('Escribe qué material hace falta.'); return; }
+      if(!material){ toast('Toca el material que hace falta (o «Otro» y escríbelo).'); return; }
       const cantidad = cantidadTxt === '' ? null : parseFloat(cantidadTxt);
       btnMaterial.disabled = true;
       try{
