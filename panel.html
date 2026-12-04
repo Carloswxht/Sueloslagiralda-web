@@ -1356,6 +1356,9 @@
   .obra-hero-meta span{ white-space:nowrap; }
   .obra-hero-instalador{ background:rgba(244,239,228,0.1); border:1px solid rgba(192,147,46,0.55); border-radius:14px; padding:2px 9px; color:#F4EFE4; font-family:'Work Sans',sans-serif; font-size:0.8rem; cursor:pointer; white-space:nowrap; }
   .obra-hero-instalador .flecha{ color:var(--ocre, #C0932E); }
+  button.obra-hero-estado{ border:none; cursor:pointer; }
+  .estado-sheet-lista{ display:flex; flex-direction:column; border:1px solid var(--line); border-radius:12px; overflow:hidden; margin:6px 0 12px; }
+  .estado-sheet-lista .proy-estado-menu-item{ padding:14px 16px; font-size:0.95rem; }
   .obra-hero-acciones{ display:grid; grid-template-columns:repeat(2, 1fr); border-bottom:1px solid var(--line); }
   .obra-hero-accion{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:11px 2px 10px; background:none; border:none; border-right:1px solid var(--line); font-family:'Work Sans',sans-serif; font-size:0.72rem; font-weight:600; color:var(--walnut); text-decoration:none; cursor:pointer; }
   .obra-hero-accion:last-child{ border-right:none; }
@@ -2352,6 +2355,15 @@
   </div>
 </div>
 
+<div class="foto-modal" id="estadoSheet">
+  <div class="foto-modal-box cita-box">
+    <h3>Estado de la obra</h3>
+    <p class="pendiente-sheet-proyecto" id="estadoSheetProyecto"></p>
+    <div class="estado-sheet-lista" id="estadoSheetLista"></div>
+    <button type="button" class="foto-modal-cancelar" id="btnCerrarEstado">Cancelar</button>
+  </div>
+</div>
+
 <!-- ===================== ANOTAR PENDIENTE DE OBRA ===================== -->
 <div class="foto-modal" id="pendienteSheet">
   <div class="foto-modal-box">
@@ -2512,7 +2524,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.54 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.55 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -3131,6 +3143,8 @@
 
   function puedeAgendar(){ return tienePermiso('gestionar_agenda') || tienePermiso('gestionar_leads') || tienePermiso('editar_presupuesto') || tienePermiso('cambiar_estado_proyecto'); }
   // v2.54: planificar la obra (próximo paso y fechas)
+  // v2.55: lo mismo que pide la base para cambiar el estado de una obra.
+  function puedeCambiarEstadoObra(){ return tienePermiso('cambiar_estado_proyecto') || tienePermiso('enviar_mensajes') || tienePermiso('editar_presupuesto'); }
   function puedePlanificarObra(){ return tienePermiso('planificar_obras') || tienePermiso('cambiar_estado_proyecto') || tienePermiso('editar_presupuesto'); }
   function fechaDeISO(iso){ return new Date(iso + 'T12:00:00'); }
   function lunesDe(iso){ return sumarDiasISO(iso, -((fechaDeISO(iso).getDay() + 6) % 7)); }
@@ -5781,6 +5795,42 @@
     if(ok){ cerrarInstaladorSheet(); toast(nuevos.length ? 'Instalador guardado.' : 'Obra sin instalador.'); }
   });
 
+  // v2.55: cambiar el estado desde la cabecera de la ficha de la obra.
+  const estadoSheet = document.getElementById('estadoSheet');
+  let estadoSheetProyecto = null;
+  const ESTADOS_OBRA_MENU = [
+    ['enviar_pdf','📤'], ['urgente','🔴'], ['creado','🆕'], ['espera','⏳'], ['en_proceso','🔧'],
+    ['finalizado','✅'], ['cancelado','❌'], ['rechazado','🚫']
+  ];
+  function abrirEstadoSheet(proyecto){
+    if(!puedeCambiarEstadoObra()){ toast('No tienes permiso para cambiar el estado.'); return; }
+    estadoSheetProyecto = proyecto;
+    document.getElementById('estadoSheetProyecto').textContent = proyecto.nombre || '';
+    document.getElementById('estadoSheetLista').innerHTML = ESTADOS_OBRA_MENU.map(([e, ico]) =>
+      `<button type="button" class="proy-estado-menu-item ${proyecto.estado === e ? 'active' : ''}" data-estado="${e}">${ico} ${ESTADO_PROYECTO_LABEL[e]}${proyecto.estado === e ? ' · actual' : ''}</button>`
+    ).join('');
+    estadoSheet.classList.add('active');
+  }
+  function cerrarEstadoSheet(){
+    estadoSheet.classList.remove('active');
+    estadoSheetProyecto = null;
+  }
+  document.getElementById('btnCerrarEstado').addEventListener('click', cerrarEstadoSheet);
+  document.getElementById('estadoSheetLista').addEventListener('click', async (e)=>{
+    const item = e.target.closest('[data-estado]');
+    const proyecto = estadoSheetProyecto;
+    if(!item || !proyecto) return;
+    const nuevo = item.dataset.estado;
+    if(nuevo === proyecto.estado){ cerrarEstadoSheet(); return; }
+    const etiqueta = ESTADO_PROYECTO_LABEL[nuevo] || nuevo;
+    const cambios = { estado: nuevo };
+    if(nuevo === 'finalizado') cambios.finalizado_en = new Date().toISOString();
+    document.querySelectorAll('#estadoSheetLista button').forEach(b => b.disabled = true);
+    const ok = await guardarEnProyecto(proyecto, cambios, 'cambio_estado', `Estado cambiado a "${etiqueta}"`, null);
+    document.querySelectorAll('#estadoSheetLista button').forEach(b => b.disabled = false);
+    if(ok){ cerrarEstadoSheet(); toast('Estado: ' + etiqueta); }
+  });
+
   const leadManualSheet = document.getElementById('leadManualSheet');
   const btnNuevoLeadManual = document.getElementById('btnNuevoLeadManual');
   if(btnNuevoLeadManual){
@@ -7270,7 +7320,9 @@
         <div class="obra-hero-top">
           <div class="obra-hero-fila">
             <span class="obra-hero-eyebrow">Obra${proyecto.id ? ' · nº ' + proyecto.id : ''}</span>
-            <span class="obra-hero-estado" style="${estiloEstadoProyecto(proyecto.estado)}">${escapeHtml(ESTADO_PROYECTO_LABEL[proyecto.estado] || proyecto.estado || '')}</span>
+            ${puedeCambiarEstadoObra()
+              ? `<button type="button" class="obra-hero-estado" data-cambiar-estado style="${estiloEstadoProyecto(proyecto.estado)}">${escapeHtml(ESTADO_PROYECTO_LABEL[proyecto.estado] || proyecto.estado || '')} ▾</button>`
+              : `<span class="obra-hero-estado" style="${estiloEstadoProyecto(proyecto.estado)}">${escapeHtml(ESTADO_PROYECTO_LABEL[proyecto.estado] || proyecto.estado || '')}</span>`}
           </div>
           ${puedeCliente
             ? `<button type="button" class="obra-hero-titulo obra-hero-titulo-btn" id="btnHeroCliente" aria-label="Ver ficha del cliente">${escapeHtml(titulo)} <span class="obra-hero-titulo-flecha">›</span></button>`
@@ -7532,6 +7584,7 @@
     const btnHeroCliente = contenedor.querySelector('#btnHeroCliente');
     if(btnHeroCliente && proyecto.cliente_id) btnHeroCliente.addEventListener('click', ()=> abrirClientePorId(proyecto.cliente_id));
     contenedor.querySelectorAll('[data-asignar-instalador]').forEach(b => b.addEventListener('click', ()=> abrirInstaladorSheet(proyecto)));
+    contenedor.querySelectorAll('[data-cambiar-estado]').forEach(b => b.addEventListener('click', ()=> abrirEstadoSheet(proyecto)));
     const btnFichaTomarFoto = contenedor.querySelector('#btnFichaTomarFoto');
     if(btnFichaTomarFoto) btnFichaTomarFoto.addEventListener('click', ()=>{ proyectoSeleccionadoObra = proyecto.nombre; proyectoSeleccionadoObraId = proyecto.id; abrirCamaraObra(); });
     const btnFichaSubirFotos = contenedor.querySelector('#btnFichaSubirFotos');
