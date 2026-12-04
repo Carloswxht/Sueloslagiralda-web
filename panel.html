@@ -2527,7 +2527,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.56 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.57 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -4041,7 +4041,10 @@
   // Mensaje de WhatsApp para pedir la reseña, con el enlace de Google guardado en Ajustes.
   function textoPedirResena(){
     const enlace = ajustesConfig && ajustesConfig.enlace_resenas;
-    return '¡Qué bueno! Si quieres ayudarnos, una reseña en Google nos vendría genial' + (enlace ? ': ' + enlace : '. ¡Gracias!');
+    // v2.57: con una instrucción corta para que el cliente sepa qué hacer al abrir el enlace
+    return enlace
+      ? '¡Qué bueno! Si quieres ayudarnos, una reseña en Google nos vendría genial. Solo tienes que tocar el enlace, marcar las estrellas, escribir una frase sobre cómo fue y pulsar «Publicar». ¡Muchas gracias! ' + enlace
+      : '¡Qué bueno! Si quieres ayudarnos, una reseña en Google nos vendría genial. ¡Muchas gracias!';
   }
 
   function renderBloqueSimulacion(l){
