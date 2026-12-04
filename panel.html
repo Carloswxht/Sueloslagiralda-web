@@ -851,6 +851,15 @@
   .proy-card-suelo{
     font-family:'Work Sans',sans-serif; font-size:0.82rem; color:var(--walnut-soft); margin:4px 0 0;
   }
+  .motivo-estado{ display:flex; align-items:center; gap:10px; margin:8px 0 6px; padding:9px 11px; border-radius:10px; background:#FBF1DC; border:1px solid #E8D3A6; }
+  .motivo-estado.rojo{ background:#F9E3E0; border-color:#EBC0BA; }
+  .motivo-estado-texto{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; font-family:'Work Sans',sans-serif; }
+  .motivo-estado-texto strong{ font-size:0.84rem; font-weight:600; color:#7A5A12; line-height:1.3; }
+  .motivo-estado.rojo .motivo-estado-texto strong{ color:#9C2A20; }
+  .motivo-estado-texto span{ font-size:0.74rem; color:var(--walnut-soft); }
+  .motivo-estado-btn{ flex-shrink:0; border:1.5px solid currentColor; background:#fff; color:#9C2A20; border-radius:16px; padding:6px 10px; font-family:'Work Sans',sans-serif; font-size:0.78rem; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .motivo-estado:not(.rojo) .motivo-estado-btn{ color:#7A5A12; }
+  .motivo-estado.en-hero{ margin:12px 0 0; }
   .proy-card-actividad{
     font-family:'Work Sans',sans-serif; font-size:0.74rem; color:var(--muted2,#968a78); margin:3px 0 0;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
@@ -2527,7 +2536,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.57 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.58 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -4202,6 +4211,12 @@
     const hora = d.toLocaleTimeString('es-ES', {hour:'2-digit', minute:'2-digit'});
     if(esHoy) return 'Hoy, ' + hora;
     return d.toLocaleDateString('es-ES', {day:'numeric', month:'short'}) + ', ' + hora;
+  }
+
+  // v2.58: «hoy, 17:36» o «el 3 dic, 17:36», para frases como «Reseña solicitada …»
+  function fechaEnFrase(iso){
+    const t = formatearFecha(iso);
+    return t.startsWith('Hoy, ') ? 'hoy, ' + t.slice(5) : 'el ' + t;
   }
 
   async function revisarLeadsVencidos(listaLeads){
@@ -6437,6 +6452,25 @@
     }
   }
 
+  // v2.58: por qué una obra está en «Enviar PDF» o «Urgente» (pasa sola a Urgente a las 24 h sin enviar el PDF).
+  function motivoEstadoObra(p){
+    if(!p || !p.pdf_url) return null;
+    if(p.estado === 'enviar_pdf') return { texto: 'Falta enviar el presupuesto al cliente', rojo: false };
+    if(p.estado === 'urgente'){
+      const dias = p.created_at ? Math.floor((Date.now() - new Date(p.created_at).getTime()) / 86400000) : 0;
+      return { texto: 'Falta enviar el presupuesto al cliente' + (dias >= 1 ? ' · desde hace ' + (dias === 1 ? '1 día' : dias + ' días') : ''), rojo: true };
+    }
+    return null;
+  }
+  function htmlMotivoEstado(p, clase){
+    const m = motivoEstadoObra(p);
+    if(!m) return '';
+    return `<div class="motivo-estado${m.rojo ? ' rojo' : ''} ${clase || ''}">
+        <div class="motivo-estado-texto"><strong>${m.rojo ? '🔴' : '📤'} ${escapeHtml(m.texto)}</strong><span>Si ya se lo mandaste, cambia el estado.</span></div>
+        <button type="button" class="motivo-estado-btn" data-enviar-pdf="${p.id}">📄 Enviar PDF</button>
+      </div>`;
+  }
+
   async function revisarProyectosVencidos(proyectos){
     const VEINTICUATRO_HORAS_MS = 24 * 60 * 60 * 1000;
     const ahora = Date.now();
@@ -6744,7 +6778,8 @@
         } else {
           const p = u.proyecto;
           nombre = p.cliente || p.nombre;
-          detalle = p.tipo_suelo || p.nombre;
+          const motivo = motivoEstadoObra(p);
+          detalle = motivo ? motivo.texto : (p.tipo_suelo || p.nombre);
           etiqueta = ESTADO_PROYECTO_LABEL[p.estado] || p.estado;
           estilo = estiloEstadoProyecto(p.estado);
         }
@@ -6947,7 +6982,7 @@
 
     // Paso 3: ya se pidió la reseña, no hay más acción
     if(p.resena_solicitada_at){
-      return `<div class="feedback-cuadro feedback-cuadro-listo">✅ Reseña solicitada el ${formatearFecha(p.resena_solicitada_at)}</div>`;
+      return `<div class="feedback-cuadro feedback-cuadro-listo">✅ Reseña solicitada ${fechaEnFrase(p.resena_solicitada_at)}</div>`;
     }
 
     // Paso 1: recién finalizado, falta preguntar cómo le fue
@@ -7013,7 +7048,7 @@
     const instaladores = nombresInstaladores(p.instaladores_ids) || 'nuestro equipo';
 
     if(p.resena_solicitada_at){
-      return `<div class="proy-card-feedback-listo">✅ Reseña solicitada el ${formatearFecha(p.resena_solicitada_at)}</div>`;
+      return `<div class="proy-card-feedback-listo">✅ Reseña solicitada ${fechaEnFrase(p.resena_solicitada_at)}</div>`;
     }
 
     if(p.feedback_enviado_at){
@@ -7133,6 +7168,7 @@
             </div>
           </div>
           <p class="proy-card-suelo">${p.tipo_suelo || 'Sin especificar'} · ${p.metros_cuadrados ? p.metros_cuadrados + ' m²' : '— m²'}</p>
+          ${htmlMotivoEstado(p)}
           ${p.ultima_actividad_at ? `<p class="proy-card-actividad">🕒 ${p.ultima_actividad_texto || 'Actividad'} · ${tiempoRelativo(p.ultima_actividad_at)}</p>` : ''}
           ${((perfilActual && perfilActual.es_dueno) || tienePermiso('ver_finanzas')) ? `
           <div class="proy-card-stats">
@@ -7267,6 +7303,17 @@
           e.stopPropagation();
           const proyecto = proyectosVista.find(p => String(p.id) === card.dataset.id);
           if(proyecto) compartirPdfProyecto(proyecto);
+        });
+      }
+
+      const motivoBtn = card.querySelector('[data-enviar-pdf]');
+      if(motivoBtn){
+        motivoBtn.addEventListener('click', async (e)=>{
+          e.stopPropagation();
+          const proyecto = proyectosVista.find(p => String(p.id) === card.dataset.id);
+          if(!proyecto) return;
+          await compartirPdfProyecto(proyecto);
+          if(!motivoEstadoObra(proyecto)){ const m = card.querySelector('.motivo-estado'); if(m) m.remove(); }
         });
       }
 
@@ -7410,6 +7457,7 @@
             ? (mapa ? `<a class="obra-hero-direccion" href="${mapa}" target="_blank" rel="noopener">📍 ${escapeHtml(direccionObra)}</a>` : `<div class="obra-hero-direccion">📍 ${escapeHtml(direccionObra)}</div>`)
             : (clienteObra ? `<div class="obra-hero-direccion obra-hero-sindir">${escapeHtml(proyecto.nombre)}</div>` : '')}
           <div class="obra-hero-meta">${meta.map(t => `<span>${t}</span>`).join('')}</div>
+          ${htmlMotivoEstado(proyecto, 'en-hero')}
         </div>
         <div class="obra-hero-acciones">
           <a class="obra-hero-accion${numero ? '' : ' inactivo'}" href="${numero ? 'tel:+' + numero : '#'}"><span class="ico">📞</span>Llamar</a>
@@ -7664,6 +7712,11 @@
     if(btnHeroCliente && proyecto.cliente_id) btnHeroCliente.addEventListener('click', ()=> abrirClientePorId(proyecto.cliente_id));
     contenedor.querySelectorAll('[data-asignar-instalador]').forEach(b => b.addEventListener('click', ()=> abrirInstaladorSheet(proyecto)));
     contenedor.querySelectorAll('[data-cambiar-estado]').forEach(b => b.addEventListener('click', ()=> abrirEstadoSheet(proyecto)));
+    contenedor.querySelectorAll('[data-enviar-pdf]').forEach(b => b.addEventListener('click', async ()=>{
+      const antes = proyecto.estado;
+      await compartirPdfProyecto(proyecto);
+      if(proyecto.estado !== antes) recargarFichaObra(proyecto);
+    }));
     const btnFichaTomarFoto = contenedor.querySelector('#btnFichaTomarFoto');
     if(btnFichaTomarFoto) btnFichaTomarFoto.addEventListener('click', ()=>{ proyectoSeleccionadoObra = proyecto.nombre; proyectoSeleccionadoObraId = proyecto.id; abrirCamaraObra(); });
     const btnFichaSubirFotos = contenedor.querySelector('#btnFichaSubirFotos');
