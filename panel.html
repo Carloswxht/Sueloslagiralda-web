@@ -338,6 +338,12 @@
     align-items:flex-end; justify-content:center; z-index:200;
   }
   .foto-modal.active{ display:flex; }
+  .hoja-x{
+    position:sticky; top:-6px; float:right; z-index:3; margin:-6px -4px 0 10px;
+    width:36px; height:36px; border-radius:50%; border:none; cursor:pointer;
+    background:var(--stone-light); color:var(--walnut); font-size:1rem; line-height:1;
+    box-shadow:0 1px 4px rgba(42,33,24,0.15);
+  }
   .foto-modal-box{
     background:var(--card); border-radius:18px 18px 0 0; width:100%; max-width:480px;
     padding:20px 18px 28px; max-height:80vh; overflow-y:auto;
@@ -2536,7 +2542,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.61 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.62 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -4001,7 +4007,54 @@
     }
   }
 
+  // Formularios que suben desde abajo (cita, nuevo proyecto, pendiente…): ✕ arriba para cerrarlos y
+  // el botón «atrás» del móvil los cierra en vez de salir de la app (v2.62).
+  let hojaConHistorial = null;   // id de la hoja abierta que tiene su paso en el historial
+  let ignorarPopHoja = false;    // el history.back() lo hicimos nosotros al cerrar con un botón
+  function cerrarHoja(hoja){
+    const btn = hoja.querySelector('.foto-modal-cancelar');
+    if(btn) btn.click();
+    if(hoja.classList.contains('active')) hoja.classList.remove('active');
+  }
+  document.querySelectorAll('.foto-modal').forEach(hoja=>{
+    const caja = hoja.querySelector('.foto-modal-box');
+    if(caja && hoja.querySelector('.foto-modal-cancelar')){
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'hoja-x';
+      x.setAttribute('aria-label', 'Cerrar');
+      x.textContent = '✕';
+      x.addEventListener('click', ()=> cerrarHoja(hoja));
+      caja.insertBefore(x, caja.firstChild);
+    }
+    let abierta = hoja.classList.contains('active');
+    new MutationObserver(()=>{
+      const ahora = hoja.classList.contains('active');
+      if(ahora === abierta) return;
+      abierta = ahora;
+      if(ahora){
+        if(caja) caja.scrollTop = 0;
+        if(hojaConHistorial) return;
+        try{
+          history.pushState(Object.assign({}, history.state || {}, { hoja: hoja.id }), '', location.hash);
+          hojaConHistorial = hoja.id;
+        } catch(err){ /* sin historial (preview) */ }
+      } else if(hojaConHistorial === hoja.id){
+        hojaConHistorial = null;
+        // Cerrada con un botón: quitamos su paso del historial (si no se ha navegado a otra pantalla).
+        if(history.state && history.state.hoja === hoja.id){ ignorarPopHoja = true; history.back(); }
+      }
+    }).observe(hoja, { attributes: true, attributeFilter: ['class'] });
+  });
+
   window.addEventListener('popstate', (e)=>{
+    if(ignorarPopHoja){ ignorarPopHoja = false; return; }
+    const abierta = document.querySelector('.foto-modal.active');
+    if(abierta){
+      hojaConHistorial = null;
+      cerrarHoja(abierta);
+      return;
+    }
     const vista = (e.state && e.state.vista) || 'inicio';
     irAVista(vista, { desdePopstate: true });
   });
