@@ -646,7 +646,7 @@
   .equipo-rol-conteo{ font-family:'Work Sans',sans-serif; font-size:0.76rem; color:var(--walnut-soft); }
   .equipo-permiso-grupo{ margin:14px 18px 4px; font-family:'Work Sans',sans-serif; font-size:0.78rem; font-weight:700; color:var(--oak-deep); text-transform:uppercase; letter-spacing:0.03em; }
   .equipo-permiso-item{ display:flex; align-items:center; gap:10px; padding:9px 18px; font-family:'Work Sans',sans-serif; font-size:0.86rem; }
-  .equipo-permiso-item input{ width:18px; height:18px; }
+  .equipo-permiso-item input{ width:18px; height:18px; flex-shrink:0; margin:0; }
 
   .foto-lightbox{
     position:fixed; inset:0; z-index:60; background:rgba(10,8,6,0.92);
@@ -2512,7 +2512,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.53 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.54 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -2905,22 +2905,29 @@
   // El dueño de cada negocio (o quien tenga permiso de "gestionar_usuarios")
   // arma sus propios roles marcando cuáles de estos permisos incluye cada uno.
   const CATALOGO_PERMISOS = [
-    { grupo: 'Presupuestos y proyectos', items: [
-      { clave: 'editar_presupuesto', label: 'Crear y editar presupuestos' },
+    // v2.54: casillas propias para Agenda, planificar obras, Clientes y simulaciones; cada texto dice lo que incluye.
+    { grupo: 'Presupuestos y obras', items: [
+      { clave: 'editar_presupuesto', label: 'Crear y editar presupuestos (incluye crear obras, cambiar su dirección, planificarlas, la Agenda y Clientes)' },
       { clave: 'ver_margen_interno', label: 'Ver el margen/utilidad real (PDF interno)' },
-      { clave: 'cambiar_estado_proyecto', label: 'Cambiar el estado de un proyecto' },
-      { clave: 'borrar_gasto', label: 'Borrar gastos' },
+      { clave: 'ver_todos_proyectos', label: 'Ver todas las obras (si no lo marcas, solo ve las obras que tiene asignadas)' },
+      { clave: 'cambiar_estado_proyecto', label: 'Cambiar el estado de una obra (incluye planificarla y la Agenda)' },
+      { clave: 'planificar_obras', label: 'Planificar obras: próximo paso y fechas de inicio y fin' },
+      { clave: 'asignar_instalador', label: 'Asignar instalador a una obra' },
       { clave: 'borrar_foto', label: 'Borrar fotos de obra' },
-      { clave: 'ver_todos_proyectos', label: 'Ver todos los proyectos (si no lo marcas, solo ve los proyectos que tiene asignados)' },
-      { clave: 'asignar_instalador', label: 'Asignar instalador a un proyecto' },
     ]},
-    { grupo: 'Clientes', items: [
-      { clave: 'gestionar_leads', label: 'Ver y gestionar leads' },
-      { clave: 'enviar_mensajes', label: 'Enviar mensajes/WhatsApp a clientes' },
+    { grupo: 'Agenda', items: [
+      { clave: 'gestionar_agenda', label: 'Crear y cambiar citas en la Agenda (todos pueden verla)' },
+    ]},
+    { grupo: 'Clientes y leads', items: [
+      { clave: 'gestionar_leads', label: 'Ver y gestionar leads (incluye Clientes, Agenda, simulaciones y avisos en el móvil)' },
+      { clave: 'enviar_mensajes', label: 'Enviar mensajes/WhatsApp a clientes (ve los leads)' },
+      { clave: 'ver_clientes', label: 'Ver la ficha de los clientes y anotar comentarios y su próximo paso' },
+      { clave: 'subir_simulaciones', label: 'Ver los leads y subir la simulación hecha con Gemini' },
     ]},
     { grupo: 'Dinero', items: [
-      { clave: 'registrar_dinero', label: 'Registrar ingresos y gastos' },
-      { clave: 'ver_finanzas', label: 'Ver informes y finanzas' },
+      { clave: 'registrar_dinero', label: 'Registrar ingresos y gastos (ve Finanzas)' },
+      { clave: 'ver_finanzas', label: 'Ver informes, finanzas y cobros pendientes' },
+      { clave: 'borrar_gasto', label: 'Borrar gastos' },
     ]},
     { grupo: 'Administración', items: [
       { clave: 'editar_ajustes', label: 'Editar Ajustes (precios, márgenes, datos del negocio)' },
@@ -3122,7 +3129,9 @@
   let citaAsignadosSel = new Set();
   let citaTipoSel = 'visita';
 
-  function puedeAgendar(){ return tienePermiso('gestionar_leads') || tienePermiso('editar_presupuesto') || tienePermiso('cambiar_estado_proyecto'); }
+  function puedeAgendar(){ return tienePermiso('gestionar_agenda') || tienePermiso('gestionar_leads') || tienePermiso('editar_presupuesto') || tienePermiso('cambiar_estado_proyecto'); }
+  // v2.54: planificar la obra (próximo paso y fechas)
+  function puedePlanificarObra(){ return tienePermiso('planificar_obras') || tienePermiso('cambiar_estado_proyecto') || tienePermiso('editar_presupuesto'); }
   function fechaDeISO(iso){ return new Date(iso + 'T12:00:00'); }
   function lunesDe(iso){ return sumarDiasISO(iso, -((fechaDeISO(iso).getDay() + 6) % 7)); }
   function textoDiaAgenda(iso, largo){
@@ -3138,7 +3147,7 @@
         equipoParaAsignarCache = resEquipo.ok ? await resEquipo.json() : [];
       } catch(err){ /* sin nombres, la agenda sale igual */ }
     }
-    const puedeLeads = tienePermiso('gestionar_leads') || tienePermiso('enviar_mensajes') || tienePermiso('editar_presupuesto');
+    const puedeLeads = puedeVerLeadsInicio();
     const [citas, proyectos, clientes, leadsAgenda] = await Promise.all([
       db.listar('citas', {}, 'fecha.asc').catch(()=> []),
       fetchProyectos().catch(()=> []),
@@ -3782,7 +3791,12 @@
   function aplicarRestriccionesDePermisos(){
     // Clientes: solo quien gestiona leads o hace presupuestos (un instalador no ve la cartera de clientes).
     const itemClientes = document.getElementById('navMoreClientes');
-    if(itemClientes) itemClientes.style.display = (tienePermiso('gestionar_leads') || tienePermiso('editar_presupuesto')) ? 'flex' : 'none';
+    if(itemClientes) itemClientes.style.display = puedeAbrirClientes() ? 'flex' : 'none';
+    // v2.54: el menú ☰ solo enseña lo que este rol puede usar
+    [['leads', puedeVerLeadsInicio()], ['presupuestador', tienePermiso('editar_presupuesto')], ['facturacion', puedeVerFinanzasMenu()]].forEach(([vista, si]) => {
+      const item = document.querySelector('.nav-more-item[data-view="' + vista + '"]');
+      if(item) item.style.display = si ? '' : 'none';
+    });
     const itemAjustes = document.getElementById('headerPerfilAjustes');
     const puedeEditarAjustes = tienePermiso('editar_ajustes');
     const puedeGestionarUsuarios = tienePermiso('gestionar_usuarios');
@@ -3863,6 +3877,7 @@
 
   function irAVista(nombre, opts){
     opts = opts || {};
+    if(perfilActual && typeof vistaPermitida === 'function' && !vistaPermitida(nombre)) nombre = 'inicio';
     views.forEach(v=>{
       document.getElementById('view-'+v).classList.toggle('active', v === nombre);
     });
@@ -6033,7 +6048,7 @@
       if(!res.ok) throw new Error();
       const todos = await res.json();
       const sinRol = equipoRoles.sinRol, rolesLista = equipoRoles.roles;
-      const puedePlan = tienePermiso('cambiar_estado_proyecto') || tienePermiso('editar_presupuesto');
+      const puedePlan = puedePlanificarObra();
       const activos = (proyectos || []).filter(p => !['finalizado','cancelado','rechazado'].includes(p.estado));
       const grupos = new Map();
       const grupoDe = (clave, nombre, proyecto) => {
@@ -6420,7 +6435,7 @@
     const f = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
     document.getElementById('inicioFecha').textContent = f.charAt(0).toUpperCase() + f.slice(1);
   }
-  function puedeVerLeadsInicio(){ return tienePermiso('gestionar_leads') || tienePermiso('enviar_mensajes') || tienePermiso('editar_presupuesto'); }
+  function puedeVerLeadsInicio(){ return tienePermiso('gestionar_leads') || tienePermiso('enviar_mensajes') || tienePermiso('editar_presupuesto') || tienePermiso('subir_simulaciones'); }
 
   // Lo urgente: pasos atrasados (obras y clientes), presupuestos por reenviar y obras en Urgente o Enviar PDF.
   // Usa agendaDatos (cargarDatosAgenda debe haberse llamado antes).
@@ -7276,7 +7291,7 @@
   // v2.44: próximo paso y pendientes como lista para marcar (cabecera y pestaña Pendientes)
   function htmlTareaPaso(proyecto){
     const hay = !!(proyecto.proximo_paso && proyecto.proximo_paso.trim());
-    const puedePlan = tienePermiso('cambiar_estado_proyecto') || tienePermiso('editar_presupuesto');
+    const puedePlan = puedePlanificarObra();
     if(!hay) return `
       <div class="tarea-fila">
         <button type="button" class="tarea-cuerpo" data-ir="pendientes"><span class="tarea-label">Próximo paso</span><span class="tarea-texto tarea-sin">Sin próximo paso${puedePlan ? ' · toca para poner uno' : ''}</span></button>
@@ -7342,7 +7357,7 @@
     const pendientes = datos.pendientes || [];
 
     const eventosHistorial = eventosHistorialObra(datos, puedeVerFinanzas);
-    const puedePlanObra = tienePermiso('cambiar_estado_proyecto') || tienePermiso('editar_presupuesto');
+    const puedePlanObra = puedePlanificarObra();
 
     const pestanas = [
       { id: 'obra', label: 'Obra' },
@@ -7687,7 +7702,19 @@
     if(!d) return '';
     return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(/sevilla/i.test(d) ? d : d + ', Sevilla');
   }
-  function puedeAbrirClientes(){ return tienePermiso('gestionar_leads') || tienePermiso('editar_presupuesto'); }
+  function puedeAbrirClientes(){ return tienePermiso('gestionar_leads') || tienePermiso('editar_presupuesto') || tienePermiso('ver_clientes'); }
+  function puedeVerFinanzasMenu(){ return tienePermiso('ver_finanzas') || tienePermiso('registrar_dinero'); }
+  // v2.54: pantallas que solo se abren con su permiso (el menú las oculta y no se puede volver a ellas)
+  function vistaPermitida(nombre){
+    if(nombre === 'leads') return puedeVerLeadsInicio();
+    if(nombre === 'clientes' || nombre === 'cliente-detalle') return puedeAbrirClientes();
+    if(nombre === 'presupuestador') return tienePermiso('editar_presupuesto');
+    if(nombre === 'facturacion' || nombre === 'dinero') return puedeVerFinanzasMenu();
+    if(nombre === 'informes' || nombre === 'proyectos-todos') return tienePermiso('ver_finanzas');
+    if(nombre === 'equipo') return tienePermiso('gestionar_usuarios');
+    if(nombre === 'ajustes') return tienePermiso('editar_ajustes') || tienePermiso('gestionar_usuarios');
+    return true;
+  }
 
   function htmlDatosObra(proyecto, puedePlan){
     const telefono = telefonoClienteDe(proyecto);
@@ -7747,7 +7774,7 @@
   }
 
   function htmlMaterialObra(materiales){
-    const puedeQuitar = tienePermiso('editar_presupuesto') || tienePermiso('cambiar_estado_proyecto');
+    const puedeQuitar = puedePlanificarObra();
     const cuenta = { falta: 0, pedido: 0, en_obra: 0 };
     materiales.forEach(m => { if(cuenta[m.estado] !== undefined) cuenta[m.estado]++; });
     const partes = [];
@@ -10170,6 +10197,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
         <label>Nombre del rol</label>
         <input type="text" id="rolNombre" value="${rol ? escapeHtml(rol.nombre) : ''}" placeholder="Ej. Supervisor de obra">
       </div>
+      <p class="presu-hint" style="margin:4px 18px 0;">Sin marcar nada, cualquiera del equipo puede, en las obras que ve: hacer y subir fotos, anotar pendientes, material y notas, y ver la Agenda.</p>
       ${CATALOGO_PERMISOS.map(grupo => `
         <div class="equipo-permiso-grupo">${grupo.grupo}</div>
         ${grupo.items.map(p => `
