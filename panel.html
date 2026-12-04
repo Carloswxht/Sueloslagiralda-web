@@ -1381,6 +1381,9 @@
   .tarea-fila.saliendo{ opacity:0; transform:translateX(30px); }
   .tarea-check{ flex-shrink:0; width:30px; height:30px; border-radius:50%; border:1.5px solid #4C7A4C; background:none; color:#4C7A4C; font-size:0.85rem; font-weight:700; cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; }
   .tarea-check:active, .tarea-fila.saliendo .tarea-check{ background:#4C7A4C; color:#fff; }
+  .tarea-accion{ flex-shrink:0; border:1.5px solid #4C7A4C; border-radius:16px; padding:6px 11px; color:#2F5A2F; background:rgba(76,122,76,0.08); font-family:'Work Sans',sans-serif; font-size:0.8rem; font-weight:600; text-decoration:none; white-space:nowrap; }
+  .tarea-accion:active{ background:#4C7A4C; color:#fff; }
+  .tarea-label.tarea-label-tarde{ color:#B3261E; }
   .tarea-cuerpo{ flex:1; min-width:0; display:flex; align-items:baseline; gap:8px; background:none; border:none; padding:0; text-align:left; font-family:'Work Sans',sans-serif; font-size:0.82rem; color:var(--walnut); cursor:pointer; }
   .tarea-label{ flex-shrink:0; font-family:'IBM Plex Mono',monospace; font-size:0.64rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--walnut-soft); }
   .tarea-texto{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -2524,7 +2527,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.55 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.56 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -3145,6 +3148,8 @@
   // v2.54: planificar la obra (próximo paso y fechas)
   // v2.55: lo mismo que pide la base para cambiar el estado de una obra.
   function puedeCambiarEstadoObra(){ return tienePermiso('cambiar_estado_proyecto') || tienePermiso('enviar_mensajes') || tienePermiso('editar_presupuesto'); }
+  // v2.56: quien habla con el cliente (preguntar cómo le fue y pedir la reseña).
+  function puedeContactarCliente(){ return tienePermiso('enviar_mensajes') || tienePermiso('gestionar_leads') || tienePermiso('editar_presupuesto'); }
   function puedePlanificarObra(){ return tienePermiso('planificar_obras') || tienePermiso('cambiar_estado_proyecto') || tienePermiso('editar_presupuesto'); }
   function fechaDeISO(iso){ return new Date(iso + 'T12:00:00'); }
   function lunesDe(iso){ return sumarDiasISO(iso, -((fechaDeISO(iso).getDay() + 6) % 7)); }
@@ -6083,6 +6088,24 @@
   }
 
   // v2.47: por obra, el próximo paso y los pendientes, cada uno con su ✓ verde (como en la ficha)
+  // v2.56: línea de seguimiento de una obra terminada: primero «cómo le fue», después «reseña».
+  function htmlFilaSeguimiento(p){
+    const yaPreguntado = !!p.feedback_enviado_at;
+    const dias = p.finalizado_en ? Math.floor((Date.now() - new Date(p.finalizado_en).getTime()) / 86400000) : 0;
+    const cuando = dias <= 0 ? 'hoy' : dias === 1 ? 'ayer' : 'hace ' + dias + ' días';
+    const etiqueta = yaPreguntado ? 'Cliente · reseña' : 'Obra terminada ' + cuando;
+    const texto = yaPreguntado ? 'Si le gustó, pídele la reseña en Google' : 'Pregúntale qué le pareció el trabajo';
+    const boton = yaPreguntado
+      ? `<a class="tarea-accion" href="${linkWhatsappCliente(p, textoPedirResena())}" target="_blank" rel="noopener" data-seguimiento="${p.id}" data-paso="resena">⭐ Pedir reseña</a>`
+      : `<a class="tarea-accion" href="${linkWhatsappCliente(p, textoPreguntarComoLeFue(p))}" target="_blank" rel="noopener" data-seguimiento="${p.id}" data-paso="feedback">💬 Preguntar</a>`;
+    const tarde = !yaPreguntado && dias >= 1;
+    return `
+          <div class="tarea-fila" data-fila="seg-${p.id}">
+            <span class="tarea-cuerpo tarea-cuerpo-col"><span class="tarea-label${tarde ? ' tarea-label-tarde' : ''}">${escapeHtml(etiqueta)}</span><span class="tarea-texto">${escapeHtml(texto)}</span></span>
+            ${boton}
+          </div>`;
+  }
+
   async function cargarPendientesGeneral(){
     const listaEl = document.getElementById('pendientesListaGeneral');
     listaEl.innerHTML = '<div class="loading">Cargando…</div>';
@@ -6108,6 +6131,8 @@
         return g;
       };
       activos.filter(p => p.proximo_paso && p.proximo_paso.trim()).forEach(p => grupoDe('id' + p.id, p.nombre, p));
+      const seguimiento = obrasSeguimientoCliente(proyectos);
+      seguimiento.forEach(p => grupoDe('id' + p.id, p.nombre, p));
       todos.forEach(pe => {
         const proyecto = (proyectos || []).find(p => pe.proyecto_id != null ? p.id === pe.proyecto_id : p.nombre === pe.proyecto);
         const clave = proyecto ? 'id' + proyecto.id : 'n' + (pe.proyecto || '');
@@ -6148,14 +6173,15 @@
             <span class="tarea-cuerpo"><span class="tarea-label">Pendiente</span><span class="tarea-texto">${escapeHtml(pe.nota || pe.categoria)}</span></span>
             <button type="button" class="tarea-check" data-pend="${pe.id}" data-proyecto="${escapeHtml(g.nombre)}" aria-label="Marcar como resuelto">✓</button>
           </div>`).join('');
-        const cuenta = (conPaso(g) ? 1 : 0) + g.pendientes.length;
+        const filaSeg = (p && seguimiento.includes(p)) ? htmlFilaSeguimiento(p) : '';
+        const cuenta = (conPaso(g) ? 1 : 0) + g.pendientes.length + (filaSeg ? 1 : 0);
         return `
           <div class="obra-grupo" data-grupo="${escapeHtml(clave)}">
             <div class="obra-header">
               ${p ? `<button type="button" class="obra-nombre obra-nombre-btn" data-abrir="${p.id}">${escapeHtml(g.nombre)} ›</button>` : `<h3 class="obra-nombre">${escapeHtml(g.nombre)}</h3>`}
               <span class="obra-count">${cuenta}</span>
             </div>
-            ${filaPaso}${filasPend}
+            ${filaSeg}${filaPaso}${filasPend}
           </div>`;
       }).join('');
 
@@ -6194,6 +6220,36 @@
         const p = (proyectos || []).find(x => String(x.id) === btn.dataset.abrir);
         if(p) abrirProyectoDetalle(p);
       }));
+      const conectarSeguimiento = (raiz) => raiz.querySelectorAll('[data-seguimiento]').forEach(a => a.addEventListener('click', async () => {
+        const fila = a.closest('.tarea-fila');
+        const p = (proyectos || []).find(x => String(x.id) === a.dataset.seguimiento);
+        if(!p || !fila || fila.classList.contains('saliendo')) return;
+        const paso = a.dataset.paso;   // 'feedback' o 'resena'; el enlace abre WhatsApp por su cuenta
+        const ahora = new Date().toISOString();
+        const campo = paso === 'feedback' ? 'feedback_enviado_at' : 'resena_solicitada_at';
+        try{
+          const filas = await db.actualizar('proyectos', { id: p.id }, { [campo]: ahora });
+          if(!filas || !filas.length) throw errorDeBase('SIN_PERMISO');
+          p[campo] = ahora;
+          delete detalleProyectoCache[p.nombre];
+          registrarHistorial(p, 'mensaje_enviado', paso === 'feedback'
+            ? 'Se le preguntó al cliente qué le pareció el trabajo'
+            : 'Se le pidió al cliente una reseña en Google', { proyecto_id: p.id });
+          if(paso === 'feedback'){
+            const tmp = document.createElement('div');
+            tmp.innerHTML = htmlFilaSeguimiento(p).trim();
+            const nueva = tmp.firstElementChild;
+            fila.replaceWith(nueva);
+            conectarSeguimiento(nueva);
+          } else {
+            quitarFila(fila);
+            toast('¡Reseña pedida! Queda apuntado en el historial.');
+          }
+        } catch(err){
+          toast(mensajeErrorObra(err, 'No se pudo apuntar. Inténtalo de nuevo.'));
+        }
+      }));
+      conectarSeguimiento(listaEl);
       listaEl.querySelectorAll('.tarea-check[data-pend]').forEach(btn => btn.addEventListener('click', async () => {
         const fila = btn.closest('.tarea-fila');
         if(fila.classList.contains('saliendo')) return;
@@ -6614,11 +6670,13 @@
       const obrasConPaso = activos.filter(p => p.proximo_paso && p.proximo_paso.trim());
       obrasConPaso.forEach(p => obrasConPendientes.add('id' + p.id));
       const sinRolN = equipoRoles.sinRol.length;
+      const segN = obrasSeguimientoCliente(proyectos).length;
       const textosPend = [
         sinRolN ? plural(sinRolN, 'usuario sin rol', 'usuarios sin rol') : '',
+        segN ? plural(segN, 'cliente por contactar', 'clientes por contactar') : '',
         pendientesAbiertos.length ? 'En ' + plural(obrasConPendientes.size, 'obra', 'obras') : ''
       ].filter(Boolean);
-      pintarTarjetaInicio('pendientes', { numero: pendientesAbiertos.length + obrasConPaso.length + sinRolN,
+      pintarTarjetaInicio('pendientes', { numero: pendientesAbiertos.length + obrasConPaso.length + sinRolN + segN,
         texto: textosPend.length ? textosPend.join(' · ') : 'Nada pendiente' });
 
       // Proyectos
@@ -6849,10 +6907,28 @@
     const u = equipoParaAsignarCache.find(x => x.id === instaladorId);
     return u ? u.nombre : '';
   }
+  // v2.56: mensaje para preguntar al cliente qué le pareció (lo usan la ficha, la tarjeta y Pendientes).
+  function textoPreguntarComoLeFue(p){
+    const nombreCliente = (p.cliente || '').trim();
+    const instaladores = nombresInstaladores(p.instaladores_ids) || 'nuestro equipo';
+    return `Hola ${nombreCliente || ''} 👋 ¿Qué te ha parecido el suelo? Y dime también qué tal ${instaladores}, me interesa saberlo.`;
+  }
+  // v2.56: obras terminadas en los últimos 60 días a las que falta preguntar cómo le fue o pedir la reseña.
+  function obrasSeguimientoCliente(proyectos){
+    if(!puedeContactarCliente()) return [];
+    const limite = Date.now() - 60 * 24 * 60 * 60 * 1000;
+    return (proyectos || []).filter(p => p.estado === 'finalizado' && !p.resena_solicitada_at
+      && p.finalizado_en && new Date(p.finalizado_en).getTime() >= limite);
+  }
+  function linkWhatsappCliente(p, texto){
+    const tel = normalizarTelefonoWhatsapp(telefonoClienteDe(p));
+    return `https://wa.me/${tel}?text=${encodeURIComponent(texto)}`;
+  }
+
   function renderBloqueFeedback(p){
     if(p.estado !== 'finalizado') return '';
     const nombreCliente = (p.cliente || '').trim();
-    const telefono = (p.telefono_cliente || '').replace(/\D/g, '');
+    const telefono = normalizarTelefonoWhatsapp(telefonoClienteDe(p));
     const instaladores = nombresInstaladores(p.instaladores_ids) || 'nuestro equipo';
 
     // Paso 2: ya se preguntó cómo le fue, falta pedir la reseña
@@ -6874,7 +6950,7 @@
     // Paso 1: recién finalizado, falta preguntar cómo le fue
     const VEINTICUATRO_HORAS_MS = 24 * 60 * 60 * 1000;
     const vencido = p.finalizado_en && (Date.now() - new Date(p.finalizado_en).getTime()) > VEINTICUATRO_HORAS_MS;
-    const mensajeFeedback = encodeURIComponent(`Hola ${nombreCliente || ''} 👋 ¿Qué te ha parecido el suelo? Y dime también qué tal ${instaladores}, me interesa saberlo.`);
+    const mensajeFeedback = encodeURIComponent(textoPreguntarComoLeFue(p));
     return `
       <div class="feedback-cuadro ${vencido ? 'feedback-cuadro-urgente' : ''}">
         <p class="feedback-cuadro-texto">${vencido ? '⚠️ Han pasado más de 24h — ' : ''}Pregúntale al cliente qué le pareció el trabajo:</p>
@@ -6930,7 +7006,7 @@
   function renderBloqueFeedbackTarjeta(p){
     if(p.estado !== 'finalizado') return '';
     const nombreCliente = (p.cliente || '').trim();
-    const telefono = (p.telefono_cliente || '').replace(/\D/g, '');
+    const telefono = normalizarTelefonoWhatsapp(telefonoClienteDe(p));
     const instaladores = nombresInstaladores(p.instaladores_ids) || 'nuestro equipo';
 
     if(p.resena_solicitada_at){
@@ -6949,7 +7025,7 @@
 
     const VEINTICUATRO_HORAS_MS = 24 * 60 * 60 * 1000;
     const vencido = p.finalizado_en && (Date.now() - new Date(p.finalizado_en).getTime()) > VEINTICUATRO_HORAS_MS;
-    const mensajeFeedback = encodeURIComponent(`Hola ${nombreCliente || ''} 👋 ¿Qué te ha parecido el suelo? Y dime también qué tal ${instaladores}, me interesa saberlo.`);
+    const mensajeFeedback = encodeURIComponent(textoPreguntarComoLeFue(p));
     return `
       <div class="proy-card-feedback ${vencido ? 'proy-card-feedback-urgente' : ''}">
         <p class="proy-card-feedback-texto">${vencido ? '⚠️ Han pasado más de 24h — ' : ''}Pregúntale al cliente qué le pareció el trabajo:</p>
