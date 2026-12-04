@@ -1125,6 +1125,31 @@
   }
   .presu-btn-secundario:active{ opacity:0.7; }
 
+  /* v2.64: recuadro tras guardar el presupuesto (enviar al cliente en dos pasos) */
+  .presu-guardado{ margin-top:16px; padding:16px; border-radius:12px; background:var(--card,#fff); border:2px solid #B9D8BB; }
+  .presu-guardado-titulo{ margin:0 0 2px; font-family:'Fraunces',serif; font-size:1.05rem; color:#2C6B3F; }
+  .presu-guardado-sub{ margin:0 0 12px; font-size:0.84rem; color:var(--walnut-soft,#6e4626); }
+  .presu-guardado-sub b{ font-family:'IBM Plex Mono',monospace; color:var(--walnut,#2A2118); }
+  .presu-guardado-label{ margin:0 0 6px; font-size:0.74rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--walnut-soft,#6e4626); }
+  .presu-guardado-paso{ display:block; width:100%; margin-top:8px; padding:13px 12px; border-radius:10px; border:none;
+    background:var(--ocre); color:var(--walnut); font-family:'Work Sans',sans-serif; font-size:0.92rem; font-weight:600; text-align:left; cursor:pointer; }
+  .presu-guardado-paso small{ display:block; font-size:0.74rem; font-weight:500; opacity:.8; margin-top:2px; }
+  .presu-guardado-paso.hecho{ background:#E8F3E8; color:#2C6B3F; border:1px solid #B9D8BB; }
+  .presu-guardado-ayuda{ margin:8px 0 0; font-size:0.76rem; color:var(--walnut-soft,#6e4626); line-height:1.4; }
+  .presu-guardado-fila{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+  .presu-guardado-fila .presu-btn-secundario{ margin-top:0; }
+
+  /* v2.64: Proyectos separados en presupuestos esperando respuesta y obras */
+  .proy-grupo-titulo{ margin:18px 18px 8px; font-family:'Fraunces',serif; font-size:1.02rem; color:var(--walnut,#2A2118); }
+  .proy-grupo-titulo span{ font-family:'IBM Plex Mono',monospace; font-size:0.8rem; color:var(--walnut-soft,#6e4626); margin-left:4px; }
+  .proy-grupo-titulo small{ display:block; font-family:'Work Sans',sans-serif; font-size:0.76rem; font-weight:400; color:var(--walnut-soft,#6e4626); margin-top:2px; }
+  .proy-grupo-vacio{ margin:0 18px 8px; font-size:0.82rem; color:var(--walnut-soft,#6e4626); }
+  .proy-respuesta{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+  .proy-respuesta button{ padding:11px 6px; border-radius:9px; font-family:'Work Sans',sans-serif; font-size:0.84rem; font-weight:600; cursor:pointer; }
+  .proy-respuesta-si{ background:#E8F3E8; color:#2C6B3F; border:1px solid #B9D8BB; }
+  .proy-respuesta-no{ background:#FBECEA; color:#A33A2B; border:1px solid #EBC3BC; }
+  .proy-respuesta-pregunta{ grid-column:1 / -1; margin:0; font-size:0.76rem; color:var(--walnut-soft,#6e4626); }
+
   .presu-estado-label{
     display:block; font-size:0.76rem; font-weight:600; color:var(--walnut-soft); margin-bottom:6px;
   }
@@ -1788,8 +1813,9 @@
         <div class="presu-linea presu-total"><span>TOTAL</span><span id="rTotal">0,00 €</span></div>
       </div>
 
-      <button type="button" class="presu-btn-generar" id="btnCrearProyecto">✅ Crear proyecto</button>
+      <button type="button" class="presu-btn-generar" id="btnCrearProyecto">✅ Guardar presupuesto</button>
       <button type="button" class="presu-btn-secundario" id="btnVerPdfInterno">🔒 Ver PDF interno (con margen)</button>
+      <div id="presuGuardado" class="presu-guardado oculto"></div>
     </div>
   </div>
 </section>
@@ -2544,7 +2570,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.63 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.64 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -4901,6 +4927,7 @@
   }
 
   document.getElementById('btnPresupuestar').addEventListener('click', ()=>{
+    ocultarPresupuestoGuardado();
     calcularPresupuesto();
     bloqueResultado.classList.remove('oculto');
     bloqueResultado.scrollIntoView({ behavior:'smooth', block:'start' });
@@ -5121,6 +5148,7 @@
     const mensaje = construirMensajeWhatsapp(proyecto);
     window.open(`https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`, '_blank');
     registrarHistorial(proyecto, 'mensaje_enviado', '📱 WhatsApp: mensaje enviado al cliente');
+    return true;
   }
 
   async function compartirPdfProyecto(proyecto){
@@ -5146,6 +5174,7 @@
         } else {
           await registrarHistorial(proyecto, 'pdf_enviado', 'PDF compartido con el cliente');
         }
+        return true;
       } else {
         window.open(proyecto.pdf_url, '_blank');
         marcarLeadsPresupuestoEnviado(proyecto);
@@ -5155,9 +5184,10 @@
           await registrarHistorial(proyecto, 'pdf_enviado', 'PDF descargado para enviar al cliente');
         }
         toast('Descarga el PDF y adjúntalo al chat del cliente en WhatsApp.');
+        return true;
       }
     } catch(err){
-      if(err && err.name === 'AbortError') return;
+      if(err && err.name === 'AbortError') return false;
       toast('No se pudo compartir el PDF. Intenta de nuevo.');
     }
   }
@@ -5261,10 +5291,71 @@
   }
 
   function actualizarBotonCrearProyecto(){
-    document.getElementById('btnCrearProyecto').textContent = proyectoEditandoId ? '💾 Guardar cambios' : '✅ Crear proyecto';
+    document.getElementById('btnCrearProyecto').textContent = proyectoEditandoId ? '💾 Guardar cambios' : '✅ Guardar presupuesto';
   }
 
   document.getElementById('btnCrearProyecto').addEventListener('click', guardarProyecto);
+
+  // v2.64: tras guardar, recuadro para mandárselo al cliente: primero el mensaje y luego el PDF
+  // (WhatsApp no deja a una web mandar el texto y el archivo juntos de forma fiable).
+  let presuGuardadoProyecto = null;
+  function ocultarPresupuestoGuardado(){
+    presuGuardadoProyecto = null;
+    const caja = document.getElementById('presuGuardado');
+    caja.classList.add('oculto');
+    caja.innerHTML = '';
+    document.getElementById('btnCrearProyecto').classList.remove('oculto');
+  }
+  function htmlPasoEnvio(clase, hechoAt, textoHecho, textoInicial, ayuda){
+    return hechoAt
+      ? `<button type="button" class="presu-guardado-paso hecho ${clase}">✓ ${textoHecho}<small>${fechaEnFrase(hechoAt)} · toca para volver a enviarlo</small></button>`
+      : `<button type="button" class="presu-guardado-paso ${clase}">${textoInicial}<small>${ayuda}</small></button>`;
+  }
+  function pintarPresupuestoGuardado(){
+    const p = presuGuardadoProyecto;
+    const caja = document.getElementById('presuGuardado');
+    if(!p){ ocultarPresupuestoGuardado(); return; }
+    const tieneTelefono = !!normalizarTelefonoWhatsapp(telefonoClienteDe(p));
+    caja.innerHTML = `
+      <p class="presu-guardado-titulo">✅ Presupuesto guardado</p>
+      <p class="presu-guardado-sub">${escapeHtml(p.cliente || p.nombre || '')}${p.cliente || p.nombre ? ' · ' : ''}<b>${euros(parseFloat(p.ingreso) || 0)}</b></p>
+      <p class="presu-guardado-label">Mándaselo por WhatsApp</p>
+      ${tieneTelefono
+        ? htmlPasoEnvio('presu-paso-mensaje', p._mensajeAt, 'Mensaje enviado', '💬 1. Enviar mensaje', 'Se abre WhatsApp con el mensaje ya escrito')
+        : '<p class="presu-guardado-ayuda">Sin WhatsApp del cliente: escríbelo arriba y vuelve a guardar, o manda el PDF eligiendo el chat.</p>'}
+      ${htmlPasoEnvio('presu-paso-pdf', p._pdfAt, 'PDF enviado', '📄 ' + (tieneTelefono ? '2. ' : '') + 'Enviar PDF', 'Elige WhatsApp y el chat del cliente')}
+      <p class="presu-guardado-ayuda">WhatsApp no deja mandar el texto y el archivo a la vez desde el panel: primero el mensaje y después el PDF.</p>
+      <div class="presu-guardado-fila">
+        <button type="button" class="presu-btn-secundario" id="btnPresuVerPdf">👁️ Ver PDF</button>
+        <button type="button" class="presu-btn-secundario" id="btnPresuAbrirObra">📂 Abrir</button>
+      </div>`;
+    caja.classList.remove('oculto');
+    // Ya guardado: se quita «Guardar presupuesto» para no crearlo dos veces (vuelve al tocar «Presupuestar»).
+    document.getElementById('btnCrearProyecto').classList.add('oculto');
+    const btnMsg = caja.querySelector('.presu-paso-mensaje');
+    if(btnMsg) btnMsg.addEventListener('click', ()=>{
+      if(enviarPrimerMensaje(p)){ p._mensajeAt = new Date().toISOString(); pintarPresupuestoGuardado(); }
+    });
+    caja.querySelector('.presu-paso-pdf').addEventListener('click', async ()=>{
+      const ok = await compartirPdfProyecto(p);
+      if(ok && presuGuardadoProyecto === p){ p._pdfAt = new Date().toISOString(); pintarPresupuestoGuardado(); }
+    });
+    document.getElementById('btnPresuVerPdf').addEventListener('click', ()=>{
+      if(p.pdf_url) window.open(p.pdf_url, '_blank'); else toast('Este presupuesto todavía no tiene PDF.');
+    });
+    document.getElementById('btnPresuAbrirObra').addEventListener('click', ()=> abrirProyectoDetalle(p));
+  }
+  async function mostrarPresupuestoGuardado(idObra, nombreProyecto, d){
+    let proyecto = null;
+    try{
+      const filas = idObra ? await db.listar('proyectos', { id: idObra }) : await db.listar('proyectos', { nombre: nombreProyecto });
+      proyecto = Array.isArray(filas) && filas.length ? filas[0] : null;
+    } catch(err){ proyecto = null; }
+    if(!proyecto){ ocultarPresupuestoGuardado(); return; }
+    presuGuardadoProyecto = proyecto;
+    pintarPresupuestoGuardado();
+    document.getElementById('presuGuardado').scrollIntoView({ behavior:'smooth', block:'center' });
+  }
 
   document.getElementById('btnVerPdfInterno').addEventListener('click', ()=>{
     if(!tienePermiso('ver_margen_interno')){ toast('No tienes permiso para ver el margen interno.'); return; }
@@ -5367,7 +5458,8 @@
       const fotosCopiadas = await copiarFotosClienteAObra(nombreProyecto, leadEnlazado, idObra);
       const textoLead = (leadEnlazado ? ` Lead: ${leadEnlazado.nombre || 'sin nombre'} enlazado. Cuando le mandes el PDF con 📄 pasará a «Presupuesto enviado».` : '')
         + (fotosCopiadas ? ` Su foto del simulador queda en las fotos de la obra.` : '');
-      toast((proyectoEditandoId ? `Cambios guardados en "${nombreProyecto}", con su nuevo PDF.` : `Proyecto "${nombreProyecto}" creado, con su PDF.`) + textoLead);
+      toast((proyectoEditandoId ? `Cambios guardados en "${nombreProyecto}", con su nuevo PDF.` : `Presupuesto guardado, con su PDF.`) + textoLead);
+      await mostrarPresupuestoGuardado(idObra, nombreProyecto, d);
       proyectoEditandoId = null;
       leadPresupuestoId = null;
       actualizarBotonCrearProyecto();
@@ -5763,6 +5855,7 @@
     actualizarMiniSuelo();
     calcularPresupuesto();
     bloqueResultado.classList.remove('oculto');
+    ocultarPresupuestoGuardado();
   }
 
   /* ---------- PROYECTOS ---------- */
@@ -5776,6 +5869,7 @@
   function estiloEstadoProyecto(estado){ return ESTILO_ESTADO_PROYECTO[estado] || 'background:var(--stone); color:var(--walnut-soft);'; }
   const ESTADO_PROYECTO_LABEL = { enviar_pdf:'Enviar PDF', urgente:'Urgente', creado:'Creado', en_proceso:'En proceso', finalizado:'Finalizado', cancelado:'Cancelado', espera:'En espera', rechazado:'Rechazado' };
   const ESTADOS_QUE_CUENTAN_INGRESO = ['en_proceso','finalizado'];
+  const ESTADOS_ESPERANDO_RESPUESTA = ['enviar_pdf','urgente','espera','creado']; // v2.64: presupuestos que aún no son obra
   let proyectosVista = [];
   let proyectosCargadosTodos = [];
   let gastoPorProyectoCache = {};
@@ -7204,12 +7298,12 @@
 
     if(proyectosVista.length === 0){
       const msg = filtroProyectoEstado === 'Todos'
-        ? 'Aprueba un presupuesto desde el Presupuestador para que aparezca aquí.'
+        ? 'Guarda un presupuesto desde el Presupuestador para que aparezca aquí.'
         : 'No hay proyectos en este estado.';
       proyectosListEl.innerHTML = `<div class="empty"><h3>Sin proyectos</h3><p>${msg}</p></div>`;
       return;
     }
-    proyectosListEl.innerHTML = proyectosVista.map(p=>{
+    const tarjetaProyecto = p=>{
       const gasto = gastoPorProyectoCache[p.nombre] || 0;
       const abono = abonoPorProyectoCache[p.nombre] || 0;
       const ingreso = parseFloat(p.ingreso) || 0;
@@ -7264,9 +7358,29 @@
           </div>
           ` : ''}
           ${p.estado === 'finalizado' ? `<div class="proy-card-feedback-wrap">${renderBloqueFeedbackTarjeta(p)}</div>` : ''}
+          ${ESTADOS_ESPERANDO_RESPUESTA.includes(p.estado) && puedeCambiarEstadoObra() ? `
+          <div class="proy-respuesta">
+            <p class="proy-respuesta-pregunta">¿Qué ha dicho el cliente?</p>
+            <button type="button" class="proy-respuesta-si">✅ Aceptado</button>
+            <button type="button" class="proy-respuesta-no">❌ No aceptado</button>
+          </div>` : ''}
         </div>
       `;
-    }).join('');
+    };
+    if(filtroProyectoEstado === 'Todos'){
+      // v2.64: arriba los presupuestos que esperan respuesta del cliente; debajo, las obras (aceptadas).
+      const esperando = proyectosVista.filter(p => ESTADOS_ESPERANDO_RESPUESTA.includes(p.estado));
+      const obras = proyectosVista.filter(p => ESTADOS_QUE_CUENTAN_INGRESO.includes(p.estado));
+      const cerrados = proyectosVista.filter(p => !esperando.includes(p) && !obras.includes(p));
+      proyectosListEl.innerHTML =
+        `<h3 class="proy-grupo-titulo">🧾 Presupuestos esperando respuesta<span>${esperando.length}</span><small>Aún no son obras: cuando el cliente diga que sí, toca «✅ Aceptado».</small></h3>`
+        + (esperando.length ? esperando.map(tarjetaProyecto).join('') : '<p class="proy-grupo-vacio">Ningún presupuesto esperando respuesta.</p>')
+        + `<h3 class="proy-grupo-titulo">🏗️ Obras<span>${obras.length}</span></h3>`
+        + (obras.length ? obras.map(tarjetaProyecto).join('') : '<p class="proy-grupo-vacio">Ninguna obra todavía.</p>')
+        + (cerrados.length ? `<h3 class="proy-grupo-titulo">🚫 No aceptados y cancelados<span>${cerrados.length}</span></h3>` + cerrados.map(tarjetaProyecto).join('') : '');
+    } else {
+      proyectosListEl.innerHTML = proyectosVista.map(tarjetaProyecto).join('');
+    }
     proyectosListEl.querySelectorAll('.proy-card').forEach(card=>{
       card.addEventListener('click', ()=>{
         const menusAbiertos = card.querySelectorAll('.proy-estado-menu.open, .proy-instalador-menu.open');
@@ -7404,6 +7518,39 @@
 
       const proyectoParaFeedback = proyectosVista.find(p => String(p.id) === card.dataset.id);
       if(proyectoParaFeedback) conectarFeedbackTarjeta(card, proyectoParaFeedback);
+
+      card.querySelectorAll('.proy-respuesta button').forEach(btnResp=>{
+        btnResp.addEventListener('click', async (e)=>{
+          e.stopPropagation();
+          const proyecto = proyectosVista.find(p => String(p.id) === card.dataset.id);
+          if(!proyecto) return;
+          const acepta = btnResp.classList.contains('proy-respuesta-si');
+          const pregunta = acepta
+            ? `¿${proyecto.cliente || 'El cliente'} aceptó el presupuesto? Pasa a obra «En proceso».`
+            : `¿${proyecto.cliente || 'El cliente'} no aceptó el presupuesto? Pasa a «Rechazado».`;
+          if(!confirm(pregunta)) return;
+          const nuevo = acepta ? 'en_proceso' : 'rechazado';
+          btnResp.disabled = true;
+          let ok = false;
+          try{
+            const filas = await db.actualizar('proyectos', { id: proyecto.id }, { estado: nuevo });
+            if(!filas || !filas.length) throw errorDeBase('SIN_PERMISO');
+            proyecto.estado = nuevo;
+            ok = true;
+            registrarHistorial(proyecto, 'cambio_estado',
+              acepta ? 'Presupuesto aceptado por el cliente: pasa a obra «En proceso»' : 'Presupuesto no aceptado por el cliente', { proyecto_id: proyecto.id });
+          } catch(err){
+            btnResp.disabled = false;
+            toast(mensajeErrorObra(err, 'No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.'));
+          }
+          if(ok){
+            if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[proyecto.nombre];
+            toast(acepta ? '✅ Aceptado: ya es una obra «En proceso».' : 'Presupuesto marcado como no aceptado.');
+            renderProyectosFiltroMenu();
+            renderProyectosLista();
+          }
+        });
+      });
 
       const msgBtn = card.querySelector('.proy-msg-btn');
       if(msgBtn){
