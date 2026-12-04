@@ -297,6 +297,8 @@
   .lead-enviar-mensaje{ background:#DCEEDD; color:#2C6B3F; }
   .lead-enviar-presupuesto{ background:var(--ocre); color:var(--walnut); }
   .lead-enviar-mensaje:active, .lead-enviar-presupuesto:active{ opacity:0.85; }
+  .lead-enviar-mensaje.hecho, .lead-enviar-presupuesto.hecho{ background:#E8F3E8; color:#2C6B3F; border:1px solid #B9D8BB; }
+  .lead-enviar-mensaje small, .lead-enviar-presupuesto small{ display:block; font-size:0.72rem; font-weight:500; opacity:0.85; margin-top:2px; }
 
   .lead-crear-presupuesto{
     display:block; width:100%; margin:6px 0 0; padding:8px; border-radius:8px;
@@ -2542,7 +2544,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.62 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.63 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -4486,8 +4488,8 @@
             <button type="button" class="lead-ver-pdf" data-id="${l.id}">📄 Ver presupuesto rápido (PDF)</button>
             <div class="lead-pdf-historial" id="leadPdfHist${l.id}"><p class="lead-pdf-hist-vacio">Cargando historial…</p></div>
             <div class="lead-envio-row">
-              <button type="button" class="lead-enviar-mensaje" data-id="${l.id}">💬 Enviar mensaje</button>
-              <button type="button" class="lead-enviar-presupuesto" data-id="${l.id}">📤 Presupuesto</button>
+              <button type="button" class="lead-enviar-mensaje${l.mensaje_enviado_at ? ' hecho' : ''}" data-id="${l.id}">${l.mensaje_enviado_at ? '✓ Mensaje enviado<small>' + fechaEnFrase(l.mensaje_enviado_at) + '</small>' : '💬 Enviar mensaje'}</button>
+              <button type="button" class="lead-enviar-presupuesto${l.presupuesto_enviado_at ? ' hecho' : ''}" data-id="${l.id}">${l.presupuesto_enviado_at ? '✓ Presupuesto enviado<small>' + fechaEnFrase(l.presupuesto_enviado_at) + '</small>' : '📤 Presupuesto'}</button>
             </div>
           ` : ''}
 
@@ -5628,6 +5630,21 @@
     }
     const mensaje = construirMensajePresupuestoLead(lead);
     window.open(`https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`, '_blank');
+    // v2.63: se apunta cuándo se mandó, para verlo en la tarjeta («✓ Mensaje enviado · hoy, 17:36»).
+    const cambios = { mensaje_enviado_at: new Date().toISOString() };
+    if(lead.estado === 'Nuevo' || lead.estado === 'Revisar') cambios.estado = 'Contactado';
+    guardarEnvioLead(lead, cambios);
+  }
+
+  async function guardarEnvioLead(lead, cambios){
+    try{
+      const filas = await db.actualizar('leads', { id: lead.id }, cambios);
+      if(!Array.isArray(filas) || !filas.length) throw errorDeBase('SIN_PERMISO');
+      Object.assign(lead, cambios);
+      if(typeof cargarLeads === 'function') cargarLeads();
+    } catch(err){
+      toast('No se pudo apuntar el envío en el panel. Revisa tu conexión.');
+    }
   }
 
   async function compartirPresupuestoLead(lead){
@@ -5650,14 +5667,7 @@
         toast('Descarga el PDF y adjúntalo al chat del cliente en WhatsApp.');
       }
 
-      await dbFetch('/rest/v1/leads?id=eq.' + lead.id, {
-        method: 'PATCH',
-        headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-        body: JSON.stringify({ estado: 'Presupuesto enviado', presupuesto_enviado_at: new Date().toISOString() })
-      });
-      lead.estado = 'Presupuesto enviado';
-      lead.presupuesto_enviado_at = new Date().toISOString();
-      if(typeof cargarLeads === 'function') cargarLeads();
+      await guardarEnvioLead(lead, { estado: 'Presupuesto enviado', presupuesto_enviado_at: new Date().toISOString() });
     } catch(err){
       if(err && err.name === 'AbortError') return;
       toast('No se pudo compartir el presupuesto. Intenta de nuevo.');
