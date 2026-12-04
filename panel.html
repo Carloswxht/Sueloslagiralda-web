@@ -2536,7 +2536,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.58 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.59 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -4369,7 +4369,7 @@
         respuestasHtml = `
           <div class="lead-respuesta-item"><span>Material</span><b>${escapeHtml(l.material) || '—'}</b></div>
           <div class="lead-respuesta-item"><span>Estancia</span><b>${escapeHtml(l.estancia) || '—'}${pisoTxt}</b></div>
-          <div class="lead-respuesta-item"><span>Metros cuadrados</span><b>${l.metros_cuadrados || '—'} m²</b></div>
+          <div class="lead-respuesta-item"><span>Metros cuadrados</span><b>${escapeHtml(l.metros_cuadrados) || '—'} m²</b></div>
           <div class="lead-respuesta-item"><span>Rodapié nuevo</span><b>${escapeHtml(l.rodapies) || 'No'}</b></div>
           <div class="lead-respuesta-item"><span>Ayuda con muebles</span><b>${escapeHtml(l.muebles_pesados) || 'No'}</b></div>
         `;
@@ -5085,6 +5085,7 @@
           files: [pdfFile],
           title: 'Presupuesto — Suelos La Giralda'
         });
+        marcarLeadsPresupuestoEnviado(proyecto);
         if(proyecto.estado === 'enviar_pdf' || proyecto.estado === 'urgente'){
           await marcarPdfComoEnviado(proyecto);
         } else {
@@ -5092,6 +5093,7 @@
         }
       } else {
         window.open(proyecto.pdf_url, '_blank');
+        marcarLeadsPresupuestoEnviado(proyecto);
         if(proyecto.estado === 'enviar_pdf' || proyecto.estado === 'urgente'){
           await marcarPdfComoEnviado(proyecto);
         } else {
@@ -5117,7 +5119,8 @@
     try{
       const telefono = (pTelefonoCliente.value || '').trim();
       const tel = normalizarTelefono(telefono);
-      const cambios = { estado: 'Presupuesto enviado', presupuesto_enviado_at: new Date().toISOString() };
+      // v2.59: el lead pasa a «Presupuesto enviado» cuando de verdad se envía el PDF (marcarLeadsPresupuestoEnviado),
+      // no al crear la obra. Aquí solo deja de estar «Nuevo» o «Revisar».
       let lead = null;
       if(leadPresupuestoId){
         const filas = await db.listar('leads', { id: leadPresupuestoId });
@@ -5128,7 +5131,7 @@
         lead = todos.find(l => normalizarTelefono(l.telefono) === tel && l.estado !== 'Ganado' && l.estado !== 'Perdido') || null;
       }
       if(lead){
-        await db.actualizar('leads', { id: lead.id }, cambios);
+        if(['Nuevo','Revisar'].includes(lead.estado)) await db.actualizar('leads', { id: lead.id }, { estado: 'Contactado' });
       } else {
         if(!tel && !d.cliente) return null;
         lead = await db.crear('leads', Object.assign({
@@ -5137,8 +5140,9 @@
           telefono: telefono || null,
           zona: d.direccion || null,
           material: d.tipoSueloNombre || null,
-          metros_cuadrados: d.m2 ? String(d.m2) : null
-        }, cambios));
+          metros_cuadrados: d.m2 ? String(d.m2) : null,
+          estado: 'Contactado'
+        }));
       }
       await db.crear('lead_pdf_historial', { lead_id: lead.id, pdf_url: pdfUrl });
       if(typeof leadsCargados !== 'undefined' && leadsCargados && typeof cargarLeads === 'function') cargarLeads();
@@ -5147,6 +5151,31 @@
       console.warn('enlazarLeadPresupuesto', err.codigo || err.message);
       return null;
     }
+  }
+
+  // v2.59: al enviar el PDF de una obra, su lead (el enlazado a ese PDF; si no, el del mismo teléfono)
+  // pasa a «Presupuesto enviado» con la fecha de hoy; así los 3 días para reenviar cuentan desde el envío real.
+  async function marcarLeadsPresupuestoEnviado(proyecto){
+    try{
+      let ids = [];
+      if(proyecto.pdf_url){
+        const hist = await db.listar('lead_pdf_historial', { pdf_url: proyecto.pdf_url });
+        ids = [...new Set((hist || []).map(h => h.lead_id).filter(Boolean))];
+      }
+      const todos = await db.listar('leads', {}, 'created_at.desc');
+      let leads = todos.filter(l => ids.includes(l.id));
+      if(!leads.length){
+        const tel = normalizarTelefono(telefonoClienteDe(proyecto) || '');
+        const l = tel ? todos.find(x => normalizarTelefono(x.telefono) === tel && x.estado !== 'Ganado' && x.estado !== 'Perdido') : null;
+        if(l) leads = [l];
+      }
+      const ahora = new Date().toISOString();
+      for(const l of leads){
+        if(l.estado === 'Ganado' || l.estado === 'Perdido') continue;
+        await db.actualizar('leads', { id: l.id }, { estado: 'Presupuesto enviado', presupuesto_enviado_at: ahora });
+      }
+      if(leads.length && typeof leadsCargados !== 'undefined' && leadsCargados && typeof cargarLeads === 'function') cargarLeads();
+    } catch(err){ /* sin permiso sobre leads o sin conexión: la obra ya quedó marcada */ }
   }
 
   // La foto que mandó el cliente en el simulador pasa sola a las fotos de su obra (como «antes»).
@@ -5281,7 +5310,7 @@
       if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[nombreProyecto];
       const leadEnlazado = await enlazarLeadPresupuesto(d, pdfUrl);
       const fotosCopiadas = await copiarFotosClienteAObra(nombreProyecto, leadEnlazado, idObra);
-      const textoLead = (leadEnlazado ? ` Lead: ${leadEnlazado.nombre || 'sin nombre'} → «Presupuesto enviado».` : '')
+      const textoLead = (leadEnlazado ? ` Lead: ${leadEnlazado.nombre || 'sin nombre'} enlazado. Cuando le mandes el PDF con 📄 pasará a «Presupuesto enviado».` : '')
         + (fotosCopiadas ? ` Su foto del simulador queda en las fotos de la obra.` : '');
       toast((proyectoEditandoId ? `Cambios guardados en "${nombreProyecto}", con su nuevo PDF.` : `Proyecto "${nombreProyecto}" creado, con su PDF.`) + textoLead);
       proyectoEditandoId = null;
@@ -6472,6 +6501,8 @@
   }
 
   async function revisarProyectosVencidos(proyectos){
+    // v2.59: solo quien puede cambiar el estado (si no, la base lo rechaza y el móvil enseñaba un estado falso)
+    if(!puedeCambiarEstadoObra()) return;
     const VEINTICUATRO_HORAS_MS = 24 * 60 * 60 * 1000;
     const ahora = Date.now();
     const vencidos = proyectos.filter(p =>
@@ -6997,22 +7028,25 @@
     `;
   }
 
+  // v2.59: guarda «preguntado» o «reseña pedida» y falla si la base no lo guardó (antes se daba por hecho).
+  async function guardarSeguimientoObra(proyecto, campo, valor){
+    const filas = await db.actualizar('proyectos', { id: proyecto.id }, { [campo]: valor });
+    if(!filas || !filas.length) throw errorDeBase('SIN_PERMISO');
+    delete detalleProyectoCache[proyecto.nombre];
+  }
+
   function conectarBotonesFeedback(proyecto, wrapFeedback){
     const btnPedirFeedback = document.getElementById('btnPedirFeedback');
     if(btnPedirFeedback){
       btnPedirFeedback.addEventListener('click', async ()=>{
         try{
           const ahora = new Date().toISOString();
-          await dbFetch('/rest/v1/proyectos?id=eq.' + proyecto.id, {
-            method: 'PATCH',
-            headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-            body: JSON.stringify({ feedback_enviado_at: ahora })
-          });
+          await guardarSeguimientoObra(proyecto, 'feedback_enviado_at', ahora);
           proyecto.feedback_enviado_at = ahora;
           wrapFeedback.innerHTML = renderBloqueFeedback(proyecto);
           conectarBotonesFeedback(proyecto, wrapFeedback);
           registrarHistorial(proyecto, 'mensaje_enviado', 'Se le preguntó al cliente qué le pareció el trabajo');
-        } catch(err){ /* si falla, se puede volver a intentar */ }
+        } catch(err){ toast('No se pudo apuntar. Revisa tu conexión e inténtalo de nuevo.'); }
       });
     }
     const btnPedirResena = document.getElementById('btnPedirResena');
@@ -7020,15 +7054,11 @@
       btnPedirResena.addEventListener('click', async ()=>{
         try{
           const ahora = new Date().toISOString();
-          await dbFetch('/rest/v1/proyectos?id=eq.' + proyecto.id, {
-            method: 'PATCH',
-            headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-            body: JSON.stringify({ resena_solicitada_at: ahora })
-          });
+          await guardarSeguimientoObra(proyecto, 'resena_solicitada_at', ahora);
           proyecto.resena_solicitada_at = ahora;
           wrapFeedback.innerHTML = renderBloqueFeedback(proyecto);
           registrarHistorial(proyecto, 'mensaje_enviado', 'Se le pidió al cliente una reseña en Google');
-        } catch(err){ /* si falla, se puede volver a intentar */ }
+        } catch(err){ toast('No se pudo apuntar. Revisa tu conexión e inténtalo de nuevo.'); }
       });
     }
   }
@@ -7081,11 +7111,7 @@
         e.stopPropagation();
         try{
           const ahora = new Date().toISOString();
-          await dbFetch('/rest/v1/proyectos?id=eq.' + proyecto.id, {
-            method: 'PATCH',
-            headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-            body: JSON.stringify({ feedback_enviado_at: ahora })
-          });
+          await guardarSeguimientoObra(proyecto, 'feedback_enviado_at', ahora);
           proyecto.feedback_enviado_at = ahora;
           registrarHistorial(proyecto, 'mensaje_enviado', 'Se le preguntó al cliente qué le pareció el trabajo');
           wrap.innerHTML = renderBloqueFeedbackTarjeta(proyecto);
@@ -7099,11 +7125,7 @@
         e.stopPropagation();
         try{
           const ahora = new Date().toISOString();
-          await dbFetch('/rest/v1/proyectos?id=eq.' + proyecto.id, {
-            method: 'PATCH',
-            headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-            body: JSON.stringify({ resena_solicitada_at: ahora })
-          });
+          await guardarSeguimientoObra(proyecto, 'resena_solicitada_at', ahora);
           proyecto.resena_solicitada_at = ahora;
           registrarHistorial(proyecto, 'mensaje_enviado', 'Se le pidió al cliente una reseña en Google');
           wrap.innerHTML = renderBloqueFeedbackTarjeta(proyecto);
@@ -7167,9 +7189,9 @@
               </div>
             </div>
           </div>
-          <p class="proy-card-suelo">${p.tipo_suelo || 'Sin especificar'} · ${p.metros_cuadrados ? p.metros_cuadrados + ' m²' : '— m²'}</p>
+          <p class="proy-card-suelo">${escapeHtml(p.tipo_suelo) || 'Sin especificar'} · ${p.metros_cuadrados ? p.metros_cuadrados + ' m²' : '— m²'}</p>
           ${htmlMotivoEstado(p)}
-          ${p.ultima_actividad_at ? `<p class="proy-card-actividad">🕒 ${p.ultima_actividad_texto || 'Actividad'} · ${tiempoRelativo(p.ultima_actividad_at)}</p>` : ''}
+          ${p.ultima_actividad_at ? `<p class="proy-card-actividad">🕒 ${escapeHtml(p.ultima_actividad_texto) || 'Actividad'} · ${tiempoRelativo(p.ultima_actividad_at)}</p>` : ''}
           ${((perfilActual && perfilActual.es_dueno) || tienePermiso('ver_finanzas')) ? `
           <div class="proy-card-stats">
             <div class="proy-stat"><span class="proy-stat-label">Valor</span><span class="proy-stat-valor">${euros(ingreso)}</span></div>
