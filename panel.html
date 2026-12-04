@@ -1135,6 +1135,11 @@
     background:var(--ocre); color:var(--walnut); font-family:'Work Sans',sans-serif; font-size:0.92rem; font-weight:600; text-align:left; cursor:pointer; }
   .presu-guardado-paso small{ display:block; font-size:0.74rem; font-weight:500; opacity:.8; margin-top:2px; }
   .presu-guardado-paso.hecho{ background:#E8F3E8; color:#2C6B3F; border:1px solid #B9D8BB; }
+  .presu-dif{ font-family:'IBM Plex Mono',monospace; font-size:0.78rem; font-weight:600; color:var(--walnut-soft,#6e4626); }
+  .presu-dif.sube{ color:#A33A2B; }
+  .presu-dif.baja{ color:#2C6B3F; }
+  .proy-version-total{ font-family:'IBM Plex Mono',monospace; font-size:0.8rem; font-weight:600; color:var(--walnut,#2A2118); }
+  .proy-respuesta-modificar{ grid-column:1 / -1; background:transparent; color:var(--walnut-soft,#6e4626); border:1px solid var(--line,#e7e0d2); }
   .presu-guardado-ayuda{ margin:8px 0 0; font-size:0.76rem; color:var(--walnut-soft,#6e4626); line-height:1.4; }
   .presu-guardado-fila{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
   .presu-guardado-fila .presu-btn-secundario{ margin-top:0; }
@@ -2570,7 +2575,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.64 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.65 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -5119,15 +5124,18 @@
     }
   }
 
-  function construirMensajeWhatsapp(proyecto){
+  function construirMensajeWhatsapp(proyecto, opciones){
+    opciones = opciones || {};
     const cliente = proyecto.cliente || '';
     const responsable = (ajustesConfig && ajustesConfig.responsable) || '';
     const nombreNegocio = (ajustesConfig && ajustesConfig.negocio_nombre) || 'Suelos La Giralda';
     const total = euros(parseFloat(proyecto.ingreso) || 0);
     const diasValidez = (ajustesConfig && ajustesConfig.validez_dias) || 15;
     let fechaValidez = '';
-    if(proyecto.created_at){
-      const fechaLimite = new Date(proyecto.created_at);
+    // v2.65: un presupuesto actualizado vale desde hoy, no desde que se hizo el primero
+    const desde = opciones.actualizado ? new Date().toISOString() : proyecto.created_at;
+    if(desde){
+      const fechaLimite = new Date(desde);
       fechaLimite.setDate(fechaLimite.getDate() + diasValidez);
       fechaValidez = fechaLimite.toLocaleDateString('es-ES', { day:'numeric', month:'long', year:'numeric' });
     }
@@ -5136,18 +5144,21 @@
     const presentacion = responsable ? `Soy ${responsable} de ${nombreNegocio}.` : `Te escribo de ${nombreNegocio}.`;
     const validezLinea = fechaValidez ? ` Es válido hasta el ${fechaValidez}.` : '';
 
+    if(opciones.actualizado){
+      return `${saludo} ${presentacion} Te paso el presupuesto actualizado, con los cambios que hablamos: ${total}, con todo el detalle en el PDF adjunto.${validezLinea} Cualquier duda, aquí estoy — y en cuanto me confirmes, coordinamos la fecha de inicio de la obra. ¡Un saludo!`;
+    }
     return `${saludo} ${presentacion} Aquí tienes tu presupuesto: ${total}, con todo el detalle en el PDF adjunto.${validezLinea} Cualquier duda, aquí estoy — y en cuanto me confirmes, coordinamos la fecha de inicio de la obra. ¡Un saludo!`;
   }
 
-  function enviarPrimerMensaje(proyecto){
+  function enviarPrimerMensaje(proyecto, opciones){
     const numero = normalizarTelefonoWhatsapp(telefonoClienteDe(proyecto));
     if(!numero){
       toast('Este proyecto no tiene un WhatsApp de cliente guardado (agrégalo editando el presupuesto).');
       return;
     }
-    const mensaje = construirMensajeWhatsapp(proyecto);
+    const mensaje = construirMensajeWhatsapp(proyecto, opciones);
     window.open(`https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`, '_blank');
-    registrarHistorial(proyecto, 'mensaje_enviado', '📱 WhatsApp: mensaje enviado al cliente');
+    registrarHistorial(proyecto, 'mensaje_enviado', opciones && opciones.actualizado ? '📱 WhatsApp: presupuesto actualizado enviado al cliente' : '📱 WhatsApp: mensaje enviado al cliente');
     return true;
   }
 
@@ -5296,6 +5307,43 @@
 
   document.getElementById('btnCrearProyecto').addEventListener('click', guardarProyecto);
 
+  // v2.65: total de cada versión del presupuesto. La actual es el valor de la obra; las anteriores
+  // salen del historial («Presupuesto editado — nuevo total: …», apuntado justo después de guardar su PDF).
+  function eurosDeTexto(texto){
+    const m = /total:\s*([\d.]+(?:,\d+)?)\s*€/.exec(texto || '');
+    return m ? parseFloat(m[1].replace(/\./g, '').replace(',', '.')) : null;
+  }
+  function totalDeVersion(version, i, proyecto, historial, versiones){
+    if(i === 0 && proyecto.ingreso != null) return parseFloat(proyecto.ingreso) || 0;
+    if(!version.created_at) return null;
+    const t = new Date(version.created_at).getTime();
+    // El apunte de esta versión va entre su PDF y el PDF de la versión siguiente (más nueva).
+    const siguiente = versiones && versiones[i - 1] && versiones[i - 1].created_at ? new Date(versiones[i - 1].created_at).getTime() : Infinity;
+    let mejor = null, distancia = Infinity;
+    (historial || []).forEach(h=>{
+      if(h.tipo !== 'edicion' && h.tipo !== 'creado') return;
+      const total = eurosDeTexto(h.concepto);
+      if(total == null || !h.created_at) return;
+      const d = new Date(h.created_at).getTime() - t;
+      if(d >= -5000 && d <= 180000 && t + d < siguiente - 1000 && d < distancia){ distancia = d; mejor = total; }
+    });
+    return mejor;
+  }
+
+  // v2.65: abre el Presupuestador con los datos del presupuesto de una obra para modificarlo
+  function editarPresupuestoDeProyecto(proyecto){
+    let datosForm;
+    try{
+      datosForm = typeof proyecto.presupuesto_datos === 'string' ? JSON.parse(proyecto.presupuesto_datos) : proyecto.presupuesto_datos;
+    } catch(err){ datosForm = null; }
+    if(!datosForm){ toast('No se pudieron leer los datos del presupuesto.'); return; }
+    irAVista('presupuestador');
+    proyectoEditandoId = proyecto.id;
+    restaurarDatosFormulario(datosForm);
+    actualizarBotonCrearProyecto();
+    toast('Cambia lo que haga falta, toca «Presupuestar» y luego «💾 Guardar cambios».');
+  }
+
   // v2.64: tras guardar, recuadro para mandárselo al cliente: primero el mensaje y luego el PDF
   // (WhatsApp no deja a una web mandar el texto y el archivo juntos de forma fiable).
   let presuGuardadoProyecto = null;
@@ -5305,6 +5353,12 @@
     caja.classList.add('oculto');
     caja.innerHTML = '';
     document.getElementById('btnCrearProyecto').classList.remove('oculto');
+  }
+  // v2.65: «+236,00 €» en rojo o «−50,00 €» en verde junto al total nuevo
+  function htmlDiferenciaTotal(ahora, antes){
+    const dif = Math.round((ahora - antes) * 100) / 100;
+    if(!dif) return ' <span class="presu-dif">(igual)</span>';
+    return ` <span class="presu-dif ${dif > 0 ? 'sube' : 'baja'}">${dif > 0 ? '+' : '−'}${euros(Math.abs(dif))}</span>`;
   }
   function htmlPasoEnvio(clase, hechoAt, textoHecho, textoInicial, ayuda){
     return hechoAt
@@ -5317,11 +5371,12 @@
     if(!p){ ocultarPresupuestoGuardado(); return; }
     const tieneTelefono = !!normalizarTelefonoWhatsapp(telefonoClienteDe(p));
     caja.innerHTML = `
-      <p class="presu-guardado-titulo">✅ Presupuesto guardado</p>
-      <p class="presu-guardado-sub">${escapeHtml(p.cliente || p.nombre || '')}${p.cliente || p.nombre ? ' · ' : ''}<b>${euros(parseFloat(p.ingreso) || 0)}</b></p>
+      <p class="presu-guardado-titulo">✅ Presupuesto ${p._actualizado ? 'actualizado' : 'guardado'}</p>
+      <p class="presu-guardado-sub">${escapeHtml(p.cliente || p.nombre || '')}${p.cliente || p.nombre ? ' · ' : ''}${p._actualizado && p._totalAnterior != null ? `antes ${euros(p._totalAnterior)} → ahora ` : ''}<b>${euros(parseFloat(p.ingreso) || 0)}</b>${p._actualizado && p._totalAnterior != null ? htmlDiferenciaTotal(parseFloat(p.ingreso) || 0, p._totalAnterior) : ''}</p>
+      ${p._actualizado ? '<p class="presu-guardado-ayuda" style="margin:-4px 0 12px;">El PDF anterior queda guardado en la obra (pestaña Cliente, «Versión anterior»).</p>' : ''}
       <p class="presu-guardado-label">Mándaselo por WhatsApp</p>
       ${tieneTelefono
-        ? htmlPasoEnvio('presu-paso-mensaje', p._mensajeAt, 'Mensaje enviado', '💬 1. Enviar mensaje', 'Se abre WhatsApp con el mensaje ya escrito')
+        ? htmlPasoEnvio('presu-paso-mensaje', p._mensajeAt, 'Mensaje enviado', '💬 1. Enviar mensaje', p._actualizado ? 'Le dice que es el presupuesto actualizado' : 'Se abre WhatsApp con el mensaje ya escrito')
         : '<p class="presu-guardado-ayuda">Sin WhatsApp del cliente: escríbelo arriba y vuelve a guardar, o manda el PDF eligiendo el chat.</p>'}
       ${htmlPasoEnvio('presu-paso-pdf', p._pdfAt, 'PDF enviado', '📄 ' + (tieneTelefono ? '2. ' : '') + 'Enviar PDF', 'Elige WhatsApp y el chat del cliente')}
       <p class="presu-guardado-ayuda">WhatsApp no deja mandar el texto y el archivo a la vez desde el panel: primero el mensaje y después el PDF.</p>
@@ -5334,7 +5389,7 @@
     document.getElementById('btnCrearProyecto').classList.add('oculto');
     const btnMsg = caja.querySelector('.presu-paso-mensaje');
     if(btnMsg) btnMsg.addEventListener('click', ()=>{
-      if(enviarPrimerMensaje(p)){ p._mensajeAt = new Date().toISOString(); pintarPresupuestoGuardado(); }
+      if(enviarPrimerMensaje(p, { actualizado: !!p._actualizado })){ p._mensajeAt = new Date().toISOString(); pintarPresupuestoGuardado(); }
     });
     caja.querySelector('.presu-paso-pdf').addEventListener('click', async ()=>{
       const ok = await compartirPdfProyecto(p);
@@ -5345,13 +5400,14 @@
     });
     document.getElementById('btnPresuAbrirObra').addEventListener('click', ()=> abrirProyectoDetalle(p));
   }
-  async function mostrarPresupuestoGuardado(idObra, nombreProyecto, d){
+  async function mostrarPresupuestoGuardado(idObra, nombreProyecto, d, edicion){
     let proyecto = null;
     try{
       const filas = idObra ? await db.listar('proyectos', { id: idObra }) : await db.listar('proyectos', { nombre: nombreProyecto });
       proyecto = Array.isArray(filas) && filas.length ? filas[0] : null;
     } catch(err){ proyecto = null; }
     if(!proyecto){ ocultarPresupuestoGuardado(); return; }
+    if(edicion){ proyecto._actualizado = true; proyecto._totalAnterior = edicion.totalAnterior; }
     presuGuardadoProyecto = proyecto;
     pintarPresupuestoGuardado();
     document.getElementById('presuGuardado').scrollIntoView({ behavior:'smooth', block:'center' });
@@ -5396,13 +5452,15 @@
       let esEdicion = !!proyectoEditandoId;
       let nombreAnterior = null;
       let idObra = proyectoEditandoId || null;   // v2.23: todo lo de la obra se guarda con su número
+      let totalAnterior = null;                  // v2.65: para enseñar «antes → ahora» al guardar cambios
       if(proyectoEditandoId){
         // Capturamos el nombre ANTES de sobrescribirlo, para poder migrar las tablas relacionadas si cambia
-        const resActual = await dbFetch('/rest/v1/proyectos?id=eq.' + proyectoEditandoId + '&select=nombre', {
+        const resActual = await dbFetch('/rest/v1/proyectos?id=eq.' + proyectoEditandoId + '&select=nombre,ingreso', {
           headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
         });
         const actual = resActual.ok ? await resActual.json() : [];
         nombreAnterior = actual[0] ? actual[0].nombre : null;
+        totalAnterior = actual[0] && actual[0].ingreso != null ? parseFloat(actual[0].ingreso) : null;
 
         res = await dbFetch('/rest/v1/proyectos?id=eq.' + proyectoEditandoId, {
           method: 'PATCH',
@@ -5410,7 +5468,7 @@
           body: JSON.stringify(payload)
         });
       } else {
-        const resGet = await dbFetch('/rest/v1/proyectos?nombre=eq.' + encodeURIComponent(nombreProyecto) + '&select=id', {
+        const resGet = await dbFetch('/rest/v1/proyectos?nombre=eq.' + encodeURIComponent(nombreProyecto) + '&select=id,ingreso', {
           headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
         });
         const existentes = resGet.ok ? await resGet.json() : [];
@@ -5421,6 +5479,7 @@
         if(actualizarExistente){
           esEdicion = true;
           idObra = existentes[0].id;
+          totalAnterior = existentes[0].ingreso != null ? parseFloat(existentes[0].ingreso) : null;
           res = await dbFetch('/rest/v1/proyectos?id=eq.' + existentes[0].id, {
             method: 'PATCH',
             headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
@@ -5451,15 +5510,15 @@
       await registrarHistorial(
         { nombre: nombreProyecto, id: idObra },
         esEdicion ? 'edicion' : 'creado',
-        esEdicion ? `Presupuesto editado — nuevo total: ${euros(d.total)}` : 'Proyecto creado'
+        esEdicion ? `Presupuesto editado — nuevo total: ${euros(d.total)}` : `Proyecto creado — total: ${euros(d.total)}`
       );
       if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[nombreProyecto];
       const leadEnlazado = await enlazarLeadPresupuesto(d, pdfUrl);
       const fotosCopiadas = await copiarFotosClienteAObra(nombreProyecto, leadEnlazado, idObra);
       const textoLead = (leadEnlazado ? ` Lead: ${leadEnlazado.nombre || 'sin nombre'} enlazado. Cuando le mandes el PDF con 📄 pasará a «Presupuesto enviado».` : '')
         + (fotosCopiadas ? ` Su foto del simulador queda en las fotos de la obra.` : '');
-      toast((proyectoEditandoId ? `Cambios guardados en "${nombreProyecto}", con su nuevo PDF.` : `Presupuesto guardado, con su PDF.`) + textoLead);
-      await mostrarPresupuestoGuardado(idObra, nombreProyecto, d);
+      toast((esEdicion ? `Presupuesto actualizado, con su nuevo PDF. El anterior queda guardado.` : `Presupuesto guardado, con su PDF.`) + textoLead);
+      await mostrarPresupuestoGuardado(idObra, nombreProyecto, d, esEdicion ? { totalAnterior } : null);
       proyectoEditandoId = null;
       leadPresupuestoId = null;
       actualizarBotonCrearProyecto();
@@ -7363,6 +7422,7 @@
             <p class="proy-respuesta-pregunta">¿Qué ha dicho el cliente?</p>
             <button type="button" class="proy-respuesta-si">✅ Aceptado</button>
             <button type="button" class="proy-respuesta-no">❌ No aceptado</button>
+            ${p.presupuesto_datos && tienePermiso('editar_presupuesto') ? '<button type="button" class="proy-respuesta-modificar">✏️ Modificar presupuesto</button>' : ''}
           </div>` : ''}
         </div>
       `;
@@ -7519,7 +7579,13 @@
       const proyectoParaFeedback = proyectosVista.find(p => String(p.id) === card.dataset.id);
       if(proyectoParaFeedback) conectarFeedbackTarjeta(card, proyectoParaFeedback);
 
-      card.querySelectorAll('.proy-respuesta button').forEach(btnResp=>{
+      const btnModificar = card.querySelector('.proy-respuesta-modificar');
+      if(btnModificar) btnModificar.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        const proyecto = proyectosVista.find(p => String(p.id) === card.dataset.id);
+        if(proyecto) editarPresupuestoDeProyecto(proyecto);
+      });
+      card.querySelectorAll('.proy-respuesta-si, .proy-respuesta-no').forEach(btnResp=>{
         btnResp.addEventListener('click', async (e)=>{
           e.stopPropagation();
           const proyecto = proyectosVista.find(p => String(p.id) === card.dataset.id);
@@ -7754,9 +7820,10 @@
       ? datos.pdfHistorial
       : (proyecto.pdf_url ? [{ pdf_url: proyecto.pdf_url, created_at: null }] : []);
 
+    const totalesVersiones = versionesPresupuesto.map((v, i) => totalDeVersion(v, i, proyecto, datos.historial, versionesPresupuesto));
     const versionesHtml = versionesPresupuesto.map((p, i) => `
       <div class="proyecto-gasto-linea">
-        <span class="proyecto-gasto-nombre">${i === 0 ? 'Versión actual' : 'Versión anterior'}</span>
+        <span class="proyecto-gasto-nombre">${i === 0 ? 'Versión actual' : 'Versión anterior'}${totalesVersiones[i] != null ? `<br><span class="proy-version-total">${euros(totalesVersiones[i])}</span>${totalesVersiones[i+1] != null ? htmlDiferenciaTotal(totalesVersiones[i], totalesVersiones[i+1]) : ''}` : ''}</span>
         <span class="proyecto-gasto-derecha">
           <span class="proyecto-gasto-fecha">${p.created_at ? new Date(p.created_at).toLocaleDateString('es-ES', {day:'numeric', month:'short', year:'numeric'}) : ''}</span>
           <a href="${p.pdf_url}" target="_blank" class="proy-historial-ver">Ver</a>
@@ -7956,19 +8023,7 @@
 
     const btnEditarActual = contenedor.querySelector('.proy-historial-editar');
     if(btnEditarActual){
-      btnEditarActual.addEventListener('click', ()=>{
-        let datosForm;
-        try{
-          datosForm = typeof proyecto.presupuesto_datos === 'string' ? JSON.parse(proyecto.presupuesto_datos) : proyecto.presupuesto_datos;
-        } catch(err){
-          toast('No se pudieron leer los datos del presupuesto.');
-          return;
-        }
-        irAVista('presupuestador');
-        proyectoEditandoId = proyecto.id;
-        restaurarDatosFormulario(datosForm);
-        actualizarBotonCrearProyecto();
-      });
+      btnEditarActual.addEventListener('click', ()=> editarPresupuestoDeProyecto(proyecto));
     }
 
     // v2.44: marcar el próximo paso o un pendiente (en la cabecera o en la pestaña): la tarjeta se va al momento
