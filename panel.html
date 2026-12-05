@@ -99,6 +99,9 @@
   }
   .inicio-card:active{ background:var(--stone); }
   .inicio-card.atencion{ border-left-color:var(--red); }
+  .inicio-card.con-respuesta{ flex-wrap:wrap; }
+  .inicio-card.con-respuesta .inicio-card-info{ flex:1 1 0; }
+  .inicio-card.con-respuesta .proy-respuesta{ flex-basis:100%; margin-top:6px; }
   .inicio-card-info{ display:flex; flex-direction:column; gap:2px; min-width:0; }
   .inicio-card-nombre{
     font-family:'Work Sans',sans-serif; font-size:0.86rem; font-weight:600; color:var(--walnut);
@@ -2575,7 +2578,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.65 · 4 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.66 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -5251,20 +5254,43 @@
 
   // v2.59: al enviar el PDF de una obra, su lead (el enlazado a ese PDF; si no, el del mismo teléfono)
   // pasa a «Presupuesto enviado» con la fecha de hoy; así los 3 días para reenviar cuentan desde el envío real.
+  // Leads de una obra: los enlazados a su PDF; si no hay, el último abierto del mismo teléfono.
+  async function leadsDeProyecto(proyecto){
+    let ids = [];
+    if(proyecto.pdf_url){
+      const hist = await db.listar('lead_pdf_historial', { pdf_url: proyecto.pdf_url });
+      ids = [...new Set((hist || []).map(h => h.lead_id).filter(Boolean))];
+    }
+    const todos = await db.listar('leads', {}, 'created_at.desc');
+    let leads = todos.filter(l => ids.includes(l.id));
+    if(!leads.length){
+      const tel = normalizarTelefono(telefonoClienteDe(proyecto) || '');
+      const l = tel ? todos.find(x => normalizarTelefono(x.telefono) === tel && x.estado !== 'Ganado' && x.estado !== 'Perdido') : null;
+      if(l) leads = [l];
+    }
+    return leads;
+  }
+
+  // v2.66: cuando el cliente responde (la obra pasa a En proceso / Finalizado o a Rechazado),
+  // su lead pasa a «Ganado» o «Perdido». Así deja de salir «Reenviar presupuesto» en Urgente y en la Agenda.
+  async function leadSegunEstadoObra(proyecto, estadoObra){
+    const nuevo = ['en_proceso','finalizado'].includes(estadoObra) ? 'Ganado' : (estadoObra === 'rechazado' ? 'Perdido' : null);
+    if(!nuevo) return;
+    try{
+      const leads = await leadsDeProyecto(proyecto);
+      let cambiados = 0;
+      for(const l of leads){
+        if(l.estado === nuevo || l.estado === 'Ganado' || l.estado === 'Perdido') continue;
+        await db.actualizar('leads', { id: l.id }, { estado: nuevo });
+        cambiados++;
+      }
+      if(cambiados && typeof leadsCargados !== 'undefined' && leadsCargados && typeof cargarLeads === 'function') cargarLeads();
+    } catch(err){ /* sin permiso sobre leads o sin conexión: la obra ya quedó guardada */ }
+  }
+
   async function marcarLeadsPresupuestoEnviado(proyecto){
     try{
-      let ids = [];
-      if(proyecto.pdf_url){
-        const hist = await db.listar('lead_pdf_historial', { pdf_url: proyecto.pdf_url });
-        ids = [...new Set((hist || []).map(h => h.lead_id).filter(Boolean))];
-      }
-      const todos = await db.listar('leads', {}, 'created_at.desc');
-      let leads = todos.filter(l => ids.includes(l.id));
-      if(!leads.length){
-        const tel = normalizarTelefono(telefonoClienteDe(proyecto) || '');
-        const l = tel ? todos.find(x => normalizarTelefono(x.telefono) === tel && x.estado !== 'Ganado' && x.estado !== 'Perdido') : null;
-        if(l) leads = [l];
-      }
+      const leads = await leadsDeProyecto(proyecto);
       const ahora = new Date().toISOString();
       for(const l of leads){
         if(l.estado === 'Ganado' || l.estado === 'Perdido') continue;
@@ -6096,7 +6122,7 @@
     document.querySelectorAll('#estadoSheetLista button').forEach(b => b.disabled = true);
     const ok = await guardarEnProyecto(proyecto, cambios, 'cambio_estado', `Estado cambiado a "${etiqueta}"`, null);
     document.querySelectorAll('#estadoSheetLista button').forEach(b => b.disabled = false);
-    if(ok){ cerrarEstadoSheet(); toast('Estado: ' + etiqueta); }
+    if(ok){ cerrarEstadoSheet(); toast('Estado: ' + etiqueta); leadSegunEstadoObra(proyecto, nuevo); }
   });
 
   const leadManualSheet = document.getElementById('leadManualSheet');
@@ -6991,6 +7017,29 @@
   }
 
   // ---------- Pantalla «Urgente» ----------
+  // v2.66: el cliente contestó: el lead pasa a Ganado/Perdido y, si tiene obra esperando, la obra a En proceso/Rechazado.
+  async function responderPresupuestoDesdeUrgente(lead, obra, acepta){
+    let algo = false;
+    try{
+      if(obra && puedeCambiarEstadoObra()){
+        const nuevo = acepta ? 'en_proceso' : 'rechazado';
+        const filas = await db.actualizar('proyectos', { id: obra.id }, { estado: nuevo });
+        if(filas && filas.length){
+          obra.estado = nuevo; algo = true;
+          registrarHistorial(obra, 'cambio_estado', acepta ? 'Presupuesto aceptado por el cliente: pasa a obra «En proceso»' : 'Presupuesto no aceptado por el cliente', { proyecto_id: obra.id });
+          if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[obra.nombre];
+        }
+      }
+    } catch(err){ /* se sigue con el lead */ }
+    try{
+      const filas = await db.actualizar('leads', { id: lead.id }, { estado: acepta ? 'Ganado' : 'Perdido' });
+      if(filas && filas.length){ lead.estado = acepta ? 'Ganado' : 'Perdido'; algo = true; }
+      if(obra && algo) await leadSegunEstadoObra(obra, acepta ? 'en_proceso' : 'rechazado');
+      if(typeof leadsCargados !== 'undefined' && leadsCargados && typeof cargarLeads === 'function') cargarLeads();
+    } catch(err){ /* sin permiso sobre leads */ }
+    toast(algo ? (acepta ? '✅ Aceptado' + (obra ? ': ya es una obra «En proceso».' : '.') : 'Presupuesto marcado como no aceptado.') : 'No se pudo guardar. Revisa tu conexión.');
+  }
+
   async function cargarUrgente(){
     const cont = document.getElementById('urgenteLista');
     cont.innerHTML = '<div class="loading">Cargando…</div>';
@@ -7002,6 +7051,14 @@
       ]);
       const activos = proyectos.filter(p => !['finalizado','cancelado','rechazado'].includes(p.estado));
       const lista = calcularUrgentes(activos, leadsTodos);
+      // v2.66: la obra que espera respuesta de ese cliente (por teléfono), para cerrarla desde Urgente
+      const obraDeLead = l => {
+        const tel = normalizarTelefono(l.telefono || '');
+        if(!tel) return null;
+        return proyectos.filter(p => ESTADOS_ESPERANDO_RESPUESTA.includes(p.estado) && normalizarTelefono(telefonoClienteDe(p) || '') === tel)
+          .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0] || null;
+      };
+      const puedeResponder = puedeCambiarEstadoObra() || puedeVerLeadsInicio();
       if(!lista.length){
         cont.innerHTML = '<div class="empty"><h3>Nada urgente</h3><p>Todo al día. Lo que se atrase o espere algo de ti saldrá aquí.</p></div>';
         return;
@@ -7019,7 +7076,11 @@
         } else if(u.tipo === 'reenviar'){
           const l = u.lead;
           nombre = '🧾 ' + ((l.nombre && l.nombre !== '(no indicado)') ? l.nombre : (l.telefono || 'Cliente'));
-          detalle = l.presupuesto_enviado_at ? 'Enviado el ' + new Date(l.presupuesto_enviado_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + ', sin respuesta' : 'Sin respuesta al presupuesto';
+          if(l.presupuesto_enviado_at){
+            const dias = Math.floor((Date.now() - new Date(l.presupuesto_enviado_at).getTime()) / 86400000);
+            detalle = (dias <= 0 ? 'Enviado hoy' : `Enviado hace ${dias} día${dias === 1 ? '' : 's'}`) + ' · Pregúntale si lo ha visto';
+          } else detalle = 'Sin respuesta al presupuesto · Pregúntale si lo ha visto';
+          u.obra = obraDeLead(l);
           etiqueta = 'Reenviar';
           estilo = 'background:#F5DBD8; color:var(--red);';
         } else {
@@ -7030,12 +7091,18 @@
           etiqueta = ESTADO_PROYECTO_LABEL[p.estado] || p.estado;
           estilo = estiloEstadoProyecto(p.estado);
         }
-        html += `<div class="inicio-card atencion" data-urgente="${i}">
+        const respuesta = u.tipo === 'reenviar' && puedeResponder ? `
+            <div class="proy-respuesta">
+              <p class="proy-respuesta-pregunta">¿Ya te ha contestado?</p>
+              <button type="button" class="proy-respuesta-si" data-respuesta="si">✅ Aceptado</button>
+              <button type="button" class="proy-respuesta-no" data-respuesta="no">❌ No aceptado</button>
+            </div>` : '';
+        html += `<div class="inicio-card atencion${respuesta ? ' con-respuesta' : ''}" data-urgente="${i}">
             <div class="inicio-card-info">
               <span class="inicio-card-nombre">${escapeHtml(nombre)}</span>
               <span class="inicio-card-detalle">${escapeHtml(detalle)}</span>
             </div>
-            <span class="inicio-card-tag" style="${estilo}">${escapeHtml(etiqueta)}</span>
+            <span class="inicio-card-tag" style="${estilo}">${escapeHtml(etiqueta)}</span>${respuesta}
           </div>`;
       });
       cont.innerHTML = html;
@@ -7046,6 +7113,21 @@
         else if(u.tipo === 'obra') abrirProyectoDetalle(u.proyecto);
         else if(u.paso.proyecto) abrirProyectoDetalle(u.paso.proyecto);
         else if(u.paso.cliente) abrirClientePorId(u.paso.cliente.id);
+      }));
+      cont.querySelectorAll('[data-respuesta]').forEach(btn => btn.addEventListener('click', async (e)=>{
+        e.stopPropagation();
+        const card = btn.closest('[data-urgente]');
+        const u = card && lista[parseInt(card.dataset.urgente, 10)];
+        if(!u || !u.lead) return;
+        const acepta = btn.dataset.respuesta === 'si';
+        const quien = (u.lead.nombre && u.lead.nombre !== '(no indicado)') ? u.lead.nombre : 'El cliente';
+        const pregunta = acepta
+          ? `¿${quien} aceptó el presupuesto?` + (u.obra ? ' Su obra pasa a «En proceso».' : '')
+          : `¿${quien} no aceptó el presupuesto?` + (u.obra ? ' Su obra pasa a «Rechazado».' : '');
+        if(!confirm(pregunta)) return;
+        card.querySelectorAll('[data-respuesta]').forEach(b => b.disabled = true);
+        await responderPresupuestoDesdeUrgente(u.lead, u.obra, acepta);
+        cargarUrgente();
       }));
     } catch(err){
       cont.innerHTML = '<div class="empty"><h3>No se pudo conectar</h3><p>Revisa tu conexión e intenta de nuevo.</p></div>';
@@ -7534,6 +7616,7 @@
               proyecto.estado = nuevoEstado;
               if(nuevoEstado === 'finalizado') proyecto.finalizado_en = patchBody.finalizado_en;
               await registrarHistorial(proyecto, 'cambio_estado', `Estado cambiado a "${nuevoLabel}"`);
+              leadSegunEstadoObra(proyecto, nuevoEstado);
               badge.textContent = nuevoLabel + ' ▾';
               badge.className = 'proy-badge proy-badge-click ' + nuevoEstado;
               estadoMenu.querySelectorAll('.proy-estado-menu-item').forEach(b=> b.classList.toggle('active', b === item));
@@ -7603,6 +7686,7 @@
             if(!filas || !filas.length) throw errorDeBase('SIN_PERMISO');
             proyecto.estado = nuevo;
             ok = true;
+            leadSegunEstadoObra(proyecto, nuevo);
             registrarHistorial(proyecto, 'cambio_estado',
               acepta ? 'Presupuesto aceptado por el cliente: pasa a obra «En proceso»' : 'Presupuesto no aceptado por el cliente', { proyecto_id: proyecto.id });
           } catch(err){
