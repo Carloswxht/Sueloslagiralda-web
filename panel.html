@@ -1158,6 +1158,10 @@
   .proy-respuesta button{ padding:11px 6px; border-radius:9px; font-family:'Work Sans',sans-serif; font-size:0.84rem; font-weight:600; cursor:pointer; }
   .proy-respuesta-si{ background:#E8F3E8; color:#2C6B3F; border:1px solid #B9D8BB; }
   .proy-respuesta-no{ background:#FBECEA; color:#A33A2B; border:1px solid #EBC3BC; }
+  .arranque-ayuda{ margin:-4px 0 12px; font-size:0.8rem; color:var(--walnut-soft,#6e4626); }
+  .arranque-fechas{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+  .arranque-fechas label{ display:flex; flex-direction:column; gap:4px; font-size:0.76rem; color:var(--walnut-soft,#6e4626); }
+  .arranque-fechas input{ padding:10px 8px; border:1px solid var(--line,#e7e0d2); border-radius:8px; font:inherit; font-size:0.9rem; background:#fff; color:var(--walnut); min-width:0; }
   .proy-respuesta-accion{ background:#fff; color:var(--walnut); border:1px solid var(--line,#e7e0d2); }
   .proy-respuesta-pregunta{ grid-column:1 / -1; margin:0; font-size:0.76rem; color:var(--walnut-soft,#6e4626); }
 
@@ -2412,6 +2416,25 @@
   </div>
 </div>
 
+<div class="foto-modal" id="arranqueSheet">
+  <div class="foto-modal-box cita-box">
+    <h3>✅ Presupuesto aceptado</h3>
+    <p class="pendiente-sheet-proyecto" id="arranqueSheetProyecto"></p>
+    <p class="arranque-ayuda">Ponle fecha para que salga en la Agenda y el equipo la vea. Puedes dejarlo para luego.</p>
+    <div class="cita-etiqueta">¿Cuándo empieza la obra?</div>
+    <div class="arranque-fechas">
+      <label>Empieza<input type="date" id="arranqueInicio"></label>
+      <label>Termina<input type="date" id="arranqueFin"></label>
+    </div>
+    <div id="arranqueQuienWrap">
+      <div class="cita-etiqueta">¿Quién va?</div>
+      <div class="cita-asignados" id="arranqueQuien"></div>
+    </div>
+    <button type="button" class="presu-btn-generar" id="btnGuardarArranque">Guardar</button>
+    <button type="button" class="foto-modal-cancelar" id="btnCerrarArranque">Ahora no</button>
+  </div>
+</div>
+
 <div class="foto-modal" id="estadoSheet">
   <div class="foto-modal-box cita-box">
     <h3>Estado de la obra</h3>
@@ -2581,7 +2604,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.67 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.68 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -5309,6 +5332,79 @@
     } catch(err){ /* sin permiso sobre leads o sin conexión: la obra ya quedó guardada */ }
   }
 
+  // v2.68: al aceptar el presupuesto real, preguntar cuándo empieza la obra y quién va (se puede saltar).
+  function trasCambioEstadoObra(proyecto, estadoObra){
+    leadSegunEstadoObra(proyecto, estadoObra);
+    if(estadoObra === 'en_proceso' && !proyecto.fecha_inicio && puedePlanificarObra()) setTimeout(()=> abrirArranqueSheet(proyecto), 350);
+  }
+  const arranqueSheet = document.getElementById('arranqueSheet');
+  let arranqueProyecto = null;
+  let arranqueQuienSel = new Set();
+  function pintarArranqueQuien(){
+    const lista = equipoParaAsignarCache || [];
+    document.getElementById('arranqueQuienWrap').hidden = !puedeAsignarInstalador() || !lista.length;
+    const cont = document.getElementById('arranqueQuien');
+    cont.innerHTML = lista.map(u => `<button type="button" class="cita-asignado${arranqueQuienSel.has(String(u.id)) ? ' activo' : ''}" data-id="${escapeHtml(u.id)}">${arranqueQuienSel.has(String(u.id)) ? '✓ ' : ''}${escapeHtml(u.nombre || '(sin nombre)')}</button>`).join('');
+    cont.querySelectorAll('.cita-asignado').forEach(b => b.addEventListener('click', ()=>{
+      if(arranqueQuienSel.has(b.dataset.id)) arranqueQuienSel.delete(b.dataset.id); else arranqueQuienSel.add(b.dataset.id);
+      pintarArranqueQuien();
+    }));
+  }
+  async function abrirArranqueSheet(proyecto){
+    if(puedeAsignarInstalador() && equipoParaAsignarCache.length === 0){
+      try{
+        const resEquipo = await dbFetch('/rest/v1/usuarios_perfil?select=id,nombre&activo=eq.true&order=nombre.asc');
+        equipoParaAsignarCache = resEquipo.ok ? await resEquipo.json() : [];
+      } catch(err){}
+    }
+    arranqueProyecto = proyecto;
+    arranqueQuienSel = new Set((Array.isArray(proyecto.instaladores_ids) ? proyecto.instaladores_ids : []).map(String));
+    document.getElementById('arranqueSheetProyecto').textContent = proyecto.cliente || proyecto.nombre || '';
+    document.getElementById('arranqueInicio').value = proyecto.fecha_inicio || '';
+    document.getElementById('arranqueFin').value = proyecto.fecha_fin || '';
+    document.getElementById('btnGuardarArranque').disabled = false;
+    pintarArranqueQuien();
+    arranqueSheet.classList.add('active');
+  }
+  function cerrarArranqueSheet(){ arranqueSheet.classList.remove('active'); arranqueProyecto = null; }
+  document.getElementById('btnCerrarArranque').addEventListener('click', cerrarArranqueSheet);
+  document.getElementById('btnGuardarArranque').addEventListener('click', async ()=>{
+    const proyecto = arranqueProyecto;
+    if(!proyecto) return;
+    const inicio = document.getElementById('arranqueInicio').value || null;
+    let fin = document.getElementById('arranqueFin').value || null;
+    if(inicio && fin && fin < inicio){ toast('El fin no puede ser antes del inicio.'); return; }
+    if(inicio && !fin) fin = inicio;
+    const cambios = {};
+    const partes = [];
+    if(inicio || fin){ cambios.fecha_inicio = inicio; cambios.fecha_fin = fin; partes.push('Fechas de obra: ' + textoFechasObra({ fecha_inicio: inicio, fecha_fin: fin })); }
+    if(puedeAsignarInstalador()){
+      const anteriores = Array.isArray(proyecto.instaladores_ids) ? proyecto.instaladores_ids : [];
+      const nuevos = (equipoParaAsignarCache || []).map(u => u.id).filter(id => arranqueQuienSel.has(String(id)));
+      const puestos = nuevos.filter(id => !anteriores.some(a => String(a) === String(id)));
+      if(puestos.length){ cambios.instaladores_ids = Array.from(new Set(anteriores.concat(puestos))); partes.push('Instalador asignado: ' + puestos.map(nombreInstalador).join(', ')); }
+    }
+    if(!partes.length){ cerrarArranqueSheet(); return; }
+    const btn = document.getElementById('btnGuardarArranque');
+    btn.disabled = true;
+    try{
+      const filas = await db.actualizar('proyectos', { id: proyecto.id }, cambios);
+      if(!filas || !filas.length) throw errorDeBase('SIN_PERMISO');
+      Object.assign(proyecto, cambios);
+      registrarHistorial(proyecto, 'fechas', partes.join(' · '), { proyecto_id: proyecto.id });
+      if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[proyecto.nombre];
+      cerrarArranqueSheet();
+      toast('📅 Obra planificada.');
+      const vista = (document.querySelector('.view.active') || {}).id;
+      if(vista === 'view-proyecto-detalle') recargarFichaObra(proyecto);
+      else if(vista === 'view-proyectos'){ renderProyectosFiltroMenu(); renderProyectosLista(); }
+      try{ await cargarDatosAgenda(); } catch(err){}
+    } catch(err){
+      btn.disabled = false;
+      toast(mensajeErrorObra(err, 'No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.'));
+    }
+  });
+
   async function marcarLeadsPresupuestoEnviado(proyecto){
     try{
       const leads = await leadsDeProyecto(proyecto);
@@ -6144,7 +6240,7 @@
     document.querySelectorAll('#estadoSheetLista button').forEach(b => b.disabled = true);
     const ok = await guardarEnProyecto(proyecto, cambios, 'cambio_estado', `Estado cambiado a "${etiqueta}"`, null);
     document.querySelectorAll('#estadoSheetLista button').forEach(b => b.disabled = false);
-    if(ok){ cerrarEstadoSheet(); toast('Estado: ' + etiqueta); leadSegunEstadoObra(proyecto, nuevo); }
+    if(ok){ cerrarEstadoSheet(); toast('Estado: ' + etiqueta); trasCambioEstadoObra(proyecto, nuevo); }
   });
 
   const leadManualSheet = document.getElementById('leadManualSheet');
@@ -7114,7 +7210,7 @@
     try{
       const filas = await db.actualizar('leads', { id: lead.id }, { estado: acepta ? 'Ganado' : 'Perdido' });
       if(filas && filas.length){ lead.estado = acepta ? 'Ganado' : 'Perdido'; algo = true; }
-      if(obra && algo) await leadSegunEstadoObra(obra, acepta ? 'en_proceso' : 'rechazado');
+      if(obra && algo) trasCambioEstadoObra(obra, acepta ? 'en_proceso' : 'rechazado');
       if(typeof leadsCargados !== 'undefined' && leadsCargados && typeof cargarLeads === 'function') cargarLeads();
     } catch(err){ /* sin permiso sobre leads */ }
     toast(algo ? (acepta ? '✅ Aceptado' + (obra ? ': ya es una obra «En proceso».' : '.') : 'Presupuesto marcado como no aceptado.') : 'No se pudo guardar. Revisa tu conexión.');
@@ -7187,6 +7283,8 @@
           if(!u.preguntado && normalizarTelefonoWhatsapp(u.lead.telefono || '')) b.push('<button type="button" class="proy-respuesta-accion" data-accion="preguntar">💬 Preguntar</button>');
           if(u.preguntado && puedeAgendar()) b.push('<button type="button" class="proy-respuesta-accion" data-accion="agendar">📅 Agendar visita</button>');
           if(u.preguntado && tienePermiso('editar_presupuesto')) b.push('<button type="button" class="proy-respuesta-accion" data-accion="presupuesto">🧾 Presupuesto</button>');
+        } else if(u.tipo === 'solo_rapido'){
+          if(tienePermiso('editar_presupuesto')) b.push('<button type="button" class="proy-respuesta-accion" data-accion="presupuesto">🧾 Hacer presupuesto real</button>');
         } else if(u.tipo !== 'simulacion') return '';
         if(puedeLeadsU) b.push('<button type="button" class="proy-respuesta-no" data-accion="perdido">❌ No le interesa</button>');
         return b.length ? `<div class="proy-respuesta">${b.join('')}</div>` : '';
@@ -7241,7 +7339,11 @@
           etiqueta = ESTADO_PROYECTO_LABEL[p.estado] || p.estado;
           estilo = estiloEstadoProyecto(p.estado);
         }
-        const respuesta = u.tipo === 'reenviar' && puedeResponder ? `
+        // v2.68: sin presupuesto real (solo el rápido, que es orientativo) no se puede «aceptar»: hay que hacerlo.
+        const soloRapido = u.tipo === 'reenviar' && !u.obra && u.lead.formulario !== 'Presupuestador';
+        if(soloRapido) detalle = 'Solo tiene el presupuesto rápido (orientativo) · Falta el presupuesto real';
+        const respuesta = soloRapido ? botonesLead({ tipo: 'solo_rapido', lead: u.lead })
+          : u.tipo === 'reenviar' && puedeResponder ? `
             <div class="proy-respuesta">
               <p class="proy-respuesta-pregunta">¿Ya te ha contestado?</p>
               <button type="button" class="proy-respuesta-si" data-respuesta="si">✅ Aceptado</button>
@@ -7773,7 +7875,7 @@
               proyecto.estado = nuevoEstado;
               if(nuevoEstado === 'finalizado') proyecto.finalizado_en = patchBody.finalizado_en;
               await registrarHistorial(proyecto, 'cambio_estado', `Estado cambiado a "${nuevoLabel}"`);
-              leadSegunEstadoObra(proyecto, nuevoEstado);
+              trasCambioEstadoObra(proyecto, nuevoEstado);
               badge.textContent = nuevoLabel + ' ▾';
               badge.className = 'proy-badge proy-badge-click ' + nuevoEstado;
               estadoMenu.querySelectorAll('.proy-estado-menu-item').forEach(b=> b.classList.toggle('active', b === item));
@@ -7843,7 +7945,7 @@
             if(!filas || !filas.length) throw errorDeBase('SIN_PERMISO');
             proyecto.estado = nuevo;
             ok = true;
-            leadSegunEstadoObra(proyecto, nuevo);
+            trasCambioEstadoObra(proyecto, nuevo);
             registrarHistorial(proyecto, 'cambio_estado',
               acepta ? 'Presupuesto aceptado por el cliente: pasa a obra «En proceso»' : 'Presupuesto no aceptado por el cliente', { proyecto_id: proyecto.id });
           } catch(err){
