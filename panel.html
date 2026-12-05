@@ -1430,6 +1430,22 @@
   .obra-hero-barra span{ display:block; height:100%; background:#2C6B3F; border-radius:4px; }
   .tarea-fila{ display:flex; align-items:center; gap:10px; padding:10px 16px 11px; border-top:1px solid var(--line); background:var(--card,#FBF8F1); transition:opacity .25s, transform .25s; }
   .tarea-fila[hidden]{ display:none; }
+  /* v2.69: fotos de un pendiente (remate difícil, tabla dañada…) */
+  .tarea-fila.con-fotos{ flex-wrap:wrap; }
+  .tarea-fotos{ flex-basis:100%; display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding-top:2px; }
+  .tarea-foto{ width:52px; height:52px; padding:0; border:1px solid var(--line); border-radius:4px; overflow:hidden; background:#000; flex:none; }
+  .tarea-foto img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .tarea-foto-enviar{ margin-left:auto; background:transparent; border:1px solid var(--line); border-radius:2px; padding:8px 10px; font:inherit; font-size:0.8rem; color:var(--walnut); }
+  .tarea-foto-cuenta{ font-size:0.7rem; color:var(--ochre); margin-left:4px; }
+  .pend-fotos{ margin:12px 0 4px; }
+  .pend-fotos-mini{ display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 8px; }
+  .pend-fotos-mini:empty{ display:none; }
+  .pend-foto-mini{ position:relative; width:64px; height:64px; border-radius:4px; overflow:hidden; border:1px solid var(--line); }
+  .pend-foto-mini img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .pend-foto-mini button{ position:absolute; top:2px; right:2px; width:22px; height:22px; border-radius:50%; border:none; background:rgba(0,0,0,0.65); color:#fff; font-size:0.7rem; line-height:22px; padding:0; }
+  .pend-fotos-botones{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .pend-fotos-botones .btn-dictar{ padding:12px 10px; border-radius:2px; font:inherit; font-size:0.9rem; font-weight:500; }
+  .pend-fotos-botones .btn-dictar:disabled{ opacity:0.45; }
   .obra-grupo .tarea-fila{ background:transparent; }
   .tarea-cuerpo-col{ flex-direction:column; align-items:flex-start; gap:2px; }
   .tarea-cuerpo-col .tarea-texto{ white-space:normal; font-size:0.86rem; }
@@ -2461,6 +2477,15 @@
       <label class="pendiente-nota-label" for="pendienteNotaOtro" id="pendienteNotaLabel">Observación (opcional)</label>
       <textarea id="pendienteNotaOtro" rows="3" placeholder="Escribe o dicta qué hace falta…"></textarea>
       <p class="pendiente-escuchando oculto" id="pendienteEscuchando">🔴 Escuchando… habla y toca «Parar» al terminar.</p>
+      <div class="pend-fotos">
+        <div class="pendiente-nota-label">Fotos (opcional) · para que otro lo vea</div>
+        <div class="pend-fotos-mini" id="pendienteFotosMini"></div>
+        <div class="pend-fotos-botones">
+          <button type="button" class="btn-dictar" id="btnPendienteFoto">📷 Tomar fotos</button>
+          <button type="button" class="btn-dictar" id="btnPendienteGaleria">🖼️ Galería</button>
+        </div>
+        <input type="file" id="pendienteFotoInput" accept="image/*" multiple hidden>
+      </div>
       <div class="pendiente-nota-fila">
         <button type="button" class="btn-dictar" id="btnDictarPendiente">🎤 Dictar</button>
         <button type="button" class="presu-btn-generar" id="btnGuardarPendienteOtro" style="margin:0;">Guardar</button>
@@ -2604,7 +2629,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.68 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.69 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -4120,6 +4145,13 @@
 
   window.addEventListener('popstate', (e)=>{
     if(ignorarPopHoja){ ignorarPopHoja = false; return; }
+    // v2.69: «atrás» con la cámara abierta encima del pendiente cierra solo la cámara.
+    const cam = document.getElementById('camaraObra');
+    if(cam && cam.classList.contains('active') && camaraParaPendiente && document.querySelector('.foto-modal.active')){
+      cerrarCamaraObra();
+      try{ history.pushState(Object.assign({}, history.state || {}, { hoja: hojaConHistorial || 'pendienteSheet' }), '', location.hash); } catch(err){}
+      return;
+    }
     const abierta = document.querySelector('.foto-modal.active');
     if(abierta){
       hojaConHistorial = null;
@@ -6112,13 +6144,74 @@
     document.getElementById('pendienteNotaOtro').value = '';
     pendienteCategoriaElegida = null;
     document.querySelectorAll('.pendiente-chip').forEach(c => c.classList.remove('activa'));
+    vaciarFotosPendiente();
     pendienteSheet.classList.add('active');
   }
   function cerrarPendienteSheet(){
     pararDictado();
     pendienteSheet.classList.remove('active');
     pendienteProyectoActivo = null;
+    vaciarFotosPendiente();
   }
+
+  // v2.69: fotos del pendiente (p. ej. un remate difícil o una tabla dañada) para que otro las vea.
+  // Se hacen con la cámara del panel (varias seguidas) o se eligen de la galería, y se guardan
+  // con el pendiente: van a las fotos de la obra enlazadas a ese pendiente (pendiente_id).
+  const MAX_FOTOS_PENDIENTE = 6;
+  let pendienteFotos = [];            // { blob, url }
+  let camaraParaPendiente = false;    // la cámara del panel devuelve las fotos al pendiente en vez de subirlas
+  function vaciarFotosPendiente(){
+    pendienteFotos.forEach(f => URL.revokeObjectURL(f.url));
+    pendienteFotos = [];
+    pintarFotosPendiente();
+  }
+  function pintarFotosPendiente(){
+    const cont = document.getElementById('pendienteFotosMini');
+    cont.innerHTML = pendienteFotos.map((f, i) => `<div class="pend-foto-mini"><img src="${f.url}" alt="Foto ${i + 1}"><button type="button" data-i="${i}" aria-label="Quitar foto">✕</button></div>`).join('');
+    cont.querySelectorAll('button[data-i]').forEach(b => b.addEventListener('click', ()=>{
+      const i = parseInt(b.dataset.i);
+      URL.revokeObjectURL(pendienteFotos[i].url);
+      pendienteFotos.splice(i, 1);
+      pintarFotosPendiente();
+    }));
+    const n = pendienteFotos.length;
+    document.getElementById('btnPendienteFoto').textContent = n ? '📷 Más fotos' : '📷 Tomar fotos';
+    const lleno = n >= MAX_FOTOS_PENDIENTE;
+    document.getElementById('btnPendienteFoto').disabled = lleno;
+    document.getElementById('btnPendienteGaleria').disabled = lleno;
+  }
+  function anadirFotosPendiente(blobs){
+    let sobran = 0;
+    blobs.forEach(b => {
+      if(pendienteFotos.length >= MAX_FOTOS_PENDIENTE){ sobran++; return; }
+      pendienteFotos.push({ blob: b, url: URL.createObjectURL(b) });
+    });
+    pintarFotosPendiente();
+    if(sobran) toast(`Máximo ${MAX_FOTOS_PENDIENTE} fotos por pendiente.`);
+  }
+  document.getElementById('btnPendienteFoto').addEventListener('click', ()=>{
+    if(!pendienteProyectoActivo) return;
+    pararDictado();
+    camaraParaPendiente = true;
+    proyectoSeleccionadoObra = pendienteProyectoActivo;
+    proyectoSeleccionadoObraId = pendienteProyectoIdActivo;
+    abrirCamaraObra();
+  });
+  document.getElementById('btnPendienteGaleria').addEventListener('click', ()=>{
+    pararDictado();
+    document.getElementById('pendienteFotoInput').click();
+  });
+  document.getElementById('pendienteFotoInput').addEventListener('change', async (e)=>{
+    const archivos = [...(e.target.files || [])];
+    e.target.value = '';
+    if(!archivos.length) return;
+    const listas = [];
+    for(const a of archivos.slice(0, MAX_FOTOS_PENDIENTE - pendienteFotos.length)){
+      try{ listas.push(await reducirFoto(a, CALIDAD_FOTO_OBRA)); } catch(err){}
+    }
+    if(archivos.length > listas.length && listas.length + pendienteFotos.length >= MAX_FOTOS_PENDIENTE) toast(`Máximo ${MAX_FOTOS_PENDIENTE} fotos por pendiente.`);
+    anadirFotosPendiente(listas);
+  });
   document.getElementById('btnCancelarPendiente').addEventListener('click', cerrarPendienteSheet);
 
   // v2.48: formulario del próximo paso (sube desde abajo)
@@ -6293,14 +6386,26 @@
     try{
       const res = await dbFetch('/rest/v1/pendientes', {
         method: 'POST',
-        headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
+        headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=representation' },
         body: JSON.stringify(Object.assign(pendienteProyectoIdActivo ? { proyecto_id: pendienteProyectoIdActivo } : { proyecto: pendienteProyectoActivo }, { categoria, nota: nota || null, resuelto: false }))
       });
       if(!res.ok) throw new Error();
-      toast('Pendiente anotado: ' + categoria);
+      const creado = (await res.json().catch(()=> null) || [])[0] || null;
       const proyectoGuardado = pendienteProyectoActivo;
+      const proyectoIdGuardado = pendienteProyectoIdActivo;
+      const fotos = pendienteFotos.map(f => f.blob);
       if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[proyectoGuardado];
       cerrarPendienteSheet();
+      if(fotos.length){
+        // v2.69: las fotos del pendiente van a las fotos de la obra, enlazadas al pendiente.
+        await subirFotosAObra(proyectoGuardado, fotos, {
+          yaPreparadas: true, proyectoId: proyectoIdGuardado,
+          pendienteId: creado && creado.id ? creado.id : null, pendienteTexto: nota || categoria
+        });
+        if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[proyectoGuardado];
+      } else {
+        toast('Pendiente anotado: ' + categoria);
+      }
       const enFicha = document.getElementById('view-proyecto-detalle');
       if(enFicha && enFicha.classList.contains('active') && proyectoDetalleActivo && proyectoDetalleActivo.nombre === proyectoGuardado){
         cargarProyectoDetalle(proyectoDetalleActivo);
@@ -6518,13 +6623,15 @@
     listaEl.innerHTML = '<div class="loading">Cargando…</div>';
     const VACIO = '<div class="empty"><h3>Sin pendientes</h3><p>No hay pasos ni pendientes en ningún proyecto ahora mismo.</p></div>';
     try{
-      const [res, proyectos, equipoRoles] = await Promise.all([
+      const [res, proyectos, equipoRoles, fotosTodas] = await Promise.all([
         dbFetch('/rest/v1/pendientes?resuelto=eq.false&select=*&order=created_at.desc', {
           headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
         }),
         db.listar('proyectos', {}).catch(()=> []),
-        cargarUsuariosSinRol()
+        cargarUsuariosSinRol(),
+        db.listar('fotos_obra', {}, 'created_at.asc').catch(()=> [])   // v2.69: fotos de los pendientes
       ]);
+      const fotosPend = (fotosTodas || []).filter(f => f.pendiente_id != null);
       if(!res.ok) throw new Error();
       const todos = await res.json();
       const sinRol = equipoRoles.sinRol, rolesLista = equipoRoles.roles;
@@ -6575,11 +6682,15 @@
             <span class="tarea-cuerpo tarea-cuerpo-col"><span class="tarea-label">Próximo paso · <span class="paso-fecha ${estadoFechaPaso(p.proximo_paso_fecha)}">${escapeHtml(textoFechaPaso(p.proximo_paso_fecha))}</span></span><span class="tarea-texto">${escapeHtml(p.proximo_paso)}</span></span>
             ${puedePlan ? `<button type="button" class="tarea-check" data-paso="${p.id}" aria-label="Marcar el próximo paso como hecho">✓</button>` : ''}
           </div>` : '';
-        const filasPend = g.pendientes.map(pe => `
-          <div class="tarea-fila" data-fila="pend-${pe.id}">
-            <span class="tarea-cuerpo"><span class="tarea-label">Pendiente</span><span class="tarea-texto">${escapeHtml(pe.nota || pe.categoria)}</span></span>
+        const filasPend = g.pendientes.map(pe => {
+          const fs = fotosDePendiente(pe, fotosPend);
+          return `
+          <div class="tarea-fila${fs.length ? ' con-fotos' : ''}" data-fila="pend-${pe.id}">
+            <span class="tarea-cuerpo"><span class="tarea-label">Pendiente${fs.length ? `<span class="tarea-foto-cuenta">📷 ${fs.length}</span>` : ''}</span><span class="tarea-texto">${escapeHtml(pe.nota || pe.categoria)}</span></span>
             <button type="button" class="tarea-check" data-pend="${pe.id}" data-proyecto="${escapeHtml(g.nombre)}" aria-label="Marcar como resuelto">✓</button>
-          </div>`).join('');
+            ${htmlFotosPendiente(pe, fs)}
+          </div>`;
+        }).join('');
         const filaSeg = (p && seguimiento.includes(p)) ? htmlFilaSeguimiento(p) : '';
         const cuenta = (conPaso(g) ? 1 : 0) + g.pendientes.length + (filaSeg ? 1 : 0);
         return `
@@ -6657,6 +6768,10 @@
         }
       }));
       conectarSeguimiento(listaEl);
+      conectarFotosPendientes(listaEl, todos, fotosPend, pe => {
+        const p = (proyectos || []).find(x => pe.proyecto_id != null && x.id === pe.proyecto_id);
+        return p ? (p.cliente || p.nombre) : (pe.proyecto || '');
+      });
       listaEl.querySelectorAll('.tarea-check[data-pend]').forEach(btn => btn.addEventListener('click', async () => {
         const fila = btn.closest('.tarea-fila');
         if(fila.classList.contains('saliendo')) return;
@@ -8060,7 +8175,7 @@
   }
 
   // Cabecera de la obra (v2.23): nombre, estado, datos clave, acciones rápidas, cobro y próximo paso.
-  function htmlCabeceraObra(proyecto, totalAbonos, pendientes){
+  function htmlCabeceraObra(proyecto, totalAbonos, pendientes, fotosObra){
     const telefono = telefonoClienteDe(proyecto);
     const numero = normalizarTelefonoWhatsapp(telefono);
     const mapa = enlaceMapa((proyecto.direccion || '').trim());
@@ -8104,7 +8219,7 @@
           <a class="obra-hero-accion${numero ? '' : ' inactivo'}" href="${numero ? 'tel:+' + numero : '#'}"><span class="ico">📞</span>Llamar</a>
           <a class="obra-hero-accion${numero ? '' : ' inactivo'}" href="${numero ? 'https://wa.me/' + numero : '#'}" target="_blank" rel="noopener"><span class="ico">💬</span>WhatsApp</a>
         </div>
-        ${cobrado != null ? htmlTareaPaso(proyecto) + (pendientes || []).map(htmlTareaPendiente).join('') : ''}
+        ${cobrado != null ? htmlTareaPaso(proyecto) + (pendientes || []).map(pe => htmlTareaPendiente(pe, fotosObra, true)).join('') : ''}
       </div>`;
   }
 
@@ -8123,12 +8238,67 @@
         ${puedePlan ? `<button type="button" class="tarea-check" data-tarea="paso" aria-label="Marcar el próximo paso como hecho">✓</button>` : ''}
       </div>`;
   }
-  function htmlTareaPendiente(pe){
+  function htmlTareaPendiente(pe, fotos, compacto){
+    const fs = fotosDePendiente(pe, fotos);
+    const cuenta = fs.length ? `<span class="tarea-foto-cuenta">📷 ${fs.length}</span>` : '';
     return `
-      <div class="tarea-fila" data-tarea-card="pendiente-${pe.id}">
-        <button type="button" class="tarea-cuerpo" data-ir="pendientes"><span class="tarea-label">Pendiente</span><span class="tarea-texto">${escapeHtml(pe.nota || pe.categoria)}</span></button>
+      <div class="tarea-fila${fs.length && !compacto ? ' con-fotos' : ''}" data-tarea-card="pendiente-${pe.id}">
+        <button type="button" class="tarea-cuerpo" data-ir="pendientes"><span class="tarea-label">Pendiente${cuenta}</span><span class="tarea-texto">${escapeHtml(pe.nota || pe.categoria)}</span></button>
         <button type="button" class="tarea-check" data-tarea="pendiente" data-id="${pe.id}" aria-label="Marcar como resuelto">✓</button>
+        ${compacto ? '' : htmlFotosPendiente(pe, fs)}
       </div>`;
+  }
+  // v2.69: fotos de un pendiente: miniaturas (tocar → verlas en grande) y «📤 Enviar» (WhatsApp u otra app).
+  function fotosDePendiente(pe, fotos){
+    return (fotos || []).filter(f => f.pendiente_id != null && String(f.pendiente_id) === String(pe.id));
+  }
+  function htmlFotosPendiente(pe, fs){
+    if(!fs.length) return '';
+    return `<div class="tarea-fotos">
+      ${fs.map((f, i) => `<button type="button" class="tarea-foto" data-pfoto="${pe.id}" data-i="${i}" data-url="${escapeHtml(f.url)}" aria-label="Ver foto ${i + 1}"><img src="${escapeHtml(f.url)}" alt="" loading="lazy"></button>`).join('')}
+      <button type="button" class="tarea-foto-enviar" data-penviar="${pe.id}">📤 Enviar</button>
+    </div>`;
+  }
+  function conectarFotosPendientes(raiz, pendientes, fotos, nombreObraDe){
+    raiz.querySelectorAll('[data-pfoto]').forEach(b => b.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      const pe = (pendientes || []).find(x => String(x.id) === b.dataset.pfoto);
+      if(pe) abrirFotoAmpliada(fotosDePendiente(pe, fotos), parseInt(b.dataset.i) || 0);
+    }));
+    raiz.querySelectorAll('[data-penviar]').forEach(b => b.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      const pe = (pendientes || []).find(x => String(x.id) === b.dataset.penviar);
+      if(pe) enviarFotosPendiente(pe, fotosDePendiente(pe, fotos), nombreObraDe(pe), b);
+    }));
+  }
+  // Envía las fotos con el menú de compartir del móvil (se elige WhatsApp y a quién).
+  // Si el móvil no deja compartir archivos, abre WhatsApp con el texto y los enlaces de las fotos.
+  async function enviarFotosPendiente(pe, fs, nombreObra, boton){
+    const texto = '📝 Pendiente en la obra ' + (nombreObra || '') + ': ' + (pe.nota || pe.categoria || '');
+    const textoConEnlaces = texto + '\n' + fs.map(f => f.url).join('\n');
+    const antes = boton ? boton.textContent : '';
+    if(boton){ boton.disabled = true; boton.textContent = 'Preparando…'; }
+    try{
+      let archivos = null;
+      if(navigator.canShare){
+        try{
+          archivos = await Promise.all(fs.map(async (f, i) => {
+            const r = await fetch(f.url);
+            if(!r.ok) throw new Error();
+            return new File([await r.blob()], 'pendiente-' + pe.id + '-' + (i + 1) + '.jpg', { type: 'image/jpeg' });
+          }));
+          if(!navigator.canShare({ files: archivos })) archivos = null;
+        } catch(err){ archivos = null; }
+      }
+      if(archivos){
+        try{ await navigator.share({ files: archivos, text: texto }); }
+        catch(err){ if(err && err.name !== 'AbortError') window.open('https://wa.me/?text=' + encodeURIComponent(textoConEnlaces), '_blank'); }
+      } else {
+        window.open('https://wa.me/?text=' + encodeURIComponent(textoConEnlaces), '_blank');
+      }
+    } finally {
+      if(boton){ boton.disabled = false; boton.textContent = antes; }
+    }
   }
 
   function renderProyectoDetalleContenido(contenedor, datos, proyecto){
@@ -8196,7 +8366,7 @@
     const fotosObraFicha = datos.fotos || [];
 
     contenedor.innerHTML = `
-      ${htmlCabeceraObra(proyecto, totalAbonos, pendientes)}
+      ${htmlCabeceraObra(proyecto, totalAbonos, pendientes, datos.fotos)}
 
       <div class="ficha-tabs" id="fichaTabs" role="tablist">
         ${pestanas.map(t => `<button type="button" class="ficha-tab${t.id === pestanaActiva ? ' activa' : ''}" data-tab="${t.id}" role="tab">${t.label}${t.num ? `<span class="ficha-tab-num${t.alerta ? ' alerta' : ''}">${t.num}</span>` : ''}</button>`).join('')}
@@ -8209,7 +8379,7 @@
       ${htmlProximoPaso(proyecto, puedePlanObra)}
       <div class="proyecto-grupo tareas-grupo" id="grupoPendientes">
         <div class="proyecto-header"><h3 class="proyecto-nombre">📝 Pendientes</h3></div>
-        ${pendientes.map(htmlTareaPendiente).join('')}
+        ${pendientes.map(pe => htmlTareaPendiente(pe, datos.fotos)).join('')}
         <p class="pendientes-vacio" id="pendientesVacio"${pendientes.length ? ' hidden' : ''}>No hay pendientes en esta obra.</p>
         <button type="button" class="btn-anotar-pendiente" id="btnAnotarPendienteFicha">➕ Anotar pendiente</button>
       </div>
@@ -8394,6 +8564,7 @@
         await marcarPendienteResuelto(id, proyecto.nombre);
       });
     });
+    conectarFotosPendientes(contenedor, datos.pendientes, datos.fotos, ()=> proyecto.cliente || proyecto.nombre);
     const btnAnotarPendienteFicha = contenedor.querySelector('#btnAnotarPendienteFicha');
     if(btnAnotarPendienteFicha) btnAnotarPendienteFicha.addEventListener('click', ()=> abrirPendienteSheet(proyecto.nombre, proyecto.id));
 
@@ -9736,6 +9907,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
   // Quita la miniatura de la ficha de la obra abierta (si está), sin recargar la ficha.
   function quitarFotoDeLaFicha(url){
     document.querySelectorAll('.ficha-fotos-grid .obra-thumb').forEach(t => { if(t.dataset.url === url) t.remove(); });
+    document.querySelectorAll('.tarea-foto[data-url]').forEach(t => { if(t.dataset.url === url) t.remove(); });
     document.querySelectorAll('.ficha-fotos-grid').forEach(g => {
       if(!g.querySelector('.obra-thumb')) g.outerHTML = '<p class="pendientes-vacio" style="padding:0 16px 14px;">Aún no hay fotos de esta obra.</p>';
     });
@@ -9891,6 +10063,8 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     const total = archivos.length;
     let subidas = 0, fallidas = 0, ultimoError = null;
     fotosEnColaEstaVez = 0;
+    const pendienteId = opciones && opciones.pendienteId ? opciones.pendienteId : null;
+    const datosFila = () => Object.assign(opciones && opciones.proyectoId ? { proyecto_id: opciones.proyectoId } : { proyecto }, pendienteId ? { pendiente_id: pendienteId } : {});
     for(let i = 0; i < total; i++){
       toast(total > 1 ? `Subiendo foto ${i + 1} de ${total}…` : 'Subiendo foto…');
       try{
@@ -9901,7 +10075,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
         catch(errSubida){
           if(!errSubida.sinRed) throw errSubida;
           // Sin cobertura: la foto se guarda en el móvil y se sube sola al volver la señal.
-          await almacenLocal.encolar({ tipo: 'foto', blob: foto, datos: opciones && opciones.proyectoId ? { proyecto_id: opciones.proyectoId } : { proyecto }, t: Date.now() });
+          await almacenLocal.encolar({ tipo: 'foto', blob: foto, datos: datosFila(), t: Date.now() });
           await contarCola();
           fotosEnColaEstaVez++;
           subidas++;
@@ -9913,7 +10087,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
             'Content-Type': 'application/json', 'apikey': SUPABASE_KEY,
             'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer': 'return=minimal'
           },
-          body: JSON.stringify(Object.assign(opciones && opciones.proyectoId ? { proyecto_id: opciones.proyectoId } : { proyecto }, { url: urlPublica }))
+          body: JSON.stringify(Object.assign(datosFila(), { url: urlPublica }))
         });
         if(!resInsert.ok) throw new Error('Error al guardar el registro');
         subidas++;
@@ -9923,7 +10097,10 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       }
     }
     if(subidas > 0){
-      await registrarHistorial({ nombre: proyecto, id: opciones && opciones.proyectoId }, 'foto', subidas === 1 ? 'Foto de obra añadida' : `${subidas} fotos de obra añadidas`);
+      const textoHist = (opciones && opciones.pendienteTexto)
+        ? (subidas === 1 ? 'Foto del pendiente: ' : `${subidas} fotos del pendiente: `) + opciones.pendienteTexto
+        : (subidas === 1 ? 'Foto de obra añadida' : `${subidas} fotos de obra añadidas`);
+      await registrarHistorial({ nombre: proyecto, id: opciones && opciones.proyectoId }, 'foto', textoHist);
       cargarFotosObra();
       // Si se subieron desde la ficha de esa obra, se actualiza su pestaña de fotos.
       const vistaFicha = document.getElementById('view-proyecto-detalle');
@@ -9934,6 +10111,8 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     }
     if(fallidas === 0 && fotosEnColaEstaVez){
       toast(`📴 Sin cobertura: ${fotosEnColaEstaVez === 1 ? 'la foto queda guardada' : 'las fotos quedan guardadas'} en el móvil y se ${fotosEnColaEstaVez === 1 ? 'subirá' : 'subirán'} sola${fotosEnColaEstaVez === 1 ? '' : 's'} al volver la señal.`);
+    } else if(fallidas === 0 && opciones && opciones.pendienteTexto){
+      toast(subidas === 1 ? 'Pendiente anotado con 1 foto' : `Pendiente anotado con ${subidas} fotos`);
     } else if(fallidas === 0){
       toast(subidas === 1 ? `Foto guardada en "${proyecto}"` : `${subidas} fotos guardadas en "${proyecto}"`);
     } else if(subidas > 0){
@@ -10011,7 +10190,8 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     const n = camaraObraFotos.length;
     const btn = document.getElementById('camaraObraGuardar');
     btn.disabled = n === 0;
-    btn.textContent = n === 0 ? 'Guardar' : (n === 1 ? 'Guardar 1 foto' : `Guardar ${n} fotos`);
+    const verbo = camaraParaPendiente ? 'Añadir' : 'Guardar';
+    btn.textContent = n === 0 ? verbo : (n === 1 ? verbo + ' 1 foto' : `${verbo} ${n} fotos`);
   }
   function abrirCamaraObra(){
     if(!proyectoSeleccionadoObra){ toast('Selecciona el proyecto'); return; }
@@ -10021,7 +10201,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     proyectoSeleccionadoObra = null; proyectoSeleccionadoObraId = null;
     camaraObraFotos = [];
     pintarMiniaturasCamaraObra();
-    document.getElementById('camaraObraProyecto').textContent = '📷 ' + camaraObraProyecto;
+    document.getElementById('camaraObraProyecto').textContent = (camaraParaPendiente ? '📷 Pendiente · ' : '📷 ') + camaraObraProyecto;
     camaraObra.classList.add('active');
     ajustarMarcoCamaraObra();
     encenderCamaraObra();
@@ -10031,6 +10211,7 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     camaraObra.classList.remove('active');
     camaraObraFotos.forEach(f => URL.revokeObjectURL(f.url));
     camaraObraFotos = [];
+    camaraParaPendiente = false;
     pintarMiniaturasCamaraObra();
   }
   document.getElementById('camaraObraCerrar').addEventListener('click', ()=>{
@@ -10309,6 +10490,12 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     const fotos = camaraObraFotos.map(f => f.blob);
     const proyecto = camaraObraProyecto;
     if(!fotos.length || !proyecto) return;
+    if(camaraParaPendiente){
+      // v2.69: las fotos vuelven al formulario del pendiente; se suben al guardarlo.
+      cerrarCamaraObra();
+      anadirFotosPendiente(fotos);
+      return;
+    }
     cerrarCamaraObra();
     subirFotosAObra(proyecto, fotos, { yaPreparadas: true, proyectoId: camaraObraProyectoId });
   });
