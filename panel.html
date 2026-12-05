@@ -807,6 +807,8 @@
     cursor:pointer; text-decoration:none;
   }
   .lead-simulacion-btn-wa{ background:var(--azulejo); color:#fff; border-color:var(--azulejo); }
+  .lead-simulacion-btn-wa.hecho{ background:#E8F3E8; color:#2C6B3F; border-color:#B9D8BB; }
+  .lead-simulacion-btn-wa small{ display:block; font-weight:400; font-size:0.72rem; opacity:0.85; }
   .lead-simulacion-btn-copiar{ background:var(--stone-light); color:var(--walnut); }
 
   /* ---------- PROYECTOS ---------- */
@@ -1156,6 +1158,7 @@
   .proy-respuesta button{ padding:11px 6px; border-radius:9px; font-family:'Work Sans',sans-serif; font-size:0.84rem; font-weight:600; cursor:pointer; }
   .proy-respuesta-si{ background:#E8F3E8; color:#2C6B3F; border:1px solid #B9D8BB; }
   .proy-respuesta-no{ background:#FBECEA; color:#A33A2B; border:1px solid #EBC3BC; }
+  .proy-respuesta-accion{ background:#fff; color:var(--walnut); border:1px solid var(--line,#e7e0d2); }
   .proy-respuesta-pregunta{ grid-column:1 / -1; margin:0; font-size:0.76rem; color:var(--walnut-soft,#6e4626); }
 
   .presu-estado-label{
@@ -2252,7 +2255,7 @@
   <div class="presu-wrap">
     <div class="presu-header">
       <h2>Urgente</h2>
-      <p>Pasos atrasados, presupuestos por reenviar y obras que esperan algo de ti.</p>
+      <p>Pasos atrasados, simulaciones y visitas sin atender, presupuestos por reenviar y obras que esperan algo de ti.</p>
     </div>
     <div class="inicio-feed" id="urgenteLista">
       <div class="loading">Cargando…</div>
@@ -2578,7 +2581,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.66 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.67 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -3537,11 +3540,20 @@
   });
   async function cambiarEstadoCita(estado){
     if(!citaEditando || !citaEditando.id) return;
+    const cita = citaEditando;
     try{
-      await db.actualizar('citas', { id: citaEditando.id }, { estado });
+      await db.actualizar('citas', { id: cita.id }, { estado });
       toast(estado === 'hecha' ? '✓ Cita hecha.' : estado === 'cancelada' ? 'Cita cancelada.' : 'Cita pendiente.');
       cerrarCita();
       await refrescarTrasCita();
+      // v2.67: tras una visita o medición, ofrecer el presupuesto con sus datos
+      if(estado === 'hecha' && ['visita', 'medicion'].includes(cita.tipo) && tienePermiso('editar_presupuesto')
+         && confirm(`¿Hacemos ya el presupuesto${cita.cliente_nombre ? ' de ' + cita.cliente_nombre : ''}?`)){
+        const leadCita = cita.lead_id ? (leads || []).find(x => String(x.id) === String(cita.lead_id)) : null;
+        crearPresupuestoDesdeLead(Object.assign(
+          { id: cita.lead_id || null, nombre: cita.cliente_nombre || '', telefono: cita.telefono || '', formulario: '' },
+          leadCita || {}, { direccion: cita.direccion || '' }));
+      }
     } catch(err){ toast(err && err.codigo ? err.message : 'No se pudo cambiar la cita.'); }
   }
   document.getElementById('citaHecha').addEventListener('click', ()=> cambiarEstadoCita(citaEditando && citaEditando.estado === 'hecha' ? 'pendiente' : 'hecha'));
@@ -4155,7 +4167,7 @@
         <div class="lead-simulacion lead-simulacion-lista">
           <img src="${escapeHtml(l.foto_resultado_url)}" alt="Foto simulada" class="lead-foto-thumb">
           <div class="lead-simulacion-acciones">
-            <a href="https://wa.me/${telefono}?text=${mensaje}" target="_blank" class="lead-simulacion-btn lead-simulacion-btn-wa" data-lead-id="${l.id}">💬 Enviar por WhatsApp</a>
+            <a href="https://wa.me/${telefono}?text=${mensaje}" target="_blank" class="lead-simulacion-btn lead-simulacion-btn-wa${l.enlace_enviado_at ? ' hecho' : ''}" data-lead-id="${l.id}">${l.enlace_enviado_at ? '✓ Simulación enviada<small>' + fechaEnFrase(l.enlace_enviado_at) + ' · tocar para reenviar</small>' : '💬 Enviar por WhatsApp'}</a>
             <a href="${escapeHtml(enlace)}" target="_blank" class="lead-simulacion-btn lead-simulacion-btn-copiar">🔗 Abrir enlace</a>
           </div>
         </div>
@@ -4315,6 +4327,14 @@
     const actualizaciones = [];
 
     listaLeads.forEach(l=>{
+      // v2.67: simulación sin hacer o visita sin agendar a las 24 h, también a «Revisar»
+      const simSinHacer = l.formulario === 'Simulador' && !l.foto_resultado_url;
+      if((simSinHacer || l.formulario === 'Visita técnica') && l.estado === 'Nuevo' && l.created_at
+         && (ahora - new Date(l.created_at).getTime()) > VEINTICUATRO_HORAS_MS){
+        l.estado = 'Revisar';
+        actualizaciones.push({ id:l.id, estado:'Revisar' });
+        return;
+      }
       if(l.formulario !== 'Presupuesto' && l.formulario !== 'Presupuestador') return;
       if(l.estado === 'Nuevo' && l.created_at && (ahora - new Date(l.created_at).getTime()) > VEINTICUATRO_HORAS_MS){
         l.estado = 'Revisar';
@@ -4546,11 +4566,12 @@
       if(btnWaSimulacion){
         btnWaSimulacion.addEventListener('click', ()=>{
           // No bloqueamos la navegación a WhatsApp; el registro va en paralelo.
-          dbFetch('/rest/v1/leads?id=eq.' + btnWaSimulacion.dataset.leadId, {
-            method: 'PATCH',
-            headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-            body: JSON.stringify({ enlace_enviado_at: new Date().toISOString() })
-          }).catch(()=>{});
+          // v2.67: el lead pasa a «Contactado» y el botón queda con la ✓ verde.
+          const leadSim = leads.find(x => String(x.id) === String(btnWaSimulacion.dataset.leadId));
+          if(!leadSim) return;
+          const cambios = { enlace_enviado_at: new Date().toISOString() };
+          if(['Nuevo', 'Revisar'].includes(leadSim.estado)) cambios.estado = 'Contactado';
+          guardarEnvioLead(leadSim, cambios);
         });
       }
       const btnCompartir = card.querySelector('.lead-simulacion-compartir');
@@ -5868,6 +5889,7 @@
       datos.chkRodapie = lead.rodapies === 'Sí';
       datos.chkMuebles = lead.muebles_pesados === 'Sí';
     }
+    if(lead.direccion) datos.direccion = lead.direccion;
     irAVista('presupuestador');
     leadPresupuestoId = lead.id;
     restaurarDatosFormulario(datos);
@@ -6853,6 +6875,57 @@
   }
   function puedeVerLeadsInicio(){ return tienePermiso('gestionar_leads') || tienePermiso('enviar_mensajes') || tienePermiso('editar_presupuesto') || tienePermiso('subir_simulaciones'); }
 
+  // v2.67: simulaciones y visitas técnicas con el mismo trato que los presupuestos (Carlos, 5 dic).
+  //  · simulacion: simulación sin hacer a las 24 h.
+  //  · visita: visita pedida y sin agendar a las 24 h.
+  //  · tras_visita: la visita ya pasó (o está hecha) y no hay presupuesto.
+  //  · seguir_sim: simulación enviada hace 2 días sin visita ni presupuesto («¿qué le pareció?»).
+  // No se guarda nada aparte: se mira cada vez con lo que ya hay en la base.
+  const DIA_MS = 86400000;
+  function diasDesde(iso){ return iso ? Math.floor((Date.now() - new Date(iso).getTime()) / DIA_MS) : 0; }
+  function nombreDeLead(l){ return (l && l.nombre && l.nombre !== '(no indicado)') ? l.nombre : ((l && l.telefono) || 'Cliente'); }
+  function leadTienePresupuesto(l, proyectos){
+    if(['Presupuesto enviado', 'Reenviar presupuesto', 'Ganado', 'Perdido'].includes(l.estado)) return true;
+    const tel = normalizarTelefono(l.telefono || '');
+    if(!tel) return false;
+    return (proyectos || []).some(p => normalizarTelefono(telefonoClienteDe(p) || '') === tel
+      && String(p.created_at || '') >= String(l.created_at || ''));
+  }
+  function urgentesDeLeads(proyectos, leadsTodos){
+    const hoy = hoyISO();
+    const res = [];
+    const citas = (agendaDatos.citas || []).filter(c => c.lead_id && c.estado !== 'cancelada');
+    (leadsTodos || []).forEach(l => {
+      if(['Ganado', 'Perdido'].includes(l.estado)) return;
+      const citasLead = citas.filter(c => String(c.lead_id) === String(l.id));
+      const masDe24h = diasDesde(l.created_at) >= 1;
+      const abierto = ['Nuevo', 'Revisar'].includes(l.estado);
+      if(citasLead.length){
+        // Visita hecha o ya pasada y sin presupuesto
+        const pasada = citasLead.filter(c => c.estado === 'hecha' || (c.fecha && c.fecha < hoy))
+          .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))[0];
+        const pendiente = citasLead.some(c => c.estado !== 'hecha' && c.fecha && c.fecha >= hoy);
+        if(pasada && !pendiente && !leadTienePresupuesto(l, proyectos)) res.push({ tipo: 'tras_visita', fecha: pasada.fecha || '', lead: l, cita: pasada });
+        return;
+      }
+      if(l.formulario === 'Simulador' && !l.foto_resultado_url && abierto && masDe24h){
+        res.push({ tipo: 'simulacion', fecha: String(l.created_at || '').slice(0, 10), lead: l });
+      } else if(l.formulario === 'Visita técnica' && abierto && masDe24h){
+        res.push({ tipo: 'visita', fecha: String(l.created_at || '').slice(0, 10), lead: l });
+      } else if(l.formulario === 'Simulador' && l.foto_resultado_url && l.enlace_enviado_at
+                && ['Nuevo', 'Revisar', 'Contactado'].includes(l.estado) && !leadTienePresupuesto(l, proyectos)){
+        const preguntado = l.mensaje_enviado_at && l.mensaje_enviado_at > l.enlace_enviado_at;
+        const desde = preguntado ? l.mensaje_enviado_at : l.enlace_enviado_at;
+        if(diasDesde(desde) >= 2) res.push({ tipo: 'seguir_sim', fecha: String(desde).slice(0, 10), lead: l, preguntado });
+      }
+    });
+    return res;
+  }
+  function textoPreguntarSimulacion(l){
+    const n = l.nombre && l.nombre !== '(no indicado)' ? ' ' + l.nombre : '';
+    return `Hola${n}, ¿pudiste ver la simulación de tu suelo? ¿Qué te pareció? Si quieres, pasamos a verlo y te damos un presupuesto sin compromiso.`;
+  }
+
   // Lo urgente: pasos atrasados (obras y clientes), presupuestos por reenviar y obras en Urgente o Enviar PDF.
   // Usa agendaDatos (cargarDatosAgenda debe haberse llamado antes).
   function calcularUrgentes(proyectos, leadsTodos){
@@ -6870,7 +6943,8 @@
       .forEach(l => lista.push({ tipo: 'reenviar', fecha: '', lead: l }));
     (proyectos || []).filter(p => p.estado === 'urgente' || p.estado === 'enviar_pdf')
       .forEach(p => lista.push({ tipo: 'obra', fecha: '', proyecto: p }));
-    const orden = { atrasado: 0, reenviar: 1, obra: 2 };
+    lista.push(...urgentesDeLeads(proyectos, leadsTodos));
+    const orden = { atrasado: 0, simulacion: 1, visita: 2, tras_visita: 3, reenviar: 4, seguir_sim: 5, obra: 6 };
     return lista.sort((a, b) => orden[a.tipo] - orden[b.tipo] || String(a.fecha).localeCompare(String(b.fecha)));
   }
 
@@ -6958,13 +7032,19 @@
         texto: nuevos ? plural(nuevos, 'nuevo', 'nuevos') : (porAtender.length ? plural(porAtender.length, 'por resolver', 'por resolver') : 'Todo al día') });
 
       // Urgente
-      const urgentes = calcularUrgentes(activos, leadsTodos);
+      const urgentes = calcularUrgentes(proyectos, leadsTodos);
       const atrasados = urgentes.filter(u => u.tipo === 'atrasado').length;
       const reenvios = urgentes.filter(u => u.tipo === 'reenviar').length;
       const obrasU = urgentes.filter(u => u.tipo === 'obra').length;
+      const cuenta = t => urgentes.filter(u => u.tipo === t).length;
+      const simsU = cuenta('simulacion'), visitasU = cuenta('visita'), trasU = cuenta('tras_visita'), seguirU = cuenta('seguir_sim');
       pintarTarjetaInicio('urgente', { numero: urgentes.length, color: 'rojo',
         texto: atrasados ? plural(atrasados, 'paso atrasado', 'pasos atrasados')
+          : simsU ? plural(simsU, 'simulación por hacer', 'simulaciones por hacer')
+          : visitasU ? plural(visitasU, 'visita por agendar', 'visitas por agendar')
+          : trasU ? plural(trasU, 'presupuesto tras visita', 'presupuestos tras visita')
           : reenvios ? plural(reenvios, 'presupuesto por reenviar', 'presupuestos por reenviar')
+          : seguirU ? plural(seguirU, 'simulación por seguir', 'simulaciones por seguir')
           : obrasU ? plural(obrasU, 'obra por atender', 'obras por atender') : 'Nada urgente' });
 
       // Agenda: citas y obras de hoy
@@ -7040,6 +7120,35 @@
     toast(algo ? (acepta ? '✅ Aceptado' + (obra ? ': ya es una obra «En proceso».' : '.') : 'Presupuesto marcado como no aceptado.') : 'No se pudo guardar. Revisa tu conexión.');
   }
 
+  // v2.67: botones de las simulaciones y visitas en Urgente
+  async function accionLeadDesdeUrgente(u, accion){
+    const l = u.lead;
+    const nombre = l.nombre && l.nombre !== '(no indicado)' ? l.nombre : '';
+    if(accion === 'llamar'){
+      window.location.href = 'tel:+' + normalizarTelefonoWhatsapp(l.telefono || '');
+    } else if(accion === 'agendar'){
+      abrirCita(null, { tipo: 'visita', cliente_nombre: nombre, telefono: l.telefono || '', direccion: l.zona || '', lead_id: l.id });
+    } else if(accion === 'presupuesto'){
+      crearPresupuestoDesdeLead(Object.assign({}, l, u.cita && u.cita.direccion ? { direccion: u.cita.direccion } : {}));
+    } else if(accion === 'preguntar'){
+      window.open(`https://wa.me/${normalizarTelefonoWhatsapp(l.telefono || '')}?text=${encodeURIComponent(textoPreguntarSimulacion(l))}`, '_blank');
+      const cambios = { mensaje_enviado_at: new Date().toISOString() };
+      if(['Nuevo', 'Revisar'].includes(l.estado)) cambios.estado = 'Contactado';
+      await guardarEnvioLead(l, cambios);
+      cargarUrgente();
+    } else if(accion === 'perdido'){
+      if(!confirm(`¿${nombre || 'Este cliente'} no está interesado? El lead pasa a «Perdido».`)) return;
+      try{
+        const filas = await db.actualizar('leads', { id: l.id }, { estado: 'Perdido' });
+        if(!Array.isArray(filas) || !filas.length) throw errorDeBase('SIN_PERMISO');
+        l.estado = 'Perdido';
+        toast('Lead pasado a «Perdido».');
+        if(leadsCargados && typeof cargarLeads === 'function') cargarLeads();
+      } catch(err){ toast('No se pudo guardar. Revisa tu conexión.'); }
+      cargarUrgente();
+    }
+  }
+
   async function cargarUrgente(){
     const cont = document.getElementById('urgenteLista');
     cont.innerHTML = '<div class="loading">Cargando…</div>';
@@ -7050,7 +7159,7 @@
         cargarDatosAgenda().catch(()=>{})
       ]);
       const activos = proyectos.filter(p => !['finalizado','cancelado','rechazado'].includes(p.estado));
-      const lista = calcularUrgentes(activos, leadsTodos);
+      const lista = calcularUrgentes(proyectos, leadsTodos);
       // v2.66: la obra que espera respuesta de ese cliente (por teléfono), para cerrarla desde Urgente
       const obraDeLead = l => {
         const tel = normalizarTelefono(l.telefono || '');
@@ -7063,7 +7172,25 @@
         cont.innerHTML = '<div class="empty"><h3>Nada urgente</h3><p>Todo al día. Lo que se atrase o espere algo de ti saldrá aquí.</p></div>';
         return;
       }
-      const titulos = { atrasado: 'Pasos atrasados', reenviar: 'Presupuestos por reenviar', obra: 'Obras que esperan algo' };
+      const titulos = { atrasado: 'Pasos atrasados', simulacion: 'Simulaciones por hacer', visita: 'Visitas por agendar',
+        tras_visita: 'Presupuestos que faltan tras la visita', reenviar: 'Presupuestos por reenviar',
+        seguir_sim: 'Simulaciones enviadas: ¿qué le pareció?', obra: 'Obras que esperan algo' };
+      const puedeLeadsU = puedeVerLeadsInicio();
+      const botonesLead = u => {
+        const b = [];
+        if(u.tipo === 'visita'){
+          if(puedeAgendar()) b.push('<button type="button" class="proy-respuesta-accion" data-accion="agendar">📅 Agendar visita</button>');
+          if(normalizarTelefonoWhatsapp(u.lead.telefono || '')) b.push('<button type="button" class="proy-respuesta-accion" data-accion="llamar">📞 Llamar</button>');
+        } else if(u.tipo === 'tras_visita'){
+          if(tienePermiso('editar_presupuesto')) b.push('<button type="button" class="proy-respuesta-accion" data-accion="presupuesto">🧾 Hacer presupuesto</button>');
+        } else if(u.tipo === 'seguir_sim'){
+          if(!u.preguntado && normalizarTelefonoWhatsapp(u.lead.telefono || '')) b.push('<button type="button" class="proy-respuesta-accion" data-accion="preguntar">💬 Preguntar</button>');
+          if(u.preguntado && puedeAgendar()) b.push('<button type="button" class="proy-respuesta-accion" data-accion="agendar">📅 Agendar visita</button>');
+          if(u.preguntado && tienePermiso('editar_presupuesto')) b.push('<button type="button" class="proy-respuesta-accion" data-accion="presupuesto">🧾 Presupuesto</button>');
+        } else if(u.tipo !== 'simulacion') return '';
+        if(puedeLeadsU) b.push('<button type="button" class="proy-respuesta-no" data-accion="perdido">❌ No le interesa</button>');
+        return b.length ? `<div class="proy-respuesta">${b.join('')}</div>` : '';
+      };
       let html = '', ultimo = '';
       lista.forEach((u, i) => {
         if(u.tipo !== ultimo){ html += `<div class="inicio-feed-titulo">${titulos[u.tipo]}</div>`; ultimo = u.tipo; }
@@ -7083,6 +7210,29 @@
           u.obra = obraDeLead(l);
           etiqueta = 'Reenviar';
           estilo = 'background:#F5DBD8; color:var(--red);';
+        } else if(u.tipo === 'simulacion'){
+          nombre = '📷 ' + nombreDeLead(u.lead);
+          detalle = 'Pidió la simulación ' + textoHaceDias(diasDesde(u.lead.created_at)) + ' · Falta hacerla y enviársela';
+          etiqueta = 'Por hacer';
+          estilo = 'background:#F5DBD8; color:var(--red);';
+        } else if(u.tipo === 'visita'){
+          nombre = '🏠 ' + nombreDeLead(u.lead);
+          detalle = 'Pidió visita ' + textoHaceDias(diasDesde(u.lead.created_at)) + (u.lead.zona ? ' · ' + u.lead.zona : '') + ' · Falta llamarle para agendarla';
+          etiqueta = 'Sin agendar';
+          estilo = 'background:#F5DBD8; color:var(--red);';
+        } else if(u.tipo === 'tras_visita'){
+          nombre = '🧾 ' + nombreDeLead(u.lead);
+          const dia = u.cita.fecha ? fechaDeISO(u.cita.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '';
+          detalle = (dia ? 'Visita del ' + dia : 'Visita hecha') + ' · Falta el presupuesto';
+          etiqueta = 'Presupuesto';
+          estilo = 'background:#F5DBD8; color:var(--red);';
+        } else if(u.tipo === 'seguir_sim'){
+          nombre = '🖼️ ' + nombreDeLead(u.lead);
+          detalle = u.preguntado
+            ? 'Le preguntaste ' + textoHaceDias(diasDesde(u.lead.mensaje_enviado_at)) + ' · ¿Qué te ha dicho?'
+            : 'Simulación enviada ' + textoHaceDias(diasDesde(u.lead.enlace_enviado_at)) + ' · Pregúntale qué le pareció';
+          etiqueta = 'Seguir';
+          estilo = 'background:#FBF1DC; color:var(--ocre-dark,#8a6a1f);';
         } else {
           const p = u.proyecto;
           nombre = p.cliente || p.nombre;
@@ -7096,7 +7246,7 @@
               <p class="proy-respuesta-pregunta">¿Ya te ha contestado?</p>
               <button type="button" class="proy-respuesta-si" data-respuesta="si">✅ Aceptado</button>
               <button type="button" class="proy-respuesta-no" data-respuesta="no">❌ No aceptado</button>
-            </div>` : '';
+            </div>` : botonesLead(u);
         html += `<div class="inicio-card atencion${respuesta ? ' con-respuesta' : ''}" data-urgente="${i}">
             <div class="inicio-card-info">
               <span class="inicio-card-nombre">${escapeHtml(nombre)}</span>
@@ -7109,7 +7259,7 @@
       cont.querySelectorAll('[data-urgente]').forEach(card => card.addEventListener('click', ()=>{
         const u = lista[parseInt(card.dataset.urgente, 10)];
         if(!u) return;
-        if(u.tipo === 'reenviar') verLeadEnLista(u.lead.id);
+        if(u.lead) verLeadEnLista(u.lead.id);
         else if(u.tipo === 'obra') abrirProyectoDetalle(u.proyecto);
         else if(u.paso.proyecto) abrirProyectoDetalle(u.paso.proyecto);
         else if(u.paso.cliente) abrirClientePorId(u.paso.cliente.id);
@@ -7128,6 +7278,13 @@
         card.querySelectorAll('[data-respuesta]').forEach(b => b.disabled = true);
         await responderPresupuestoDesdeUrgente(u.lead, u.obra, acepta);
         cargarUrgente();
+      }));
+      cont.querySelectorAll('[data-accion]').forEach(btn => btn.addEventListener('click', async (e)=>{
+        e.stopPropagation();
+        const card = btn.closest('[data-urgente]');
+        const u = card && lista[parseInt(card.dataset.urgente, 10)];
+        if(!u || !u.lead) return;
+        await accionLeadDesdeUrgente(u, btn.dataset.accion);
       }));
     } catch(err){
       cont.innerHTML = '<div class="empty"><h3>No se pudo conectar</h3><p>Revisa tu conexión e intenta de nuevo.</p></div>';
