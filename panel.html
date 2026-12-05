@@ -495,6 +495,11 @@
   .ini-menu{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .ini-tarjeta{ position:relative; text-align:left; border:1px solid var(--line); background:var(--card); border-radius:14px; padding:14px 13px 13px; min-height:104px; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 1px 4px rgba(42,33,24,0.05); cursor:pointer; min-width:0; }
   .ini-tarjeta[hidden]{ display:none; }
+  .ini-tarjeta-ancha{ grid-column:1 / -1; min-height:84px; }
+  .hoy-bloque{ margin-bottom:18px; }
+  .hoy-bloque[hidden], .hoy-todo-al-dia[hidden]{ display:none; }
+  .hoy-bloque-titulo{ font-family:'Fraunces', serif; font-size:17px; font-weight:600; color:var(--ink, #2A2118); margin:4px 2px 8px; }
+  .hoy-bloque-titulo.rojo{ color:var(--red); }
   .ini-tarjeta:active{ background:var(--stone); }
   .ini-tarjeta.rojo{ border-color:#E3B3AC; }
   .ini-icono{ font-size:1.55rem; line-height:1; }
@@ -1563,10 +1568,9 @@
     <!-- v2.33: Inicio tranquilo, un menú de tarjetas con su número (Carlos, 2 dic). El instalador ve «Hoy» y «Tu obra de hoy». -->
     <div class="ini-menu-wrap" id="inicioMenuWrap" hidden>
       <div class="ini-menu" id="inicioMenu">
+        <button type="button" class="ini-tarjeta ini-tarjeta-ancha" data-tarjeta="hoy"><span class="ini-globo" hidden></span><span class="ini-icono">✅</span><span><span class="ini-nombre">Lo que toca hoy</span><span class="ini-sub"></span></span></button>
         <button type="button" class="ini-tarjeta" data-tarjeta="leads"><span class="ini-globo" hidden></span><span class="ini-icono">👤</span><span><span class="ini-nombre">Leads</span><span class="ini-sub"></span></span></button>
-        <button type="button" class="ini-tarjeta" data-tarjeta="urgente"><span class="ini-globo" hidden></span><span class="ini-icono">⚠️</span><span><span class="ini-nombre">Urgente</span><span class="ini-sub"></span></span></button>
         <button type="button" class="ini-tarjeta" data-tarjeta="agenda"><span class="ini-globo" hidden></span><span class="ini-icono">📅</span><span><span class="ini-nombre">Agenda</span><span class="ini-sub"></span></span></button>
-        <button type="button" class="ini-tarjeta" data-tarjeta="pendientes"><span class="ini-globo" hidden></span><span class="ini-icono">📝</span><span><span class="ini-nombre">Pendientes</span><span class="ini-sub"></span></span></button>
         <button type="button" class="ini-tarjeta" data-tarjeta="proyectos"><span class="ini-globo" hidden></span><span class="ini-icono">🔨</span><span><span class="ini-nombre">Proyectos</span><span class="ini-sub"></span></span></button>
         <button type="button" class="ini-tarjeta" data-tarjeta="clientes"><span class="ini-globo" hidden></span><span class="ini-icono">👥</span><span><span class="ini-nombre">Clientes</span><span class="ini-sub"></span></span></button>
         <button type="button" class="ini-tarjeta" data-tarjeta="finanzas"><span class="ini-globo" hidden></span><span class="ini-icono">💶</span><span><span class="ini-nombre">Finanzas</span><span class="ini-sub"></span></span></button>
@@ -2260,25 +2264,35 @@
 
 <section class="view" id="view-pendientes">
   <div class="presu-wrap">
-    <div class="presu-header">
-      <h2>Pendientes</h2>
-      <p>Próximos pasos y todo lo que falta resolver, en todos los proyectos.</p>
-    </div>
-    <div id="pendientesListaGeneral">
-      <div class="loading">Cargando…</div>
-    </div>
+    <!-- v2.70: Pendientes está dentro de «Lo que toca hoy» (view-urgente) -->
   </div>
 </section>
 
-<!-- URGENTE (v2.33): lo que no puede esperar, junto -->
+<!-- LO QUE TOCA HOY (v2.70): Urgente + lo de hoy de la Agenda + Pendientes, en una sola pantalla -->
 <section class="view" id="view-urgente">
   <div class="presu-wrap">
     <div class="presu-header">
-      <h2>Urgente</h2>
-      <p>Pasos atrasados, simulaciones y visitas sin atender, presupuestos por reenviar y obras que esperan algo de ti.</p>
+      <h2>Lo que toca hoy</h2>
+      <p>Lo urgente, lo de hoy en la agenda y lo que falta en las obras, todo junto.</p>
     </div>
-    <div class="inicio-feed" id="urgenteLista">
-      <div class="loading">Cargando…</div>
+    <div class="hoy-todo-al-dia" id="hoyTodoAlDia" hidden>
+      <div class="empty"><h3>✅ Todo al día</h3><p>No hay nada urgente, nada en la agenda de hoy ni pendientes en las obras.</p></div>
+    </div>
+    <div class="hoy-bloque" id="hoyUrgenteWrap">
+      <div class="hoy-bloque-titulo rojo">⚠️ Urgente</div>
+      <div class="inicio-feed" id="urgenteLista">
+        <div class="loading">Cargando…</div>
+      </div>
+    </div>
+    <div class="hoy-bloque" id="hoyAgendaWrap" hidden>
+      <div class="hoy-bloque-titulo">📅 Hoy en la agenda</div>
+      <div class="agenda-hoy" id="hoyAgendaLista"></div>
+    </div>
+    <div class="hoy-bloque" id="hoyPendWrap">
+      <div class="hoy-bloque-titulo">📝 Pendientes de las obras</div>
+      <div id="pendientesListaGeneral">
+        <div class="loading">Cargando…</div>
+      </div>
     </div>
   </div>
 </section>
@@ -2600,7 +2614,7 @@
   </button>
   <button class="nav-more-item" id="navMorePendientes">
     <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
-    Pendientes
+    Lo que toca hoy
   </button>
   <button class="nav-more-item" data-view="proyectos">
     <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
@@ -2629,7 +2643,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.69 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.70 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -3552,6 +3566,7 @@
     try{ await cargarDatosAgenda(); } catch(err){}
     if(document.getElementById('view-agenda').classList.contains('active')) pintarAgenda();
     if(document.getElementById('view-inicio').classList.contains('active')) cargarInicioFeed();
+    if(document.getElementById('view-urgente').classList.contains('active')) cargarLoQueTocaHoy();
   }
   document.querySelectorAll('.cita-tipo').forEach(b => b.addEventListener('click', ()=>{ if(puedeAgendar()){ citaTipoSel = b.dataset.tipo; pintarTipoCita(); } }));
   document.getElementById('btnCerrarCita').addEventListener('click', cerrarCita);
@@ -4003,10 +4018,12 @@
     if(id === 'leads' && typeof cargarLeads === 'function') cargarLeads();
     if(id === 'inicio' && typeof cargarInicioFeed === 'function') cargarInicioFeed();
     if(id === 'agenda' && typeof cargarAgenda === 'function') cargarAgenda();
+    if(id === 'urgente' && typeof cargarLoQueTocaHoy === 'function') cargarLoQueTocaHoy();
   });
 
   function irAVista(nombre, opts){
     opts = opts || {};
+    if(nombre === 'pendientes') nombre = 'urgente'; // v2.70: Pendientes vive dentro de «Lo que toca hoy»
     if(perfilActual && typeof vistaPermitida === 'function' && !vistaPermitida(nombre)) nombre = 'inicio';
     views.forEach(v=>{
       document.getElementById('view-'+v).classList.toggle('active', v === nombre);
@@ -4029,8 +4046,7 @@
     }
     if(nombre === 'proyectos' && typeof cargarProyectosVista === 'function') cargarProyectosVista();
     if(nombre === 'inicio' && typeof cargarInicioFeed === 'function') cargarInicioFeed();
-    if(nombre === 'pendientes' && typeof cargarPendientesGeneral === 'function') cargarPendientesGeneral();
-    if(nombre === 'urgente' && typeof cargarUrgente === 'function') cargarUrgente();
+    if(nombre === 'urgente' && typeof cargarLoQueTocaHoy === 'function') cargarLoQueTocaHoy();
     if(nombre === 'agenda' && typeof cargarAgenda === 'function') cargarAgenda();
     if(nombre === 'proyectos-todos' && typeof cargarProyectosTodos === 'function') cargarProyectosTodos();
     if(nombre === 'ajustes' && typeof poblarFormularioAjustes === 'function') poblarFormularioAjustes();
@@ -6620,8 +6636,10 @@
 
   async function cargarPendientesGeneral(){
     const listaEl = document.getElementById('pendientesListaGeneral');
+    const wrapPend = document.getElementById('hoyPendWrap');
+    wrapPend.hidden = false;
     listaEl.innerHTML = '<div class="loading">Cargando…</div>';
-    const VACIO = '<div class="empty"><h3>Sin pendientes</h3><p>No hay pasos ni pendientes en ningún proyecto ahora mismo.</p></div>';
+    const VACIO = ''; // v2.70: sin pendientes, el bloque se oculta (ver «Todo al día»)
     try{
       const [res, proyectos, equipoRoles, fotosTodas] = await Promise.all([
         dbFetch('/rest/v1/pendientes?resuelto=eq.false&select=*&order=created_at.desc', {
@@ -6652,7 +6670,7 @@
         const clave = proyecto ? 'id' + proyecto.id : 'n' + (pe.proyecto || '');
         grupoDe(clave, proyecto ? proyecto.nombre : (pe.proyecto || '(sin proyecto)'), proyecto).pendientes.push(pe);
       });
-      if(!grupos.size && !sinRol.length){ listaEl.innerHTML = VACIO; return; }
+      if(!grupos.size && !sinRol.length){ listaEl.innerHTML = VACIO; wrapPend.hidden = true; actualizarTodoAlDia(); return; }
       const conPaso = g => !!(g.proyecto && g.proyecto.proximo_paso && g.proyecto.proximo_paso.trim() && !['finalizado','cancelado','rechazado'].includes(g.proyecto.estado));
       const orden = [...grupos.entries()].sort((x, y) => {
         const fx = conPaso(x[1]) ? (x[1].proyecto.proximo_paso_fecha || '9999') : '99999';
@@ -7146,7 +7164,8 @@
     (agendaDatos.pasos || []).forEach(x => {
       if(x.reenviar){
         if(x.fecha <= hoy){ lista.push({ tipo: 'reenviar', fecha: x.fecha, lead: x.lead }); leadsYa.add(String(x.lead.id)); }
-      } else if(x.fecha && x.fecha < hoy){
+      } else if(x.fecha && x.fecha < hoy && !x.proyecto){
+        // v2.70: los pasos atrasados de obras salen en «Pendientes de las obras» (en rojo y con su ✓), no aquí otra vez
         lista.push({ tipo: 'atrasado', fecha: x.fecha, paso: x });
       }
     });
@@ -7172,10 +7191,9 @@
   }
 
   const ACCION_TARJETA = {
+    hoy: ()=> irAVista('urgente'),
     leads: ()=> irAVista('leads'),
-    urgente: ()=> irAVista('urgente'),
     agenda: ()=> irAVista('agenda'),
-    pendientes: ()=> document.getElementById('navMorePendientes').click(),
     proyectos: ()=> irAVista('proyectos'),
     clientes: ()=> irAVista('clientes'),
     finanzas: ()=> irAVista('facturacion'),
@@ -7249,14 +7267,13 @@
       const obrasU = urgentes.filter(u => u.tipo === 'obra').length;
       const cuenta = t => urgentes.filter(u => u.tipo === t).length;
       const simsU = cuenta('simulacion'), visitasU = cuenta('visita'), trasU = cuenta('tras_visita'), seguirU = cuenta('seguir_sim');
-      pintarTarjetaInicio('urgente', { numero: urgentes.length, color: 'rojo',
-        texto: atrasados ? plural(atrasados, 'paso atrasado', 'pasos atrasados')
+      const textoUrgente = atrasados ? plural(atrasados, 'paso atrasado', 'pasos atrasados')
           : simsU ? plural(simsU, 'simulación por hacer', 'simulaciones por hacer')
           : visitasU ? plural(visitasU, 'visita por agendar', 'visitas por agendar')
           : trasU ? plural(trasU, 'presupuesto tras visita', 'presupuestos tras visita')
           : reenvios ? plural(reenvios, 'presupuesto por reenviar', 'presupuestos por reenviar')
           : seguirU ? plural(seguirU, 'simulación por seguir', 'simulaciones por seguir')
-          : obrasU ? plural(obrasU, 'obra por atender', 'obras por atender') : 'Nada urgente' });
+          : obrasU ? plural(obrasU, 'obra por atender', 'obras por atender') : '';
 
       // Agenda: citas y obras de hoy
       const evHoy = eventosDelDia(hoy, 'todo').filter(e => e.clase !== 'paso' && !(e.clase === 'cita' && e.cita.estado === 'cancelada'));
@@ -7266,19 +7283,19 @@
       pintarTarjetaInicio('agenda', { numero: evHoy.length, texto: partes.length ? 'Hoy: ' + partes.join(' y ') : 'Nada para hoy' });
 
       // Pendientes de obra
-      const obrasConPendientes = new Set(pendientesAbiertos.map(pe => pe.proyecto_id != null ? 'id' + pe.proyecto_id : 'n' + (pe.proyecto || '')));
       // v2.47: los próximos pasos de las obras activas cuentan también
       const obrasConPaso = activos.filter(p => p.proximo_paso && p.proximo_paso.trim());
-      obrasConPaso.forEach(p => obrasConPendientes.add('id' + p.id));
       const sinRolN = equipoRoles.sinRol.length;
       const segN = obrasSeguimientoCliente(proyectos).length;
-      const textosPend = [
-        sinRolN ? plural(sinRolN, 'usuario sin rol', 'usuarios sin rol') : '',
-        segN ? plural(segN, 'cliente por contactar', 'clientes por contactar') : '',
-        pendientesAbiertos.length ? 'En ' + plural(obrasConPendientes.size, 'obra', 'obras') : ''
+      // v2.70: una sola tarjeta «Lo que toca hoy» = Urgente + citas y obras de hoy + Pendientes
+      const numPend = pendientesAbiertos.length + obrasConPaso.length + sinRolN + segN;
+      const textosHoy = [
+        textoUrgente,
+        partes.length ? 'Hoy: ' + partes.join(' y ') : '',
+        numPend ? plural(numPend, 'pendiente', 'pendientes') : ''
       ].filter(Boolean);
-      pintarTarjetaInicio('pendientes', { numero: pendientesAbiertos.length + obrasConPaso.length + sinRolN + segN,
-        texto: textosPend.length ? textosPend.join(' · ') : 'Nada pendiente' });
+      pintarTarjetaInicio('hoy', { numero: urgentes.length + evHoy.length + numPend, color: urgentes.length ? 'rojo' : '',
+        texto: textosHoy.length ? textosHoy.join(' · ') : 'Todo al día' });
 
       // Proyectos
       const enCurso = activos.filter(p => p.estado === 'en_proceso').length;
@@ -7360,8 +7377,37 @@
     }
   }
 
+  // ---------- «Lo que toca hoy» (v2.70): Urgente + lo de hoy de la Agenda + Pendientes ----------
+  function actualizarTodoAlDia(){
+    const vacio = ['hoyUrgenteWrap', 'hoyAgendaWrap', 'hoyPendWrap'].every(id => document.getElementById(id).hidden);
+    document.getElementById('hoyTodoAlDia').hidden = !vacio;
+  }
+  async function pintarAgendaDeHoy(){
+    const wrap = document.getElementById('hoyAgendaWrap');
+    const caja = document.getElementById('hoyAgendaLista');
+    try{ await cargarDatosAgenda(); } catch(err){ wrap.hidden = true; actualizarTodoAlDia(); return; }
+    agendaEventosPintados = [];
+    const hoy = hoyISO();
+    // Los próximos pasos ya salen en Pendientes y los atrasados en Urgente: aquí solo citas y obras de hoy.
+    const ev = eventosDelDia(hoy, 'todo').filter(e => e.clase !== 'paso' && !(e.clase === 'cita' && e.cita.estado === 'cancelada'));
+    if(!ev.length){ caja.innerHTML = ''; wrap.hidden = true; actualizarTodoAlDia(); return; }
+    caja.innerHTML = `<div class="agenda-hoy-titulo"><span>${escapeHtml(textoDiaAgenda(hoy, true))}</span><button type="button" id="btnHoyVerAgenda">Ver agenda ›</button></div>` + ev.map(htmlEvento).join('');
+    wrap.hidden = false;
+    actualizarTodoAlDia();
+    conectarEventos(caja);
+    document.getElementById('btnHoyVerAgenda').addEventListener('click', ()=> irAVista('agenda'));
+  }
+  function cargarLoQueTocaHoy(){
+    document.getElementById('hoyTodoAlDia').hidden = true;
+    cargarUrgente();
+    pintarAgendaDeHoy();
+    cargarPendientesGeneral();
+  }
+
   async function cargarUrgente(){
     const cont = document.getElementById('urgenteLista');
+    const wrapUrg = document.getElementById('hoyUrgenteWrap');
+    wrapUrg.hidden = false;
     cont.innerHTML = '<div class="loading">Cargando…</div>';
     try{
       const [proyectos, leadsTodos] = await Promise.all([
@@ -7380,7 +7426,9 @@
       };
       const puedeResponder = puedeCambiarEstadoObra() || puedeVerLeadsInicio();
       if(!lista.length){
-        cont.innerHTML = '<div class="empty"><h3>Nada urgente</h3><p>Todo al día. Lo que se atrase o espere algo de ti saldrá aquí.</p></div>';
+        cont.innerHTML = '';
+        wrapUrg.hidden = true;
+        actualizarTodoAlDia();
         return;
       }
       const titulos = { atrasado: 'Pasos atrasados', simulacion: 'Simulaciones por hacer', visita: 'Visitas por agendar',
@@ -9204,7 +9252,7 @@
   });
   document.getElementById('navMorePendientes').addEventListener('click', ()=>{
     cerrarNavMore();
-    irAVista('pendientes');
+    irAVista('urgente');
   });
 
   async function abrirDineroSheet(){
