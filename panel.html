@@ -1295,6 +1295,22 @@
     font-size:0.85rem; opacity:0; transition:all .25s; pointer-events:none; z-index:400;
   }
   .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  /* v2.71: «Hecho · Deshacer» en vez de «¿Seguro?» */
+  .toast-deshacer{
+    position:fixed; bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px); left:50%;
+    transform:translateX(-50%) translateY(20px); width:min(360px, calc(100% - 32px)); box-sizing:border-box;
+    display:flex; align-items:center; gap:12px; background:var(--walnut); color:var(--stone-light);
+    padding:8px 8px 8px 16px; border-radius:10px; font-size:0.88rem; box-shadow:0 6px 20px rgba(0,0,0,0.25);
+    opacity:0; transition:all .25s; pointer-events:none; z-index:410; overflow:hidden;
+  }
+  .toast-deshacer.show{ opacity:1; transform:translateX(-50%) translateY(0); pointer-events:auto; }
+  .toast-deshacer-texto{ flex:1; min-width:0; line-height:1.3; }
+  #btnDeshacer{ flex-shrink:0; background:none; border:none; color:#E2B85A; font-weight:700; font-size:0.9rem; padding:10px 12px; border-radius:6px; cursor:pointer; font-family:inherit; }
+  #btnDeshacer:active{ background:rgba(255,255,255,0.12); }
+  .toast-deshacer::after{ content:''; position:absolute; left:0; bottom:0; height:3px; width:100%; background:#C0932E; transform-origin:left; transform:scaleX(0); }
+  .toast-deshacer.show.corriendo::after{ animation:deshacerBarra 5s linear forwards; }
+  @keyframes deshacerBarra{ from{ transform:scaleX(1); } to{ transform:scaleX(0); } }
+  .toast-deshacer.show ~ .toast{ bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 80px); }
 
   /* Cámara dentro del panel (v2.17): no abre la app de la cámara, así Android no cierra el panel */
   .camara-obra{ position:fixed; inset:0; z-index:300; background:#000; display:none; flex-direction:column; }
@@ -2573,6 +2589,7 @@
   </svg>
 </button>
 
+<div class="toast-deshacer" id="toastDeshacer" role="status" aria-live="polite"><span class="toast-deshacer-texto"></span><button type="button" id="btnDeshacer">Deshacer</button></div>
 <div class="toast" id="toast"></div>
 
 <!-- ===================== NAV INFERIOR ===================== -->
@@ -2643,7 +2660,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.70 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.71 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -3604,11 +3621,20 @@
   async function cambiarEstadoCita(estado){
     if(!citaEditando || !citaEditando.id) return;
     const cita = citaEditando;
+    const anterior = cita.estado || 'pendiente';
     try{
       await db.actualizar('citas', { id: cita.id }, { estado });
-      toast(estado === 'hecha' ? '✓ Cita hecha.' : estado === 'cancelada' ? 'Cita cancelada.' : 'Cita pendiente.');
+      cita.estado = estado;
       cerrarCita();
       await refrescarTrasCita();
+      // v2.71: sin «¿Seguro?»; se puede deshacer
+      ofrecerDeshacer(estado === 'hecha' ? '✓ Cita hecha' : estado === 'cancelada' ? 'Cita cancelada' : 'Cita pendiente otra vez', async ()=>{
+        await db.actualizar('citas', { id: cita.id }, { estado: anterior });
+        cita.estado = anterior;
+        toast('Deshecho.');
+        await refrescarTrasCita();
+        refrescarTrasDeshacer();
+      });
       // v2.67: tras una visita o medición, ofrecer el presupuesto con sus datos
       if(estado === 'hecha' && ['visita', 'medicion'].includes(cita.tipo) && tienePermiso('editar_presupuesto')
          && confirm(`¿Hacemos ya el presupuesto${cita.cliente_nombre ? ' de ' + cita.cliente_nombre : ''}?`)){
@@ -3620,7 +3646,7 @@
     } catch(err){ toast(err && err.codigo ? err.message : 'No se pudo cambiar la cita.'); }
   }
   document.getElementById('citaHecha').addEventListener('click', ()=> cambiarEstadoCita(citaEditando && citaEditando.estado === 'hecha' ? 'pendiente' : 'hecha'));
-  document.getElementById('citaCancelar').addEventListener('click', ()=>{ if(confirm('¿Cancelar esta cita? Seguirá en la agenda, tachada.')) cambiarEstadoCita('cancelada'); });
+  document.getElementById('citaCancelar').addEventListener('click', ()=> cambiarEstadoCita('cancelada'));
 
   // ===================== AVISOS EN EL MÓVIL (v2.27) =====================
   // Cada persona que gestiona leads puede activar en su móvil una notificación por cada lead nuevo.
@@ -4211,6 +4237,69 @@
     setTimeout(()=> toastEl.classList.remove('show'), 1800);
   }
 
+  // ---------- v2.71: «Hecho · Deshacer» en vez de «¿Seguro?» ----------
+  // ofrecerDeshacer(texto, deshacer, { alTerminar }): enseña la barrita 5 s.
+  //  · deshacer: vuelve todo atrás (cambios que ya se guardaron).
+  //  · alTerminar: lo que se hace cuando pasan los 5 s sin tocar «Deshacer» (borrados que esperan).
+  // Si sale otra barrita o la app se va al fondo, la anterior se da por buena.
+  const toastDeshacerEl = document.getElementById('toastDeshacer');
+  let deshacerActual = null;
+  function ofrecerDeshacer(texto, deshacer, opts){
+    opts = opts || {};
+    terminarDeshacer();
+    toastEl.classList.remove('show');
+    const d = { deshacer, alTerminar: opts.alTerminar || null };
+    d.timer = setTimeout(()=> terminarDeshacer(d), 5000);
+    deshacerActual = d;
+    toastDeshacerEl.querySelector('.toast-deshacer-texto').textContent = texto;
+    toastDeshacerEl.classList.remove('corriendo');
+    void toastDeshacerEl.offsetWidth; // reinicia la barra de tiempo
+    toastDeshacerEl.classList.add('show', 'corriendo');
+  }
+  function terminarDeshacer(d){
+    d = d || deshacerActual;
+    if(!d || d !== deshacerActual) return;
+    clearTimeout(d.timer);
+    deshacerActual = null;
+    toastDeshacerEl.classList.remove('show', 'corriendo');
+    if(d.alTerminar){ try{ d.alTerminar(); } catch(err){} }
+  }
+  document.getElementById('btnDeshacer').addEventListener('click', async ()=>{
+    const d = deshacerActual;
+    if(!d) return;
+    clearTimeout(d.timer);
+    deshacerActual = null;
+    toastDeshacerEl.classList.remove('show', 'corriendo');
+    try{ await d.deshacer(); }
+    catch(err){ toast('No se pudo deshacer. Revisa tu conexión.'); }
+  });
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'hidden') terminarDeshacer(); });
+  window.addEventListener('pagehide', ()=> terminarDeshacer());
+  // Repinta lo que se esté viendo después de deshacer
+  function refrescarTrasDeshacer(proyecto){
+    const activa = (document.querySelector('.view.active') || {}).id || '';
+    if(activa === 'view-proyectos' && typeof renderProyectosLista === 'function'){ renderProyectosFiltroMenu(); renderProyectosLista(); }
+    else if(activa === 'view-urgente' && typeof cargarLoQueTocaHoy === 'function') cargarLoQueTocaHoy();
+    else if(activa === 'view-proyecto-detalle' && typeof recargarFichaObra === 'function' && (proyecto || proyectoDetalleActivo)) recargarFichaObra(proyecto || proyectoDetalleActivo);
+    else if(activa === 'view-inicio' && typeof cargarInicioFeed === 'function') cargarInicioFeed();
+    else if(activa === 'view-agenda' && typeof cargarAgenda === 'function') cargarAgenda();
+    if(typeof leadsCargados !== 'undefined' && leadsCargados && typeof cargarLeads === 'function') cargarLeads();
+  }
+  // Deshacer un cambio de estado de una obra: la obra (y sus leads) vuelven como estaban.
+  async function deshacerCambioObra(proyecto, antes, leadsAntes){
+    const cambios = { estado: antes.estado, finalizado_en: antes.finalizado_en || null };
+    const filas = await db.actualizar('proyectos', { id: proyecto.id }, cambios);
+    if(!filas || !filas.length) throw new Error('SIN_PERMISO');
+    Object.assign(proyecto, cambios);
+    if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[proyecto.nombre];
+    if(arranqueSheet.classList.contains('active') && arranqueProyecto && String(arranqueProyecto.id) === String(proyecto.id)) document.getElementById('btnCerrarArranque').click();
+    const lista = await Promise.resolve(leadsAntes).catch(()=> []) || [];
+    for(const l of lista){ try{ await db.actualizar('leads', { id: l.id }, { estado: l.estado }); } catch(err){} }
+    registrarHistorial(proyecto, 'cambio_estado', `Cambio deshecho: vuelve a "${ESTADO_PROYECTO_LABEL[antes.estado] || antes.estado}"`, { proyecto_id: proyecto.id });
+    toast('Deshecho: vuelve a «' + (ESTADO_PROYECTO_LABEL[antes.estado] || antes.estado) + '».');
+    refrescarTrasDeshacer(proyecto);
+  }
+
   function claseEstado(estado){
     return {
       'Nuevo':'nuevo', 'Contactado':'contactado', 'Visita agendada':'visita',
@@ -4456,7 +4545,8 @@
     refreshBtn.classList.remove('spinning');
   }
 
-  async function cambiarEstado(id, nuevoEstado){
+  async function cambiarEstado(id, nuevoEstado, opts){
+    opts = opts || {};
     const lead = leads.find(l => l.id === id);
     const anterior = lead.estado;
     lead.estado = nuevoEstado;
@@ -4473,7 +4563,8 @@
         body: JSON.stringify({ estado: nuevoEstado })
       });
       if(!res.ok) throw new Error();
-      toast('Estado actualizado a "' + nuevoEstado + '"');
+      if(opts.deshecho) toast('Deshecho: el lead vuelve a «' + nuevoEstado + '».');
+      else ofrecerDeshacer('Lead pasado a «' + nuevoEstado + '»', ()=> cambiarEstado(id, anterior, { deshecho: true }));
     } catch(err){
       lead.estado = anterior;
       render();
@@ -4701,9 +4792,7 @@
             const nuevoEstado = item.dataset.estado;
             const lead = leads.find(l => l.id === id);
             if(!lead || lead.estado === nuevoEstado) return;
-            const confirmado = confirm(`¿Cambiar el estado de "${lead.nombre || 'este lead'}" a "${nuevoEstado}"?`);
-            if(!confirmado) return;
-            cambiarEstado(id, nuevoEstado);
+            cambiarEstado(id, nuevoEstado); // v2.71: sin «¿Seguro?»: se puede deshacer
           });
         });
       }
@@ -5367,23 +5456,25 @@
   // su lead pasa a «Ganado» o «Perdido». Así deja de salir «Reenviar presupuesto» en Urgente y en la Agenda.
   async function leadSegunEstadoObra(proyecto, estadoObra){
     const nuevo = ['en_proceso','finalizado'].includes(estadoObra) ? 'Ganado' : (estadoObra === 'rechazado' ? 'Perdido' : null);
-    if(!nuevo) return;
+    if(!nuevo) return [];
     try{
       const leads = await leadsDeProyecto(proyecto);
-      let cambiados = 0;
+      const cambiados = [];
       for(const l of leads){
         if(l.estado === nuevo || l.estado === 'Ganado' || l.estado === 'Perdido') continue;
         await db.actualizar('leads', { id: l.id }, { estado: nuevo });
-        cambiados++;
+        cambiados.push({ id: l.id, estado: l.estado });
       }
-      if(cambiados && typeof leadsCargados !== 'undefined' && leadsCargados && typeof cargarLeads === 'function') cargarLeads();
-    } catch(err){ /* sin permiso sobre leads o sin conexión: la obra ya quedó guardada */ }
+      if(cambiados.length && typeof leadsCargados !== 'undefined' && leadsCargados && typeof cargarLeads === 'function') cargarLeads();
+      return cambiados;
+    } catch(err){ return []; /* sin permiso sobre leads o sin conexión: la obra ya quedó guardada */ }
   }
 
   // v2.68: al aceptar el presupuesto real, preguntar cuándo empieza la obra y quién va (se puede saltar).
   function trasCambioEstadoObra(proyecto, estadoObra){
-    leadSegunEstadoObra(proyecto, estadoObra);
+    const promesaLeads = leadSegunEstadoObra(proyecto, estadoObra);
     if(estadoObra === 'en_proceso' && !proyecto.fecha_inicio && puedePlanificarObra()) setTimeout(()=> abrirArranqueSheet(proyecto), 350);
+    return promesaLeads; // v2.71: para poder deshacer
   }
   const arranqueSheet = document.getElementById('arranqueSheet');
   let arranqueProyecto = null;
@@ -6344,12 +6435,17 @@
     const nuevo = item.dataset.estado;
     if(nuevo === proyecto.estado){ cerrarEstadoSheet(); return; }
     const etiqueta = ESTADO_PROYECTO_LABEL[nuevo] || nuevo;
+    const antes = { estado: proyecto.estado, finalizado_en: proyecto.finalizado_en || null };
     const cambios = { estado: nuevo };
     if(nuevo === 'finalizado') cambios.finalizado_en = new Date().toISOString();
     document.querySelectorAll('#estadoSheetLista button').forEach(b => b.disabled = true);
     const ok = await guardarEnProyecto(proyecto, cambios, 'cambio_estado', `Estado cambiado a "${etiqueta}"`, null);
     document.querySelectorAll('#estadoSheetLista button').forEach(b => b.disabled = false);
-    if(ok){ cerrarEstadoSheet(); toast('Estado: ' + etiqueta); trasCambioEstadoObra(proyecto, nuevo); }
+    if(ok){
+      cerrarEstadoSheet();
+      const promesaLeads = trasCambioEstadoObra(proyecto, nuevo);
+      ofrecerDeshacer('Estado: «' + etiqueta + '»', ()=> deshacerCambioObra(proyecto, antes, promesaLeads));
+    }
   });
 
   const leadManualSheet = document.getElementById('leadManualSheet');
@@ -6594,10 +6690,29 @@
       });
       if(!res.ok) throw new Error();
       if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[nombreProyecto];
-      toast('Marcado como resuelto');
+      ofrecerDeshacer('✓ Pendiente resuelto', async ()=>{
+        const f = await db.actualizar('pendientes', { id }, { resuelto: false, resuelto_at: null });
+        if(!f || !f.length) throw new Error();
+        if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[nombreProyecto];
+        if(typeof pendientesPorProyectoCache !== 'undefined' && nombreProyecto in pendientesPorProyectoCache) pendientesPorProyectoCache[nombreProyecto]++;
+        toast('Deshecho: el pendiente vuelve.');
+        refrescarTrasDeshacer();
+      });
     } catch(err){
       toast('No se pudo actualizar.');
     }
+  }
+
+  // v2.71: el próximo paso marcado como hecho vuelve a estar pendiente
+  async function deshacerPasoHecho(p, texto, fecha){
+    const cambios = { proximo_paso: texto, proximo_paso_fecha: fecha };
+    const filas = await db.actualizar('proyectos', { id: p.id }, cambios);
+    if(!filas || !filas.length) throw new Error();
+    Object.assign(p, cambios);
+    if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[p.nombre];
+    registrarHistorial(p, 'proximo_paso', 'Deshecho: el próximo paso vuelve: ' + texto, { proyecto_id: p.id });
+    toast('Deshecho: el paso vuelve.');
+    refrescarTrasDeshacer(p);
   }
 
   // v2.53: cuentas del equipo que se registraron y aún no tienen rol (solo para quien gestiona usuarios).
@@ -6804,6 +6919,7 @@
         const p = (proyectos || []).find(x => String(x.id) === btn.dataset.paso);
         if(!p) return;
         const texto = p.proximo_paso;
+        const fechaAntes = p.proximo_paso_fecha || null;
         quitarFila(fila);
         try{
           const filas = await db.actualizar('proyectos', { id: p.id }, { proximo_paso: null, proximo_paso_fecha: null });
@@ -6811,7 +6927,7 @@
           Object.assign(p, { proximo_paso: null, proximo_paso_fecha: null });
           delete detalleProyectoCache[p.nombre];
           await registrarHistorial(p, 'paso_hecho', 'Hecho: ' + texto, { proyecto_id: p.id });
-          toast('¡Hecho! Queda apuntado en el historial.');
+          ofrecerDeshacer('✓ Paso hecho', ()=> deshacerPasoHecho(p, texto, fechaAntes));
         } catch(err){
           toast(mensajeErrorObra(err, 'No se pudo guardar. Inténtalo de nuevo.'));
           cargarPendientesGeneral();
@@ -7328,12 +7444,15 @@
   // v2.66: el cliente contestó: el lead pasa a Ganado/Perdido y, si tiene obra esperando, la obra a En proceso/Rechazado.
   async function responderPresupuestoDesdeUrgente(lead, obra, acepta){
     let algo = false;
+    const leadAntes = lead.estado;
+    const obraAntes = obra ? { estado: obra.estado, finalizado_en: obra.finalizado_en || null } : null;
+    let obraCambiada = false, promesaLeads = null;
     try{
       if(obra && puedeCambiarEstadoObra()){
         const nuevo = acepta ? 'en_proceso' : 'rechazado';
         const filas = await db.actualizar('proyectos', { id: obra.id }, { estado: nuevo });
         if(filas && filas.length){
-          obra.estado = nuevo; algo = true;
+          obra.estado = nuevo; algo = true; obraCambiada = true;
           registrarHistorial(obra, 'cambio_estado', acepta ? 'Presupuesto aceptado por el cliente: pasa a obra «En proceso»' : 'Presupuesto no aceptado por el cliente', { proyecto_id: obra.id });
           if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[obra.nombre];
         }
@@ -7342,10 +7461,21 @@
     try{
       const filas = await db.actualizar('leads', { id: lead.id }, { estado: acepta ? 'Ganado' : 'Perdido' });
       if(filas && filas.length){ lead.estado = acepta ? 'Ganado' : 'Perdido'; algo = true; }
-      if(obra && algo) trasCambioEstadoObra(obra, acepta ? 'en_proceso' : 'rechazado');
+      if(obra && algo) promesaLeads = trasCambioEstadoObra(obra, acepta ? 'en_proceso' : 'rechazado');
       if(typeof leadsCargados !== 'undefined' && leadsCargados && typeof cargarLeads === 'function') cargarLeads();
     } catch(err){ /* sin permiso sobre leads */ }
-    toast(algo ? (acepta ? '✅ Aceptado' + (obra ? ': ya es una obra «En proceso».' : '.') : 'Presupuesto marcado como no aceptado.') : 'No se pudo guardar. Revisa tu conexión.');
+    if(!algo){ toast('No se pudo guardar. Revisa tu conexión.'); return; }
+    // v2.71: sin «¿Seguro?»; se puede deshacer (obra, su lead y los leads que cambiaron con ella)
+    ofrecerDeshacer(acepta ? '✅ Aceptado' + (obra ? ': ya es una obra' : '') : 'Presupuesto no aceptado', async ()=>{
+      const leadsAntes = (await Promise.resolve(promesaLeads).catch(()=> []) || []).concat(lead.estado !== leadAntes ? [{ id: lead.id, estado: leadAntes }] : []);
+      if(obraCambiada) await deshacerCambioObra(obra, obraAntes, leadsAntes);
+      else {
+        for(const l of leadsAntes){ try{ await db.actualizar('leads', { id: l.id }, { estado: l.estado }); } catch(err){} }
+        toast('Deshecho.');
+        refrescarTrasDeshacer();
+      }
+      lead.estado = leadAntes;
+    });
   }
 
   // v2.67: botones de las simulaciones y visitas en Urgente
@@ -7365,12 +7495,18 @@
       await guardarEnvioLead(l, cambios);
       cargarUrgente();
     } else if(accion === 'perdido'){
-      if(!confirm(`¿${nombre || 'Este cliente'} no está interesado? El lead pasa a «Perdido».`)) return;
+      const anterior = l.estado;
       try{
         const filas = await db.actualizar('leads', { id: l.id }, { estado: 'Perdido' });
         if(!Array.isArray(filas) || !filas.length) throw errorDeBase('SIN_PERMISO');
         l.estado = 'Perdido';
-        toast('Lead pasado a «Perdido».');
+        ofrecerDeshacer((nombre || 'Lead') + ': no le interesa', async ()=>{
+          const f = await db.actualizar('leads', { id: l.id }, { estado: anterior });
+          if(!Array.isArray(f) || !f.length) throw new Error();
+          l.estado = anterior;
+          toast('Deshecho: vuelve a «' + anterior + '».');
+          refrescarTrasDeshacer();
+        });
         if(leadsCargados && typeof cargarLeads === 'function') cargarLeads();
       } catch(err){ toast('No se pudo guardar. Revisa tu conexión.'); }
       cargarUrgente();
@@ -7535,11 +7671,6 @@
         const u = card && lista[parseInt(card.dataset.urgente, 10)];
         if(!u || !u.lead) return;
         const acepta = btn.dataset.respuesta === 'si';
-        const quien = (u.lead.nombre && u.lead.nombre !== '(no indicado)') ? u.lead.nombre : 'El cliente';
-        const pregunta = acepta
-          ? `¿${quien} aceptó el presupuesto?` + (u.obra ? ' Su obra pasa a «En proceso».' : '')
-          : `¿${quien} no aceptó el presupuesto?` + (u.obra ? ' Su obra pasa a «Rechazado».' : '');
-        if(!confirm(pregunta)) return;
         card.querySelectorAll('[data-respuesta]').forEach(b => b.disabled = true);
         await responderPresupuestoDesdeUrgente(u.lead, u.obra, acepta);
         cargarUrgente();
@@ -8024,8 +8155,7 @@
             const nuevoEstado = item.dataset.estado;
             const nuevoLabel = ESTADO_PROYECTO_LABEL[nuevoEstado] || nuevoEstado;
             if(nuevoEstado === proyecto.estado) return;
-            const confirmado = confirm(`¿Cambiar el estado de "${proyecto.nombre}" a "${nuevoLabel}"?`);
-            if(!confirmado) return;
+            const antes = { estado: proyecto.estado, finalizado_en: proyecto.finalizado_en || null };
             try{
               const patchBody = { estado: nuevoEstado };
               if(nuevoEstado === 'finalizado') patchBody.finalizado_en = new Date().toISOString();
@@ -8038,12 +8168,12 @@
               proyecto.estado = nuevoEstado;
               if(nuevoEstado === 'finalizado') proyecto.finalizado_en = patchBody.finalizado_en;
               await registrarHistorial(proyecto, 'cambio_estado', `Estado cambiado a "${nuevoLabel}"`);
-              trasCambioEstadoObra(proyecto, nuevoEstado);
+              const promesaLeads = trasCambioEstadoObra(proyecto, nuevoEstado);
               badge.textContent = nuevoLabel + ' ▾';
               badge.className = 'proy-badge proy-badge-click ' + nuevoEstado;
               estadoMenu.querySelectorAll('.proy-estado-menu-item').forEach(b=> b.classList.toggle('active', b === item));
               if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[proyecto.nombre];
-              toast('Estado actualizado a "' + nuevoLabel + '"');
+              ofrecerDeshacer('Estado: «' + nuevoLabel + '»', ()=> deshacerCambioObra(proyecto, antes, promesaLeads));
             } catch(err){
               toast('No se pudo actualizar el estado.');
             }
@@ -8096,19 +8226,16 @@
           const proyecto = proyectosVista.find(p => String(p.id) === card.dataset.id);
           if(!proyecto) return;
           const acepta = btnResp.classList.contains('proy-respuesta-si');
-          const pregunta = acepta
-            ? `¿${proyecto.cliente || 'El cliente'} aceptó el presupuesto? Pasa a obra «En proceso».`
-            : `¿${proyecto.cliente || 'El cliente'} no aceptó el presupuesto? Pasa a «Rechazado».`;
-          if(!confirm(pregunta)) return;
           const nuevo = acepta ? 'en_proceso' : 'rechazado';
+          const antes = { estado: proyecto.estado, finalizado_en: proyecto.finalizado_en || null };
           btnResp.disabled = true;
-          let ok = false;
+          let ok = false, promesaLeads = null;
           try{
             const filas = await db.actualizar('proyectos', { id: proyecto.id }, { estado: nuevo });
             if(!filas || !filas.length) throw errorDeBase('SIN_PERMISO');
             proyecto.estado = nuevo;
             ok = true;
-            trasCambioEstadoObra(proyecto, nuevo);
+            promesaLeads = trasCambioEstadoObra(proyecto, nuevo);
             registrarHistorial(proyecto, 'cambio_estado',
               acepta ? 'Presupuesto aceptado por el cliente: pasa a obra «En proceso»' : 'Presupuesto no aceptado por el cliente', { proyecto_id: proyecto.id });
           } catch(err){
@@ -8117,7 +8244,7 @@
           }
           if(ok){
             if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[proyecto.nombre];
-            toast(acepta ? '✅ Aceptado: ya es una obra «En proceso».' : 'Presupuesto marcado como no aceptado.');
+            ofrecerDeshacer(acepta ? '✅ Aceptado: ya es una obra' : 'Presupuesto no aceptado', ()=> deshacerCambioObra(proyecto, antes, promesaLeads));
             renderProyectosFiltroMenu();
             renderProyectosLista();
           }
@@ -8597,8 +8724,9 @@
         setTimeout(()=> tarjetas.forEach(t => { t.hidden = true; }), 250);
         if(btn.dataset.tarea === 'paso'){
           const texto = proyecto.proximo_paso;
+          const fechaAntes = proyecto.proximo_paso_fecha || null;
           const ok = await guardarEnProyecto(proyecto, { proximo_paso: null, proximo_paso_fecha: null }, 'paso_hecho', 'Hecho: ' + texto, null);
-          if(ok) toast('¡Hecho! Queda apuntado en el historial.');
+          if(ok) ofrecerDeshacer('✓ Paso hecho', ()=> deshacerPasoHecho(proyecto, texto, fechaAntes));
           else tarjetas.forEach(t => { t.hidden = false; t.classList.remove('saliendo'); });
           return;
         }
@@ -9006,14 +9134,22 @@
 
     contenedor.querySelectorAll('.material-borrar').forEach(btn => btn.addEventListener('click', async () => {
       const m = (datos.materiales || []).find(x => String(x.id) === btn.dataset.id);
-      if(!m || !confirm('¿Quitar «' + m.material + '» de la lista?')) return;
-      try{
-        await db.borrar('materiales_obra', { id: m.id });
-        await registrarHistorial(proyecto, 'material', 'Quitado de la lista: ' + m.material, { proyecto_id: proyecto.id });
-        await recargarFichaObra(proyecto);
-      } catch(err){
-        toast(mensajeErrorObra(err, 'No se pudo quitar.'));
-      }
+      if(!m) return;
+      // v2.71: sin «¿Seguro?»: la línea se va ya y se borra de verdad a los 5 s, si no se toca «Deshacer»
+      const linea = btn.closest('.material-linea');
+      if(linea) linea.hidden = true;
+      ofrecerDeshacer('Quitado: ' + m.material, ()=>{
+        if(linea) linea.hidden = false;
+      }, { alTerminar: async ()=>{
+        try{
+          await db.borrar('materiales_obra', { id: m.id });
+          await registrarHistorial(proyecto, 'material', 'Quitado de la lista: ' + m.material, { proyecto_id: proyecto.id });
+          if(proyectoDetalleActivo && String(proyectoDetalleActivo.id) === String(proyecto.id)) await recargarFichaObra(proyecto);
+        } catch(err){
+          if(linea) linea.hidden = false;
+          toast(mensajeErrorObra(err, 'No se pudo quitar.'));
+        }
+      } });
     }));
   }
 
