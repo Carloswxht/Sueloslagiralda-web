@@ -2660,7 +2660,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.71 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.72 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -6069,6 +6069,21 @@
     guardarEnvioLead(lead, cambios);
   }
 
+  // v2.72: primer mensaje desde «Lo que toca hoy»: un saludo para hablar (el presupuesto rápido del lead se manda desde su tarjeta).
+  function enviarMensajeLeadNuevo(lead){
+    const numero = normalizarTelefonoWhatsapp(lead.telefono);
+    if(!numero){ toast('Este lead no tiene un WhatsApp válido guardado.'); return; }
+    const responsable = (ajustesConfig && ajustesConfig.responsable) || '';
+    const nombreNegocio = (ajustesConfig && ajustesConfig.negocio_nombre) || 'Suelos La Giralda';
+    const nombre = (lead.nombre && lead.nombre !== '(no indicado)') ? lead.nombre : '';
+    const pide = lead.formulario === 'Visita técnica' ? 'tu solicitud de visita técnica' : lead.formulario === 'Presupuesto' ? 'pedirnos presupuesto' + (lead.material ? ' de ' + String(lead.material).toLowerCase() : '') : 'tu mensaje';
+    const mensaje = `¡Hola${nombre ? ' ' + nombre : ''}! ${responsable ? `Soy ${responsable} de ${nombreNegocio}.` : `Te escribo de ${nombreNegocio}.`} Gracias por ${pide}. ¿Cuándo te viene bien que hablemos? ¡Un saludo!`;
+    window.open(`https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`, '_blank');
+    const cambios = { mensaje_enviado_at: new Date().toISOString() };
+    if(lead.estado === 'Nuevo' || lead.estado === 'Revisar') cambios.estado = 'Contactado';
+    guardarEnvioLead(lead, cambios);
+  }
+
   async function guardarEnvioLead(lead, cambios){
     try{
       const filas = await db.actualizar('leads', { id: lead.id }, cambios);
@@ -7262,6 +7277,9 @@
         const preguntado = l.mensaje_enviado_at && l.mensaje_enviado_at > l.enlace_enviado_at;
         const desde = preguntado ? l.mensaje_enviado_at : l.enlace_enviado_at;
         if(diasDesde(desde) >= 2) res.push({ tipo: 'seguir_sim', fecha: String(desde).slice(0, 10), lead: l, preguntado });
+      } else if(abierto && l.formulario !== 'Presupuestador'){
+        // v2.72: lead nuevo, arriba del todo nada más llegar (Carlos, 5 dic: «contéstale ya»)
+        res.push({ tipo: 'nuevo', fecha: String(l.created_at || ''), lead: l });
       }
     });
     return res;
@@ -7290,7 +7308,7 @@
     (proyectos || []).filter(p => p.estado === 'urgente' || p.estado === 'enviar_pdf')
       .forEach(p => lista.push({ tipo: 'obra', fecha: '', proyecto: p }));
     lista.push(...urgentesDeLeads(proyectos, leadsTodos));
-    const orden = { atrasado: 0, simulacion: 1, visita: 2, tras_visita: 3, reenviar: 4, seguir_sim: 5, obra: 6 };
+    const orden = { nuevo: -1, atrasado: 0, simulacion: 1, visita: 2, tras_visita: 3, reenviar: 4, seguir_sim: 5, obra: 6 };
     return lista.sort((a, b) => orden[a.tipo] - orden[b.tipo] || String(a.fecha).localeCompare(String(b.fecha)));
   }
 
@@ -7383,7 +7401,9 @@
       const obrasU = urgentes.filter(u => u.tipo === 'obra').length;
       const cuenta = t => urgentes.filter(u => u.tipo === t).length;
       const simsU = cuenta('simulacion'), visitasU = cuenta('visita'), trasU = cuenta('tras_visita'), seguirU = cuenta('seguir_sim');
-      const textoUrgente = atrasados ? plural(atrasados, 'paso atrasado', 'pasos atrasados')
+      const nuevosU = cuenta('nuevo');
+      const textoUrgente = nuevosU ? plural(nuevosU, 'lead nuevo', 'leads nuevos')
+          : atrasados ? plural(atrasados, 'paso atrasado', 'pasos atrasados')
           : simsU ? plural(simsU, 'simulación por hacer', 'simulaciones por hacer')
           : visitasU ? plural(visitasU, 'visita por agendar', 'visitas por agendar')
           : trasU ? plural(trasU, 'presupuesto tras visita', 'presupuestos tras visita')
@@ -7482,7 +7502,12 @@
   async function accionLeadDesdeUrgente(u, accion){
     const l = u.lead;
     const nombre = l.nombre && l.nombre !== '(no indicado)' ? l.nombre : '';
-    if(accion === 'llamar'){
+    if(accion === 'mensaje'){
+      enviarMensajeLeadNuevo(l);
+      setTimeout(cargarUrgente, 600);
+    } else if(accion === 'ver'){
+      verLeadEnLista(l.id);
+    } else if(accion === 'llamar'){
       window.location.href = 'tel:+' + normalizarTelefonoWhatsapp(l.telefono || '');
     } else if(accion === 'agendar'){
       abrirCita(null, { tipo: 'visita', cliente_nombre: nombre, telefono: l.telefono || '', direccion: l.zona || '', lead_id: l.id });
@@ -7567,13 +7592,20 @@
         actualizarTodoAlDia();
         return;
       }
-      const titulos = { atrasado: 'Pasos atrasados', simulacion: 'Simulaciones por hacer', visita: 'Visitas por agendar',
+      const titulos = { nuevo: '🆕 Leads nuevos · contéstales ya', atrasado: 'Pasos atrasados', simulacion: 'Simulaciones por hacer', visita: 'Visitas por agendar',
         tras_visita: 'Presupuestos que faltan tras la visita', reenviar: 'Presupuestos por reenviar',
         seguir_sim: 'Simulaciones enviadas: ¿qué le pareció?', obra: 'Obras que esperan algo' };
       const puedeLeadsU = puedeVerLeadsInicio();
       const botonesLead = u => {
         const b = [];
-        if(u.tipo === 'visita'){
+        if(u.tipo === 'nuevo'){
+          const f = u.lead.formulario;
+          const tieneTel = !!normalizarTelefonoWhatsapp(u.lead.telefono || '');
+          if(f === 'Visita técnica' && puedeAgendar()) b.push('<button type="button" class="proy-respuesta-accion" data-accion="agendar">📅 Agendar visita</button>');
+          if(f === 'Simulador') b.push('<button type="button" class="proy-respuesta-accion" data-accion="ver">📷 Hacer simulación</button>');
+          else if(tieneTel && (tienePermiso('enviar_mensajes') || tienePermiso('gestionar_leads'))) b.push('<button type="button" class="proy-respuesta-accion" data-accion="mensaje">💬 WhatsApp</button>');
+          if(tieneTel) b.push('<button type="button" class="proy-respuesta-accion" data-accion="llamar">📞 Llamar</button>');
+        } else if(u.tipo === 'visita'){
           if(puedeAgendar()) b.push('<button type="button" class="proy-respuesta-accion" data-accion="agendar">📅 Agendar visita</button>');
           if(normalizarTelefonoWhatsapp(u.lead.telefono || '')) b.push('<button type="button" class="proy-respuesta-accion" data-accion="llamar">📞 Llamar</button>');
         } else if(u.tipo === 'tras_visita'){
@@ -7592,7 +7624,19 @@
       lista.forEach((u, i) => {
         if(u.tipo !== ultimo){ html += `<div class="inicio-feed-titulo">${titulos[u.tipo]}</div>`; ultimo = u.tipo; }
         let nombre = '', detalle = '', etiqueta = '', estilo = '';
-        if(u.tipo === 'atrasado'){
+        if(u.tipo === 'nuevo'){
+          const l = u.lead;
+          nombre = '🆕 ' + nombreDeLead(l);
+          const que = l.formulario === 'Simulador' ? (l.foto_resultado_url ? 'Simulación hecha · falta enviársela' : 'Pidió una simulación')
+            : l.formulario === 'Visita técnica' ? 'Pidió visita técnica' + (l.zona ? ' · ' + l.zona : '')
+            : l.formulario === 'Presupuesto' ? 'Pidió presupuesto' + (l.material ? ' · ' + l.material : '') + (l.metros_cuadrados ? ' · ' + l.metros_cuadrados + ' m²' : '')
+            : (l.formulario || 'Lead');
+          const min = l.created_at ? Math.floor((Date.now() - new Date(l.created_at).getTime()) / 60000) : 0;
+          const cuando = min < 60 ? (min <= 1 ? 'ahora mismo' : 'hace ' + min + ' min') : min < 1440 ? 'hace ' + Math.floor(min / 60) + ' h' : textoHaceDias(diasDesde(l.created_at));
+          detalle = que + ' · ' + cuando;
+          etiqueta = l.estado === 'Revisar' ? 'Sin contestar' : 'Nuevo';
+          estilo = l.estado === 'Revisar' ? 'background:#F5DBD8; color:var(--red);' : 'background:#FBF1DC; color:var(--ocre-dark,#8a6a1f);';
+        } else if(u.tipo === 'atrasado'){
           nombre = u.paso.texto;
           detalle = (u.paso.quien || '') + (u.paso.cliente && !u.paso.proyecto ? ' · cliente' : '');
           etiqueta = 'Desde ' + fechaDeISO(u.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
