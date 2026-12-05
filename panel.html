@@ -1051,6 +1051,12 @@
   #proyectoDetalleContenido .dinero-panel-row{ margin-left:12px !important; margin-right:12px !important; }
   .presu-header h2{ font-family:'Fraunces',serif; font-size:1.28rem; margin:0 0 6px; }
   .presu-header p{ font-size:0.85rem; color:var(--walnut-soft); line-height:1.5; margin:0 0 20px; }
+  /* v2.74: borrador del Presupuestador */
+  .presu-borrador{ display:flex; align-items:center; gap:10px; background:#FBEFD3; border:1px solid #E8D3A0; border-radius:2px; padding:10px 12px; margin:-8px 0 16px; font-size:0.84rem; color:#6B5216; line-height:1.4; }
+  .presu-borrador.solo-limpiar{ background:transparent; border:none; padding:0; justify-content:flex-end; margin:-12px 0 12px; }
+  .presu-borrador-texto{ flex:1; min-width:0; }
+  .presu-borrador button{ flex:none; background:#fff; border:1px solid #D9C48F; color:var(--walnut); border-radius:2px; padding:7px 10px; font:inherit; font-size:0.8rem; font-weight:600; cursor:pointer; }
+  .presu-borrador.solo-limpiar button{ background:transparent; border-color:var(--line, #E5DED3); color:var(--walnut-soft); }
 
   .presu-form{
     background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px;
@@ -1638,6 +1644,10 @@
     <div class="presu-header">
       <h2>Presupuestador</h2>
       <p>Calcula el costo real de un proyecto.</p>
+    </div>
+    <div id="presuBorrador" class="presu-borrador oculto">
+      <span class="presu-borrador-texto" id="presuBorradorTexto"></span>
+      <button type="button" id="btnPresuDeCero">🧹 Empezar de cero</button>
     </div>
 
     <div class="presu-form">
@@ -2664,7 +2674,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.73 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.74 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -3228,7 +3238,7 @@
     // Al salir se borra del móvil lo guardado para usar sin cobertura (datos del negocio).
     if(enCola && !confirm(`Hay ${enCola} ${enCola === 1 ? 'cambio hecho' : 'cambios hechos'} sin cobertura que aún no se han enviado. Si sales ahora, se perderán. ¿Salir igualmente?`)) return;
     await almacenLocal.borrarTodo();
-    try{ localStorage.removeItem('panelUltimaVista'); } catch(err){}
+    try{ localStorage.removeItem('panelUltimaVista'); localStorage.removeItem('presuBorrador'); } catch(err){}
     borrarSesion();
     location.reload();
   }
@@ -4105,6 +4115,8 @@
     if(nombre === 'presupuestador' && typeof proyectoEditandoId !== 'undefined'){
       proyectoEditandoId = null;
       leadPresupuestoId = null;
+      // v2.74: si dejaste un presupuesto a medias, vuelve tal como estaba (salvo al abrirlo desde un lead o una obra).
+      if(!opts.sinBorrador && typeof recuperarBorradorPresu === 'function') recuperarBorradorPresu();
       if(typeof actualizarBotonCrearProyecto === 'function') actualizarBotonCrearProyecto();
     }
     // Registrar la navegación en el historial real del navegador, para que el botón
@@ -5618,10 +5630,12 @@
       datosForm = typeof proyecto.presupuesto_datos === 'string' ? JSON.parse(proyecto.presupuesto_datos) : proyecto.presupuesto_datos;
     } catch(err){ datosForm = null; }
     if(!datosForm){ toast('No se pudieron leer los datos del presupuesto.'); return; }
-    irAVista('presupuestador');
+    const anterior = leerBorradorPresu();
+    irAVista('presupuestador', { sinBorrador: true });
     proyectoEditandoId = proyecto.id;
     restaurarDatosFormulario(datosForm);
     actualizarBotonCrearProyecto();
+    sustituirBorradorPresu(anterior);
     toast('Cambia lo que haga falta, toca «Presupuestar» y luego «💾 Guardar cambios».');
   }
 
@@ -5804,6 +5818,7 @@
       proyectoEditandoId = null;
       leadPresupuestoId = null;
       actualizarBotonCrearProyecto();
+      borrarBorradorPresu(); // ya está guardado: no hay nada a medias
     } catch(err){
       toast(err && err.codigo ? err.message : 'No se pudo guardar el proyecto. Revisa tu conexión e inténtalo de nuevo.');
     } finally {
@@ -5827,6 +5842,135 @@
       consumibles: pConsumibles.value, transporte: pTransporte.value, residuos: pResiduos.value, margen: pMargen.value, iva: pIva.checked
     };
   }
+
+  // v2.74: Presupuestador que recuerda. Mientras escribes se guarda un borrador en este móvil
+  // (datos del formulario, y si venía de un lead o modificaba una obra). Al volver al Presupuestador,
+  // aunque se haya recargado o Android cerrara la app, aparece tal como lo dejaste. Se borra al guardar
+  // el presupuesto, con «Empezar de cero» y al cerrar sesión. Caduca a los 7 días.
+  const CLAVE_BORRADOR_PRESU = 'presuBorrador';
+  const DIAS_BORRADOR_PRESU = 7;
+  let timerBorradorPresu = null;
+  function borradorTieneContenido(datos){
+    if(!datos) return false;
+    return ['cliente','direccion','telefonoCliente','tipoSuelo','m2'].some(k => String(datos[k] || '').trim() !== '');
+  }
+  function leerBorradorPresu(){
+    try{
+      const b = JSON.parse(localStorage.getItem(CLAVE_BORRADOR_PRESU) || 'null');
+      if(!b || !b.datos || !borradorTieneContenido(b.datos)) return null;
+      if(Date.now() - (b.t || 0) > DIAS_BORRADOR_PRESU * 24 * 60 * 60 * 1000){ borrarBorradorPresu(); return null; }
+      return b;
+    } catch(err){ return null; }
+  }
+  function borrarBorradorPresu(){
+    clearTimeout(timerBorradorPresu); timerBorradorPresu = null;
+    try{ localStorage.removeItem(CLAVE_BORRADOR_PRESU); } catch(err){}
+  }
+  function guardarBorradorPresu(){
+    clearTimeout(timerBorradorPresu); timerBorradorPresu = null;
+    const datos = capturarDatosFormulario();
+    if(!borradorTieneContenido(datos)){ borrarBorradorPresu(); pintarAvisoBorradorPresu(null); return; }
+    const b = { datos, proyectoId: proyectoEditandoId || null, leadId: leadPresupuestoId || null, t: Date.now() };
+    try{ localStorage.setItem(CLAVE_BORRADOR_PRESU, JSON.stringify(b)); } catch(err){}
+    pintarAvisoBorradorPresu(null);
+  }
+  function guardarBorradorPresuEnUnRato(){
+    clearTimeout(timerBorradorPresu);
+    timerBorradorPresu = setTimeout(guardarBorradorPresu, 400);
+  }
+  function haceCuantoBorrador(t){
+    const min = Math.round((Date.now() - t) / 60000);
+    if(min < 1) return 'ahora mismo';
+    if(min < 60) return 'hace ' + min + ' min';
+    const h = Math.round(min / 60);
+    if(h < 24) return 'hace ' + h + ' h';
+    const d = Math.round(h / 24);
+    return d === 1 ? 'ayer' : 'hace ' + d + ' días';
+  }
+  function nombreBorrador(b){
+    const d = b && b.datos || {};
+    return (d.cliente || '').trim() || (d.direccion || '').trim() || 'sin nombre';
+  }
+  // recuperado: el borrador que se acaba de poner (enseña «Lo tenías a medias…»); null: solo «Empezar de cero» si hay algo escrito
+  function pintarAvisoBorradorPresu(recuperado){
+    const caja = document.getElementById('presuBorrador');
+    const texto = document.getElementById('presuBorradorTexto');
+    if(recuperado){
+      caja.classList.remove('oculto', 'solo-limpiar');
+      const que = recuperado.proyectoId ? 'Estabas modificando' : 'Lo tenías a medias';
+      texto.textContent = '📝 ' + que + ': ' + nombreBorrador(recuperado) + ' · ' + haceCuantoBorrador(recuperado.t);
+      return;
+    }
+    if(!caja.classList.contains('oculto') && !caja.classList.contains('solo-limpiar')) return; // deja el aviso hasta que salga
+    const hayAlgo = borradorTieneContenido(capturarDatosFormulario()) || !!proyectoEditandoId || !!leadPresupuestoId;
+    caja.classList.toggle('oculto', !hayAlgo);
+    caja.classList.add('solo-limpiar');
+    texto.textContent = '';
+  }
+  function ponerBorradorPresu(b){
+    proyectoEditandoId = b.proyectoId || null;
+    leadPresupuestoId = b.leadId || null;
+    restaurarDatosFormulario(b.datos);
+    actualizarBotonCrearProyecto();
+  }
+  function recuperarBorradorPresu(){
+    const b = leerBorradorPresu();
+    document.getElementById('presuBorrador').classList.add('oculto');
+    if(!b){ pintarAvisoBorradorPresu(null); return; }
+    ponerBorradorPresu(b);
+    pintarAvisoBorradorPresu(b);
+  }
+  // Al abrir el Presupuestador desde un lead o una obra: si había otro a medias, se sustituye con «Deshacer».
+  function sustituirBorradorPresu(anterior){
+    guardarBorradorPresu();
+    const nuevo = leerBorradorPresu();
+    const mismo = anterior && nuevo && (anterior.proyectoId || null) === (nuevo.proyectoId || null)
+      && (anterior.leadId || null) === (nuevo.leadId || null) && nombreBorrador(anterior) === nombreBorrador(nuevo);
+    if(!anterior || mismo) return;
+    ofrecerDeshacer('Dejado a un lado el de ' + nombreBorrador(anterior), ()=>{
+      try{ localStorage.setItem(CLAVE_BORRADOR_PRESU, JSON.stringify(Object.assign({}, anterior, { t: Date.now() }))); } catch(err){}
+      ponerBorradorPresu(anterior);
+      pintarAvisoBorradorPresu(anterior);
+    });
+  }
+  function empezarPresupuestoDeCero(){
+    document.querySelectorAll('#view-presupuestador .presu-form input, #view-presupuestador .presu-form select').forEach(el=>{
+      if(el.type === 'checkbox' || el.type === 'radio') el.checked = el.defaultChecked;
+      else if(el.tagName === 'SELECT'){
+        const porDefecto = Array.from(el.options).findIndex(o => o.defaultSelected);
+        el.selectedIndex = porDefecto >= 0 ? porDefecto : 0;
+      }
+      else el.value = el.defaultValue;
+    });
+    ['bloqueSueloDetalle','bloqueDificultad','bloqueChecklist','bloqueResultado','detalleRodapie','detalleMarcos','detallePuertaInt',
+     'detallePuertaBlind','detalleAcarreo','detalleMuebles','detalleRetiradaSuelo','detalleRetiradaRodapie'].forEach(id=>{
+      document.getElementById(id).classList.add('oculto');
+    });
+    ocultarPresupuestoGuardado();
+    proyectoEditandoId = null;
+    leadPresupuestoId = null;
+    actualizarBotonCrearProyecto();
+    borrarBorradorPresu();
+    document.getElementById('presuBorrador').classList.add('oculto');
+    window.scrollTo(0, 0);
+  }
+  document.getElementById('btnPresuDeCero').addEventListener('click', ()=>{
+    const antes = leerBorradorPresu() || (borradorTieneContenido(capturarDatosFormulario())
+      ? { datos: capturarDatosFormulario(), proyectoId: proyectoEditandoId, leadId: leadPresupuestoId, t: Date.now() } : null);
+    empezarPresupuestoDeCero();
+    if(antes) ofrecerDeshacer('Presupuesto vacío', ()=>{
+      try{ localStorage.setItem(CLAVE_BORRADOR_PRESU, JSON.stringify(antes)); } catch(err){}
+      ponerBorradorPresu(antes);
+      pintarAvisoBorradorPresu(null);
+    });
+  });
+  (function(){
+    const form = document.querySelector('#view-presupuestador .presu-form');
+    form.addEventListener('input', guardarBorradorPresuEnUnRato);
+    form.addEventListener('change', guardarBorradorPresuEnUnRato);
+    document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'hidden' && timerBorradorPresu) guardarBorradorPresu(); });
+    window.addEventListener('pagehide', ()=>{ if(timerBorradorPresu) guardarBorradorPresu(); });
+  })();
 
   const MAPA_MATERIAL_LEAD = {
     // Textos actuales, usados tanto por el quiz directo de Presupuesto como por el Asesor
@@ -6140,10 +6284,12 @@
       datos.chkMuebles = lead.muebles_pesados === 'Sí';
     }
     if(lead.direccion) datos.direccion = lead.direccion;
-    irAVista('presupuestador');
+    const anterior = leerBorradorPresu();
+    irAVista('presupuestador', { sinBorrador: true });
     leadPresupuestoId = lead.id;
     restaurarDatosFormulario(datos);
     toast('Datos del lead cargados. Completa dirección y precio para generar el presupuesto.');
+    sustituirBorradorPresu(anterior);
   }
 
   function restaurarDatosFormulario(datos){
