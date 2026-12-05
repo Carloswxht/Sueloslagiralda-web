@@ -3415,31 +3415,48 @@
     return lista;
   }
   function diasParaMetros(m2, cp){ return Math.max(1, Math.ceil((parseFloat(m2) || 0) / cp.m2Dia)); }
-  // ¿Choca con otra obra? Una obra a la vez, salvo que las dos tengan equipo y no compartan a nadie.
-  function obrasQueChocan(quienes, excluirId){
-    const mios = (quienes || []).map(String);
+  // Cada persona puede estar en una obra distinta el mismo día (Carlos, 5 dic): la ocupación se mira por persona.
+  // Una obra sin nadie asignado no ocupa a nadie (no se sabe quién va).
+  function obrasActivasAgenda(excluirId){
     return (agendaDatos.obras || []).filter(o => {
       if(excluirId != null && String(o.id) === String(excluirId)) return false;
-      if(['finalizado', 'cancelado', 'rechazado', 'presupuesto'].includes(o.estado) || !o.fecha_inicio) return false;
-      const suyos = (Array.isArray(o.instaladores_ids) ? o.instaladores_ids : []).map(String);
-      return !(mios.length && suyos.length && !suyos.some(x => mios.includes(x)));
+      return o.fecha_inicio && !['finalizado', 'cancelado', 'rechazado', 'presupuesto'].includes(o.estado);
     });
   }
-  function diaOcupadoPorObra(iso, obras){
-    return obras.some(o => iso >= o.fecha_inicio && iso <= (o.fecha_fin || o.fecha_inicio));
+  function idsDe(lista){ return (Array.isArray(lista) ? lista : []).map(String); }
+  function obraEnDia(o, iso){ return iso >= o.fecha_inicio && iso <= (o.fecha_fin || o.fecha_inicio); }
+  // ¿Esta persona tiene obra ese día?
+  function personaEnObra(id, iso, obras){ return obras.some(o => obraEnDia(o, iso) && idsDe(o.instaladores_ids).includes(String(id))); }
+  // Grupos a probar: los elegidos juntos; si no hay nadie elegido, cada persona del equipo por separado.
+  // Sin equipo cargado, un solo grupo vacío: entonces cualquier obra ocupa el día.
+  function gruposParaProponer(quienes){
+    const elegidos = idsDe(quienes);
+    if(elegidos.length) return [elegidos];
+    const equipo = (equipoParaAsignarCache || []).map(u => String(u.id));
+    return equipo.length ? equipo.map(id => [id]) : [[]];
   }
+  function grupoLibreEnDia(grupo, iso, obras){
+    if(!grupo.length) return !obras.some(o => obraEnDia(o, iso));
+    return grupo.every(id => !personaEnObra(id, iso, obras));
+  }
+  function nombreDeId(id){ return ((equipoParaAsignarCache || []).find(u => String(u.id) === String(id)) || {}).nombre || ''; }
   // Primeros huecos libres para una obra de «dias» días: hasta 3, sin solaparse entre sí.
+  // Sin nadie elegido, cada opción dice quién está libre esos días.
   function proponerFechasObra(dias, quienes, excluirId){
     const cp = configPlanificacion();
-    const obras = obrasQueChocan(quienes, excluirId);
+    const obras = obrasActivasAgenda(excluirId);
+    const grupos = gruposParaProponer(quienes);
+    const conNombre = !idsDe(quienes).length && grupos[0].length > 0;
     const opciones = [];
     let desde = sumarDiasISO(hoyISO(), 1);
     for(let intentos = 0; intentos < 120 && opciones.length < 3; intentos++){
       desde = siguienteDiaDeTrabajo(desde, cp);
       const tramo = diasDeObra(desde, dias, cp);
-      const libre = tramo.length === dias && tramo.every(d => !diaOcupadoPorObra(d, obras));
-      if(libre){
-        opciones.push({ inicio: tramo[0], fin: tramo[tramo.length - 1], dias });
+      const libres = tramo.length === dias ? grupos.filter(g => tramo.every(d => grupoLibreEnDia(g, d, obras))) : [];
+      if(libres.length){
+        // si están todos libres no hace falta decir quién
+        const libresIds = conNombre && libres.length < grupos.length ? libres.map(g => g[0]) : [];
+        opciones.push({ inicio: tramo[0], fin: tramo[tramo.length - 1], dias, libres: libresIds });
         desde = sumarDiasISO(tramo[tramo.length - 1], 1);
       } else desde = sumarDiasISO(desde, 1);
     }
@@ -3448,31 +3465,44 @@
   function textoTramo(o){
     return o.inicio === o.fin ? textoDiaAgenda(o.inicio) : textoDiaAgenda(o.inicio) + ' → ' + textoDiaAgenda(o.fin);
   }
-  // Huecos para una visita: próximos días de trabajo, dentro del horario de visitas, sin pisar otras citas.
-  // Un día con obra de quien va, solo por la tarde (la última franja).
+  function textoLibres(o){
+    const nombres = (o.libres || []).map(nombreDeId).filter(Boolean);
+    if(!nombres.length) return '';
+    return nombres.length > 2 ? nombres.slice(0, 2).join(', ') + ' y ' + (nombres.length - 2) + ' más' : nombres.join(' y ');
+  }
+  // Huecos para una visita: próximos días de trabajo, dentro del horario de visitas.
+  // Libre si quien va (o, sin nadie elegido, alguien del equipo) no tiene otra cita a esa hora;
+  // si ese día está en una obra, solo por la tarde (la última franja).
   function aMinutos(h){ const [a, b] = String(h).slice(0, 5).split(':'); return parseInt(a, 10) * 60 + parseInt(b, 10); }
   function deMinutos(m){ return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
   function proponerHuecosVisita(quienes, cuantos, excluirCitaId){
     const cp = configPlanificacion();
     if(!cp.franjas.length) return [];
-    const obras = obrasQueChocan(quienes, null);
-    const mios = (quienes || []).map(String);
+    const obras = obrasActivasAgenda(null);
+    const grupos = gruposParaProponer(quienes);
     const citas = (agendaDatos.citas || []).filter(c => c.estado !== 'cancelada' && c.hora && c.fecha
-      && (excluirCitaId == null || String(c.id) !== String(excluirCitaId))
-      && (!mios.length || !(c.asignados_ids || []).length || (c.asignados_ids || []).map(String).some(x => mios.includes(x))));
+      && (excluirCitaId == null || String(c.id) !== String(excluirCitaId)));
+    const ultima = cp.franjas.length > 1 ? cp.franjas[cp.franjas.length - 1] : null;
+    // ¿Puede esta persona (o el grupo vacío) a esa hora?
+    const puede = (id, dia, m, franja, delDia) => {
+      const enObra = id == null ? obras.some(o => obraEnDia(o, dia)) : personaEnObra(id, dia, obras);
+      if(enObra && franja !== ultima) return false;
+      return !delDia.some(c => (id == null || !c.ids.length || c.ids.includes(String(id))) && m < c.f && m + cp.durVisita > c.i);
+    };
     const ahora = new Date();
     const minAhora = ahora.getHours() * 60 + ahora.getMinutes() + 60; // hoy, como pronto dentro de una hora
     const huecos = [];
     let dia = hoyISO();
     for(let n = 0; n < 21 && huecos.length < cuantos; n++, dia = sumarDiasISO(dia, 1)){
       if(!esDiaDeTrabajo(dia, cp)) continue;
-      const franjas = diaOcupadoPorObra(dia, obras) ? (cp.franjas.length > 1 ? cp.franjas.slice(-1) : []) : cp.franjas;
-      const delDia = citas.filter(c => c.fecha === dia).map(c => { const i = aMinutos(c.hora); return [i, i + (c.duracion_min || cp.durVisita)]; });
+      const delDia = citas.filter(c => c.fecha === dia).map(c => { const i = aMinutos(c.hora); return { i, f: i + (c.duracion_min || cp.durVisita), ids: idsDe(c.asignados_ids) }; });
       let puestos = 0;
-      for(const [a, b] of franjas){
+      for(const franja of cp.franjas){
+        const [a, b] = franja;
         for(let m = aMinutos(a); m + cp.durVisita <= aMinutos(b) && huecos.length < cuantos; m += cp.durVisita){
           if(dia === hoyISO() && m < minAhora) continue;
-          if(delDia.some(([i, f]) => m < f && m + cp.durVisita > i)) continue;
+          const libre = grupos.some(g => g.length ? g.every(id => puede(id, dia, m, franja, delDia)) : puede(null, dia, m, franja, delDia));
+          if(!libre) continue;
           huecos.push({ fecha: dia, hora: deMinutos(m) });
           // como mucho 2 huecos por día, para enseñar varios días
           if(++puestos >= 2) break;
@@ -3717,7 +3747,7 @@
     if(!huecos.length){ caja.hidden = true; return; }
     const f = document.getElementById('citaFecha').value, h = document.getElementById('citaHora').value;
     const cp = configPlanificacion();
-    caja.innerHTML = '💡 <strong>Huecos libres</strong> <span class="propuesta-nota">Sin pisar otras citas; los días de obra, solo por la tarde. Toca uno o pon la hora a mano.</span>'
+    caja.innerHTML = '💡 <strong>Huecos libres</strong> <span class="propuesta-nota">Sin pisar otras citas de quien va; si esa persona está en una obra ese día, solo por la tarde. Toca uno o pon la hora a mano.</span>'
       + '<div class="propuesta-chips">' + huecos.map((x, i) => `<button type="button" class="propuesta-chip${x.fecha === f && x.hora === h ? ' activo' : ''}" data-i="${i}">${escapeHtml(textoHueco(x))}</button>`).join('') + '</div>';
     caja.hidden = false;
     caja.querySelectorAll('.propuesta-chip').forEach(b => b.addEventListener('click', ()=>{
@@ -5722,17 +5752,23 @@
     const { m2, dias } = diasDeLaObra(proyecto);
     const opciones = proponerFechasObra(dias, [...arranqueQuienSel], proyecto.id);
     if(!opciones.length){ caja.hidden = true; return; }
-    const quien = arranqueQuienSel.size ? [...arranqueQuienSel].map(id => ((equipoParaAsignarCache || []).find(u => String(u.id) === String(id)) || {}).nombre || '').filter(Boolean).join(', ') || 'el equipo' : 'el equipo';
+    const quien = arranqueQuienSel.size ? [...arranqueQuienSel].map(nombreDeId).filter(Boolean).join(', ') : '';
     const inicioActual = document.getElementById('arranqueInicio').value;
-    caja.innerHTML = '💡 <strong>Primer hueco libre ' + (quien === 'el equipo' ? 'del equipo' : 'de ' + escapeHtml(quien)) + ':</strong> ' + escapeHtml(textoTramo(opciones[0]))
-      + '<span class="propuesta-nota">' + (m2 ? dias + (dias === 1 ? ' día' : ' días') + ' para ' + String(m2).replace('.', ',') + ' m² (a ' + String(cp.m2Dia).replace('.', ',') + ' m² al día)' : 'Sin m² en el presupuesto: se cuenta 1 día') + '. Toca otra opción o cambia la fecha a mano.</span>'
-      + '<div class="propuesta-chips">' + opciones.map((o, i) => `<button type="button" class="propuesta-chip${o.inicio === inicioActual ? ' activo' : ''}" data-i="${i}">${escapeHtml(textoTramo(o))}</button>`).join('') + '</div>';
+    const libres0 = textoLibres(opciones[0]);
+    caja.innerHTML = '💡 <strong>Primer hueco libre' + (quien ? ' de ' + escapeHtml(quien) : '') + ':</strong> ' + escapeHtml(textoTramo(opciones[0])) + (libres0 ? ' · libre: ' + escapeHtml(libres0) : '')
+      + '<span class="propuesta-nota">' + (m2 ? dias + (dias === 1 ? ' día' : ' días') + ' para ' + String(m2).replace('.', ',') + ' m² (a ' + String(cp.m2Dia).replace('.', ',') + ' m² al día)' : 'Sin m² en el presupuesto: se cuenta 1 día') + '. Se mira cada persona por separado: otro puede estar en otra obra esos días. Toca otra opción o cambia la fecha a mano.</span>'
+      + '<div class="propuesta-chips">' + opciones.map((o, i) => { const l = textoLibres(o); return `<button type="button" class="propuesta-chip${o.inicio === inicioActual ? ' activo' : ''}" data-i="${i}">${escapeHtml(textoTramo(o))}${l ? ' · ' + escapeHtml(l) : ''}</button>`; }).join('') + '</div>';
     caja.hidden = false;
     caja.querySelectorAll('.propuesta-chip').forEach(b => b.addEventListener('click', ()=>{
       const o = opciones[parseInt(b.dataset.i, 10)];
       document.getElementById('arranqueInicio').value = o.inicio;
       document.getElementById('arranqueFin').value = o.fin;
       arranqueFechasTocadas = true;
+      // Sin nadie elegido, al tocar una opción se pone a quien está libre esos días
+      if(!arranqueQuienSel.size && (o.libres || []).length && puedeAsignarInstalador()){
+        arranqueQuienSel.add(String(o.libres[0]));
+        pintarArranqueQuien();
+      }
       pintarPropuestaArranque();
     }));
     // Si aún no se ha tocado nada, se rellena con la primera
