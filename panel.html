@@ -243,7 +243,8 @@
   .lead-card.perdido::before{ background:#9B9284; }
   .lead-card.presupuestado::before{ background:#5B7FA6; }
   .lead-card.revisar::before{ background:#D97B3F; }
-  .lead-card.reenviar::before{ background:var(--red); }
+  .lead-card.reenviar::before, .lead-card.con-aviso::before{ background:var(--red); }
+  .lead-aviso{ display:inline-block; margin:0 0 8px; padding:4px 9px; border-radius:2px; background:#F9E3E0; color:#9C2A20; font-family:'Work Sans',sans-serif; font-size:0.78rem; font-weight:700; }
 
   .lead-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px; }
   .lead-top-izq{ display:flex; flex-direction:column; gap:5px; min-width:0; }
@@ -874,6 +875,7 @@
   .motivo-estado-texto{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; font-family:'Work Sans',sans-serif; }
   .motivo-estado-texto strong{ font-size:0.84rem; font-weight:600; color:#7A5A12; line-height:1.3; }
   .motivo-estado.rojo .motivo-estado-texto strong{ color:#9C2A20; }
+  .motivo-estado-ya{ align-self:flex-start; margin-top:3px; padding:0; border:0; background:none; font-family:'Work Sans',sans-serif; font-size:0.76rem; font-weight:600; color:#6B5B3E; text-decoration:underline; cursor:pointer; }
   .motivo-estado-texto span{ font-size:0.74rem; color:var(--walnut-soft); }
   .motivo-estado-btn{ flex-shrink:0; border:1.5px solid currentColor; background:#fff; color:#9C2A20; border-radius:16px; padding:6px 10px; font-family:'Work Sans',sans-serif; font-size:0.78rem; font-weight:600; cursor:pointer; white-space:nowrap; }
   .motivo-estado:not(.rojo) .motivo-estado-btn{ color:#7A5A12; }
@@ -944,6 +946,8 @@
   .proy-instalador-menu-item + .proy-instalador-menu-item{ border-top:1px solid var(--line); }
   .proy-instalador-menu-item.active{ background:var(--stone); font-weight:700; }
   .proy-instalador-menu-item:active{ background:var(--stone); }
+  .proy-badge.presupuesto{ background:#FBEFD3; color:#8A6A1E; }
+  .proy-badge.aceptado{ background:#E3DCF0; color:#5B3E8A; }
   .proy-badge.en_proceso{ background:#DCE8F0; color:#2F5A73; }
   .proy-badge.finalizado{ background:#DCEEDD; color:#2C6B3F; }
   .proy-badge.cancelado{ background:#F5DBD8; color:var(--red); }
@@ -2381,9 +2385,9 @@
     <label>Precio total, IVA incluido <span class="cita-opc">(opcional)</span><input type="number" id="npPrecio" min="0" step="1" inputmode="decimal" placeholder="0 €"></label>
     <label>Estado
       <select id="npEstado">
-        <option value="creado">Creado</option>
-        <option value="espera">En espera</option>
-        <option value="en_proceso">En proceso</option>
+        <option value="aceptado">Aceptada (aún no ha empezado)</option>
+        <option value="en_proceso">En obra</option>
+        <option value="presupuesto">Presupuesto (esperando respuesta)</option>
       </select>
     </label>
     <div class="cita-fila">
@@ -2660,7 +2664,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.72 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.73 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -2835,10 +2839,30 @@
     return data;
   }
 
+  // v2.73: estados sencillos. «Revisar», «Reenviar presupuesto», «Enviar PDF», «Urgente», «Creado» y «En espera»
+  // ya no son estados (son avisos que el panel calcula). Lo guardado con los nombres de antes se lee con los nuevos.
+  const ESTADO_OBRA_VIEJO = { creado: 'presupuesto', enviar_pdf: 'presupuesto', urgente: 'presupuesto', espera: 'presupuesto', aprobado: 'en_proceso' };
+  const ESTADO_LEAD_VIEJO = { 'Revisar': 'Nuevo', 'Reenviar presupuesto': 'Presupuesto enviado' };
+  function normalizarFilaEstado(tabla, f){
+    if(!f || typeof f !== 'object') return;
+    if(tabla === 'proyectos' && ESTADO_OBRA_VIEJO[f.estado]){
+      const viejo = f.estado;
+      f.estado = ESTADO_OBRA_VIEJO[viejo];
+      if(viejo === 'espera' && !f.presupuesto_enviado_at) f.presupuesto_enviado_at = f.ultima_actividad_at || f.created_at || null;
+    }
+    if(tabla === 'leads' && ESTADO_LEAD_VIEJO[f.estado]) f.estado = ESTADO_LEAD_VIEJO[f.estado];
+  }
+  function normalizarRespuesta(nombre, params, data){
+    if(!params || !['listar_suelos', 'crear_suelos', 'actualizar_suelos'].includes(nombre) || !['proyectos', 'leads'].includes(params.p_tabla)) return data;
+    if(Array.isArray(data)) data.forEach(f => normalizarFilaEstado(params.p_tabla, f));
+    else normalizarFilaEstado(params.p_tabla, data);
+    return data;
+  }
+
   async function rpc(nombre, params){
     const clave = 'rpc:' + nombre + ':' + JSON.stringify(params || {});
     try{
-      const data = await rpcDirecto(nombre, params);
+      const data = normalizarRespuesta(nombre, params, await rpcDirecto(nombre, params));
       marcarSinRed(false);
       if(RPC_LECTURA.includes(nombre)){
         almacenLocal.guardar(clave, data);
@@ -2851,12 +2875,12 @@
       marcarSinRed(true);
       if(RPC_LECTURA.includes(nombre)){
         const guardado = await almacenLocal.leer(clave);
-        if(guardado !== undefined) return guardado;
+        if(guardado !== undefined) return normalizarRespuesta(nombre, params, guardado);
         if(nombre === 'listar_suelos'){
           const completa = await almacenLocal.leer('tabla:' + params.p_tabla);
           if(Array.isArray(completa)){
             const filtro = params.p_filtro || {};
-            return completa.filter(f => Object.keys(filtro).every(k => String(f[k]) === String(filtro[k])));
+            return normalizarRespuesta(nombre, params, completa.filter(f => Object.keys(filtro).every(k => String(f[k]) === String(filtro[k]))));
           }
           return [];
         }
@@ -4020,7 +4044,7 @@
   }
 
 
-  const ESTADOS = ['Nuevo','Contactado','Presupuesto enviado','Visita agendada','Revisar','Reenviar presupuesto','Ganado','Perdido'];
+  const ESTADOS = ['Nuevo','Contactado','Visita agendada','Presupuesto enviado','Ganado','Perdido']; // v2.73: los avisos van aparte (avisoLead)
   let leads = [];
   let filtroEstado = 'Todos';
   let filtroTexto = '';
@@ -4300,6 +4324,16 @@
     refrescarTrasDeshacer(proyecto);
   }
 
+  // v2.73: aviso rojo de un lead (ya no es un estado): sin contestar a las 24 h, presupuesto sin respuesta a los 3 días.
+  function avisoLead(l){
+    if(!l) return null;
+    const dias = iso => iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : 0;
+    const hace = n => n <= 1 ? (n === 1 ? 'desde ayer' : 'desde hoy') : 'hace ' + n + ' días';
+    if(l.estado === 'Nuevo' && l.formulario !== 'Presupuestador' && dias(l.created_at) >= 1) return { texto: 'Sin contestar · ' + hace(dias(l.created_at)), corto: 'Sin contestar' };
+    if(l.estado === 'Presupuesto enviado' && l.presupuesto_enviado_at && dias(l.presupuesto_enviado_at) >= 3) return { texto: 'Reenviar presupuesto · enviado ' + (dias(l.presupuesto_enviado_at) === 1 ? 'ayer' : 'hace ' + dias(l.presupuesto_enviado_at) + ' días'), corto: 'Reenviar presupuesto' };
+    return null;
+  }
+
   function claseEstado(estado){
     return {
       'Nuevo':'nuevo', 'Contactado':'contactado', 'Visita agendada':'visita',
@@ -4480,41 +4514,8 @@
     return t.startsWith('Hoy, ') ? 'hoy, ' + t.slice(5) : 'el ' + t;
   }
 
-  async function revisarLeadsVencidos(listaLeads){
-    const VEINTICUATRO_HORAS_MS = 24 * 60 * 60 * 1000;
-    const TRES_DIAS_MS = 3 * 24 * 60 * 60 * 1000;
-    const ahora = Date.now();
-    const actualizaciones = [];
-
-    listaLeads.forEach(l=>{
-      // v2.67: simulación sin hacer o visita sin agendar a las 24 h, también a «Revisar»
-      const simSinHacer = l.formulario === 'Simulador' && !l.foto_resultado_url;
-      if((simSinHacer || l.formulario === 'Visita técnica') && l.estado === 'Nuevo' && l.created_at
-         && (ahora - new Date(l.created_at).getTime()) > VEINTICUATRO_HORAS_MS){
-        l.estado = 'Revisar';
-        actualizaciones.push({ id:l.id, estado:'Revisar' });
-        return;
-      }
-      if(l.formulario !== 'Presupuesto' && l.formulario !== 'Presupuestador') return;
-      if(l.estado === 'Nuevo' && l.created_at && (ahora - new Date(l.created_at).getTime()) > VEINTICUATRO_HORAS_MS){
-        l.estado = 'Revisar';
-        actualizaciones.push({ id:l.id, estado:'Revisar' });
-      } else if(l.estado === 'Presupuesto enviado' && l.presupuesto_enviado_at && (ahora - new Date(l.presupuesto_enviado_at).getTime()) > TRES_DIAS_MS){
-        l.estado = 'Reenviar presupuesto';
-        actualizaciones.push({ id:l.id, estado:'Reenviar presupuesto' });
-      }
-    });
-
-    for(const upd of actualizaciones){
-      try{
-        await dbFetch('/rest/v1/leads?id=eq.' + upd.id, {
-          method: 'PATCH',
-          headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-          body: JSON.stringify({ estado: upd.estado })
-        });
-      } catch(err){ /* si falla, se reintenta en la siguiente carga */ }
-    }
-  }
+  // v2.73: ya no se cambia el estado del lead con el tiempo; el aviso lo calcula avisoLead().
+  async function revisarLeadsVencidos(){ /* nada */ }
 
   function normalizarTelefono(tel){
     let limpio = (tel || '').replace(/\D/g, '');
@@ -4659,7 +4660,7 @@
       }
 
       return `
-        <div class="lead-card ${claseEstado(l.estado)}" data-id="${l.id}">
+        <div class="lead-card ${claseEstado(l.estado)}${avisoLead(l) ? ' con-aviso' : ''}" data-id="${l.id}">
           <div class="lead-top">
             <div class="lead-top-izq">
               <span class="lead-tag ${(esPresupuesto || l.formulario === 'Presupuestador') ? 'presupuesto' : (esSimulador ? 'simulador' : (l.formulario === 'Manual' ? 'manual' : 'visita-tecnica'))}">${l.formulario}</span>
@@ -4677,6 +4678,7 @@
               <span class="lead-fecha">${formatearFecha(l.created_at)}</span>
             </div>
           </div>
+          ${avisoLead(l) ? `<div class="lead-aviso">⚠ ${escapeHtml(avisoLead(l).texto)}</div>` : ''}
 
           ${l.cliente_id ? `
             <button type="button" class="lead-historial-btn" data-cliente-id="${l.cliente_id}" data-nombre="${escapeHtml(l.nombre)}">🕐 Historial</button>
@@ -5263,30 +5265,23 @@
     return doc;
   }
 
-  async function marcarPdfComoEnviado(proyecto){
+  // v2.73: el presupuesto enviado ya no es un estado («En espera»): se apunta cuándo se envió.
+  async function marcarPdfComoEnviado(proyecto, aMano){
+    const ahora = new Date().toISOString();
     try{
-      const res = await dbFetch('/rest/v1/proyectos?id=eq.' + proyecto.id, {
-        method: 'PATCH',
-        headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-        body: JSON.stringify({ estado: 'espera' })
-      });
-      if(!res.ok) throw new Error();
-      proyecto.estado = 'espera';
-      await registrarHistorial(proyecto, 'pdf_enviado', 'PDF enviado al cliente');
+      const filas = await db.actualizar('proyectos', { id: proyecto.id }, { presupuesto_enviado_at: ahora });
+      if(!Array.isArray(filas) || !filas.length) throw new Error();
+      proyecto.presupuesto_enviado_at = ahora;
+      await registrarHistorial(proyecto, 'pdf_enviado', aMano ? 'Presupuesto marcado como enviado' : 'PDF enviado al cliente');
       if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[proyecto.nombre];
-      const cardEl = document.querySelector('.proy-card[data-id="' + proyecto.id + '"]');
-      if(cardEl){
-        const badge = cardEl.querySelector('.proy-badge');
-        if(badge){
-          badge.textContent = (ESTADO_PROYECTO_LABEL['espera'] || 'En espera') + ' ▾';
-          badge.className = 'proy-badge proy-badge-click espera';
-        }
-      }
-      toast('PDF enviado. El proyecto pasó a "En espera".');
+      toast(aMano ? '✓ Apuntado: presupuesto enviado.' : 'PDF enviado al cliente.');
+      return true;
     } catch(err){
-      /* si falla, no bloquea el envío; el estado se puede corregir manualmente */
+      if(aMano) toast('No se pudo guardar. Revisa tu conexión.');
+      return false; /* si falla, no bloquea el envío */
     }
   }
+
 
   function normalizarTelefonoWhatsapp(telefono){
     let limpio = (telefono || '').replace(/[^\d+]/g, '').replace(/^\+/, '');
@@ -5364,7 +5359,7 @@
           title: 'Presupuesto — Suelos La Giralda'
         });
         marcarLeadsPresupuestoEnviado(proyecto);
-        if(proyecto.estado === 'enviar_pdf' || proyecto.estado === 'urgente'){
+        if(!proyecto.presupuesto_enviado_at){
           await marcarPdfComoEnviado(proyecto);
         } else {
           await registrarHistorial(proyecto, 'pdf_enviado', 'PDF compartido con el cliente');
@@ -5373,7 +5368,7 @@
       } else {
         window.open(proyecto.pdf_url, '_blank');
         marcarLeadsPresupuestoEnviado(proyecto);
-        if(proyecto.estado === 'enviar_pdf' || proyecto.estado === 'urgente'){
+        if(!proyecto.presupuesto_enviado_at){
           await marcarPdfComoEnviado(proyecto);
         } else {
           await registrarHistorial(proyecto, 'pdf_enviado', 'PDF descargado para enviar al cliente');
@@ -5455,7 +5450,7 @@
   // v2.66: cuando el cliente responde (la obra pasa a En proceso / Finalizado o a Rechazado),
   // su lead pasa a «Ganado» o «Perdido». Así deja de salir «Reenviar presupuesto» en Urgente y en la Agenda.
   async function leadSegunEstadoObra(proyecto, estadoObra){
-    const nuevo = ['en_proceso','finalizado'].includes(estadoObra) ? 'Ganado' : (estadoObra === 'rechazado' ? 'Perdido' : null);
+    const nuevo = ['aceptado','en_proceso','finalizado'].includes(estadoObra) ? 'Ganado' : (estadoObra === 'rechazado' ? 'Perdido' : null);
     if(!nuevo) return [];
     try{
       const leads = await leadsDeProyecto(proyecto);
@@ -5473,7 +5468,9 @@
   // v2.68: al aceptar el presupuesto real, preguntar cuándo empieza la obra y quién va (se puede saltar).
   function trasCambioEstadoObra(proyecto, estadoObra){
     const promesaLeads = leadSegunEstadoObra(proyecto, estadoObra);
-    if(estadoObra === 'en_proceso' && !proyecto.fecha_inicio && puedePlanificarObra()) setTimeout(()=> abrirArranqueSheet(proyecto), 350);
+    if(['aceptado','en_proceso'].includes(estadoObra) && !proyecto.fecha_inicio && puedePlanificarObra()) setTimeout(()=> abrirArranqueSheet(proyecto), 350);
+    // v2.73: aceptada con fecha de inicio ya pasada → «En obra» directamente
+    else if(estadoObra === 'aceptado' && proyecto.fecha_inicio && proyecto.fecha_inicio <= hoyISO()) revisarProyectosVencidos([proyecto]);
     return promesaLeads; // v2.71: para poder deshacer
   }
   const arranqueSheet = document.getElementById('arranqueSheet');
@@ -5517,6 +5514,8 @@
     const cambios = {};
     const partes = [];
     if(inicio || fin){ cambios.fecha_inicio = inicio; cambios.fecha_fin = fin; partes.push('Fechas de obra: ' + textoFechasObra({ fecha_inicio: inicio, fecha_fin: fin })); }
+    // v2.73: si ya empezó (hoy o antes), pasa de «Aceptada» a «En obra»
+    if(proyecto.estado === 'aceptado' && inicio && inicio <= hoyISO() && puedeCambiarEstadoObra()){ cambios.estado = 'en_proceso'; partes.push('Pasa a «En obra»'); }
     if(puedeAsignarInstalador()){
       const anteriores = Array.isArray(proyecto.instaladores_ids) ? proyecto.instaladores_ids : [];
       const nuevos = (equipoParaAsignarCache || []).map(u => u.id).filter(id => arranqueQuienSel.has(String(id)));
@@ -5727,7 +5726,8 @@
         tipo_suelo: d.tipoSueloNombre, metros_cuadrados: d.m2,
         telefono_cliente: (pTelefonoCliente.value || '').trim(),
         direccion: (d.direccion || '').trim() || null,
-        pdf_url: pdfUrl, presupuesto_datos: capturarDatosFormulario()
+        pdf_url: pdfUrl, presupuesto_datos: capturarDatosFormulario(),
+        presupuesto_enviado_at: null   // v2.73: PDF nuevo, falta enviarlo
       };
 
       let res;
@@ -5776,7 +5776,7 @@
             nombreProyecto = `${nombreProyecto} (${n})`;
             payload.nombre = nombreProyecto;
           }
-          payload.estado = 'enviar_pdf';
+          payload.estado = 'presupuesto';
           const creada = await db.crear('proyectos', payload);
           idObra = creada && creada.id;
           res = { ok: !!idObra };
@@ -6218,15 +6218,18 @@
   /* ---------- PROYECTOS ---------- */
   // Mismos colores que las etiquetas de estado de Proyectos (urgente en rojo, etc.), para Inicio.
   const ESTILO_ESTADO_PROYECTO = {
+    presupuesto:'background:#FBEFD3; color:#8A6A1E;', aceptado:'background:#E3DCF0; color:#5B3E8A;',
     urgente:'background:var(--red); color:#fff;', enviar_pdf:'background:#E3DCF0; color:#5B3E8A;',
     en_proceso:'background:#DCE8F0; color:#2F5A73;', finalizado:'background:#DCEEDD; color:#2C6B3F;',
     cancelado:'background:#F5DBD8; color:var(--red);', espera:'background:#FBEFD3; color:#8A6A1E;',
     rechazado:'background:#F0DCE4; color:#8A2F4E;', creado:'background:var(--stone); color:var(--walnut-soft);'
   };
   function estiloEstadoProyecto(estado){ return ESTILO_ESTADO_PROYECTO[estado] || 'background:var(--stone); color:var(--walnut-soft);'; }
-  const ESTADO_PROYECTO_LABEL = { enviar_pdf:'Enviar PDF', urgente:'Urgente', creado:'Creado', en_proceso:'En proceso', finalizado:'Finalizado', cancelado:'Cancelado', espera:'En espera', rechazado:'Rechazado' };
-  const ESTADOS_QUE_CUENTAN_INGRESO = ['en_proceso','finalizado'];
-  const ESTADOS_ESPERANDO_RESPUESTA = ['enviar_pdf','urgente','espera','creado']; // v2.64: presupuestos que aún no son obra
+  // v2.73: estados sencillos: Presupuesto → Aceptada → En obra → Terminada (o No aceptada / Cancelada).
+  const ESTADO_PROYECTO_LABEL = { presupuesto:'Presupuesto', aceptado:'Aceptada', en_proceso:'En obra', finalizado:'Terminada', rechazado:'No aceptada', cancelado:'Cancelada',
+    enviar_pdf:'Presupuesto', urgente:'Presupuesto', creado:'Presupuesto', espera:'Presupuesto' };
+  const ESTADOS_QUE_CUENTAN_INGRESO = ['aceptado','en_proceso','finalizado'];
+  const ESTADOS_ESPERANDO_RESPUESTA = ['presupuesto']; // v2.64: presupuestos que aún no son obra
   let proyectosVista = [];
   let proyectosCargadosTodos = [];
   let gastoPorProyectoCache = {};
@@ -6426,8 +6429,8 @@
   const estadoSheet = document.getElementById('estadoSheet');
   let estadoSheetProyecto = null;
   const ESTADOS_OBRA_MENU = [
-    ['enviar_pdf','📤'], ['urgente','🔴'], ['creado','🆕'], ['espera','⏳'], ['en_proceso','🔧'],
-    ['finalizado','✅'], ['cancelado','❌'], ['rechazado','🚫']
+    ['presupuesto','🧾'], ['aceptado','🤝'], ['en_proceso','🔧'], ['finalizado','✅'],
+    ['rechazado','🚫'], ['cancelado','❌']
   ];
   function abrirEstadoSheet(proyecto){
     if(!puedeCambiarEstadoObra()){ toast('No tienes permiso para cambiar el estado.'); return; }
@@ -7105,44 +7108,70 @@
     }
   }
 
-  // v2.58: por qué una obra está en «Enviar PDF» o «Urgente» (pasa sola a Urgente a las 24 h sin enviar el PDF).
+  // v2.58/v2.73: aviso de la obra (ya no es un estado): presupuesto sin enviar (rojo a las 24 h) o aceptada sin fecha.
   function motivoEstadoObra(p){
-    if(!p || !p.pdf_url) return null;
-    if(p.estado === 'enviar_pdf') return { texto: 'Falta enviar el presupuesto al cliente', rojo: false };
-    if(p.estado === 'urgente'){
+    if(!p) return null;
+    if(p.estado === 'presupuesto' && p.pdf_url && !p.presupuesto_enviado_at){
       const dias = p.created_at ? Math.floor((Date.now() - new Date(p.created_at).getTime()) / 86400000) : 0;
-      return { texto: 'Falta enviar el presupuesto al cliente' + (dias >= 1 ? ' · desde hace ' + (dias === 1 ? '1 día' : dias + ' días') : ''), rojo: true };
+      return { tipo: 'pdf', texto: 'Falta enviar el presupuesto al cliente' + (dias >= 1 ? ' · desde hace ' + (dias === 1 ? '1 día' : dias + ' días') : ''), rojo: dias >= 1 };
     }
+    if(p.estado === 'aceptado' && !p.fecha_inicio) return { tipo: 'fecha', texto: 'Aceptada: falta poner cuándo empieza', rojo: false };
     return null;
   }
   function htmlMotivoEstado(p, clase){
     const m = motivoEstadoObra(p);
     if(!m) return '';
+    if(m.tipo === 'fecha'){
+      return `<div class="motivo-estado ${clase || ''}">
+        <div class="motivo-estado-texto"><strong>📅 ${escapeHtml(m.texto)}</strong></div>
+        ${puedePlanificarObra() ? `<button type="button" class="motivo-estado-btn" data-poner-fecha="${p.id}">📅 Poner fecha</button>` : ''}
+      </div>`;
+    }
     return `<div class="motivo-estado${m.rojo ? ' rojo' : ''} ${clase || ''}">
-        <div class="motivo-estado-texto"><strong>${m.rojo ? '🔴' : '📤'} ${escapeHtml(m.texto)}</strong><span>Si ya se lo mandaste, cambia el estado.</span></div>
+        <div class="motivo-estado-texto"><strong>${m.rojo ? '⚠' : '📤'} ${escapeHtml(m.texto)}</strong>${puedeCambiarEstadoObra() ? `<button type="button" class="motivo-estado-ya" data-ya-enviado="${p.id}">✓ Ya se lo mandé</button>` : ''}</div>
         <button type="button" class="motivo-estado-btn" data-enviar-pdf="${p.id}">📄 Enviar PDF</button>
       </div>`;
   }
+  // Botones del aviso que sirven en cualquier pantalla (tarjeta de Proyectos, ficha de la obra, Lo que toca hoy).
+  function obraPorIdEnPantalla(id){
+    return (proyectosVista || []).find(x => String(x.id) === String(id))
+      || (proyectoDetalleActivo && String(proyectoDetalleActivo.id) === String(id) ? proyectoDetalleActivo : null)
+      || (proyectosCargadosTodos || []).find(x => String(x.id) === String(id)) || null;
+  }
+  document.addEventListener('click', async (e)=>{
+    const boton = e.target.closest && e.target.closest('[data-ya-enviado], [data-poner-fecha]');
+    if(!boton) return;
+    e.stopPropagation(); e.preventDefault();
+    const id = boton.dataset.yaEnviado || boton.dataset.ponerFecha;
+    let p = obraPorIdEnPantalla(id);
+    if(!p){ try{ p = (await db.listar('proyectos', { id }))[0]; } catch(err){} }
+    if(!p) return;
+    if(boton.dataset.ponerFecha){ abrirArranqueSheet(p); return; }
+    boton.disabled = true;
+    if(await marcarPdfComoEnviado(p, true)){
+      marcarLeadsPresupuestoEnviado(p);
+      const m = boton.closest('.motivo-estado'); if(m) m.remove();
+      const vista = (document.querySelector('.view.active') || {}).id;
+      if(vista === 'view-urgente') cargarUrgente();
+    } else boton.disabled = false;
+  }, true);
 
+  // v2.73: una obra «Aceptada» pasa sola a «En obra» el día que empieza.
   async function revisarProyectosVencidos(proyectos){
-    // v2.59: solo quien puede cambiar el estado (si no, la base lo rechaza y el móvil enseñaba un estado falso)
     if(!puedeCambiarEstadoObra()) return;
-    const VEINTICUATRO_HORAS_MS = 24 * 60 * 60 * 1000;
-    const ahora = Date.now();
-    const vencidos = proyectos.filter(p =>
-      p.estado === 'enviar_pdf' && p.created_at && (ahora - new Date(p.created_at).getTime()) > VEINTICUATRO_HORAS_MS
-    );
-    for(const p of vencidos){
-      p.estado = 'urgente'; // se actualiza local ya, para que se vea sin depender de la respuesta de red
+    const hoy = hoyISO();
+    const empiezan = proyectos.filter(p => p.estado === 'aceptado' && p.fecha_inicio && p.fecha_inicio <= hoy);
+    for(const p of empiezan){
       try{
-        await dbFetch('/rest/v1/proyectos?id=eq.' + p.id, {
-          method: 'PATCH',
-          headers: { 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer':'return=minimal' },
-          body: JSON.stringify({ estado: 'urgente' })
-        });
-      } catch(err){ /* si falla, se reintenta en la siguiente carga de Proyectos */ }
+        const filas = await db.actualizar('proyectos', { id: p.id }, { estado: 'en_proceso' });
+        if(Array.isArray(filas) && filas.length){
+          p.estado = 'en_proceso';
+          registrarHistorial(p, 'cambio_estado', 'Empieza la obra: pasa a "En obra"', { proyecto_id: p.id });
+        }
+      } catch(err){ /* se reintenta en la siguiente carga */ }
     }
   }
+
 
   function renderInicioFeedInstalador(feedEl, proyectosActivos){
     const miId = sesionActual && sesionActual.user.id;
@@ -7303,9 +7332,7 @@
         lista.push({ tipo: 'atrasado', fecha: x.fecha, paso: x });
       }
     });
-    (leadsTodos || []).filter(l => l.estado === 'Reenviar presupuesto' && !leadsYa.has(String(l.id)))
-      .forEach(l => lista.push({ tipo: 'reenviar', fecha: '', lead: l }));
-    (proyectos || []).filter(p => p.estado === 'urgente' || p.estado === 'enviar_pdf')
+    (proyectos || []).filter(p => motivoEstadoObra(p))
       .forEach(p => lista.push({ tipo: 'obra', fecha: '', proyecto: p }));
     lista.push(...urgentesDeLeads(proyectos, leadsTodos));
     const orden = { nuevo: -1, atrasado: 0, simulacion: 1, visita: 2, tras_visita: 3, reenviar: 4, seguir_sim: 5, obra: 6 };
@@ -7389,7 +7416,7 @@
       const activos = proyectos.filter(p => !['finalizado','cancelado','rechazado'].includes(p.estado));
 
       // Leads
-      const porAtender = leadsTodos.filter(l => ['Nuevo','Revisar','Reenviar presupuesto'].includes(l.estado));
+      const porAtender = leadsTodos.filter(l => l.estado === 'Nuevo' || (l.estado === 'Presupuesto enviado' && avisoLead(l)));
       const nuevos = porAtender.filter(l => l.estado === 'Nuevo').length;
       pintarTarjetaInicio('leads', { numero: porAtender.length, color: 'ocre',
         texto: nuevos ? plural(nuevos, 'nuevo', 'nuevos') : (porAtender.length ? plural(porAtender.length, 'por resolver', 'por resolver') : 'Todo al día') });
@@ -7469,11 +7496,11 @@
     let obraCambiada = false, promesaLeads = null;
     try{
       if(obra && puedeCambiarEstadoObra()){
-        const nuevo = acepta ? 'en_proceso' : 'rechazado';
+        const nuevo = acepta ? 'aceptado' : 'rechazado';
         const filas = await db.actualizar('proyectos', { id: obra.id }, { estado: nuevo });
         if(filas && filas.length){
           obra.estado = nuevo; algo = true; obraCambiada = true;
-          registrarHistorial(obra, 'cambio_estado', acepta ? 'Presupuesto aceptado por el cliente: pasa a obra «En proceso»' : 'Presupuesto no aceptado por el cliente', { proyecto_id: obra.id });
+          registrarHistorial(obra, 'cambio_estado', acepta ? 'Presupuesto aceptado por el cliente: pasa a «Aceptada»' : 'Presupuesto no aceptado por el cliente', { proyecto_id: obra.id });
           if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[obra.nombre];
         }
       }
@@ -7481,7 +7508,7 @@
     try{
       const filas = await db.actualizar('leads', { id: lead.id }, { estado: acepta ? 'Ganado' : 'Perdido' });
       if(filas && filas.length){ lead.estado = acepta ? 'Ganado' : 'Perdido'; algo = true; }
-      if(obra && algo) promesaLeads = trasCambioEstadoObra(obra, acepta ? 'en_proceso' : 'rechazado');
+      if(obra && algo) promesaLeads = trasCambioEstadoObra(obra, acepta ? 'aceptado' : 'rechazado');
       if(typeof leadsCargados !== 'undefined' && leadsCargados && typeof cargarLeads === 'function') cargarLeads();
     } catch(err){ /* sin permiso sobre leads */ }
     if(!algo){ toast('No se pudo guardar. Revisa tu conexión.'); return; }
@@ -7634,8 +7661,8 @@
           const min = l.created_at ? Math.floor((Date.now() - new Date(l.created_at).getTime()) / 60000) : 0;
           const cuando = min < 60 ? (min <= 1 ? 'ahora mismo' : 'hace ' + min + ' min') : min < 1440 ? 'hace ' + Math.floor(min / 60) + ' h' : textoHaceDias(diasDesde(l.created_at));
           detalle = que + ' · ' + cuando;
-          etiqueta = l.estado === 'Revisar' ? 'Sin contestar' : 'Nuevo';
-          estilo = l.estado === 'Revisar' ? 'background:#F5DBD8; color:var(--red);' : 'background:#FBF1DC; color:var(--ocre-dark,#8a6a1f);';
+          etiqueta = avisoLead(l) ? 'Sin contestar' : 'Nuevo';
+          estilo = avisoLead(l) ? 'background:#F5DBD8; color:var(--red);' : 'background:#FBF1DC; color:var(--ocre-dark,#8a6a1f);';
         } else if(u.tipo === 'atrasado'){
           nombre = u.paso.texto;
           detalle = (u.paso.quien || '') + (u.paso.cliente && !u.paso.proyecto ? ' · cliente' : '');
@@ -7762,7 +7789,7 @@
     }
     ['npCliente','npTelefono','npDireccion','npM2','npPrecio','npInicio','npFin'].forEach(id => { document.getElementById(id).value = ''; });
     document.getElementById('npMaterial').value = '';
-    document.getElementById('npEstado').value = 'creado';
+    document.getElementById('npEstado').value = 'aceptado';
     npQuienSel = new Set();
     pintarQuienNuevoProyecto();
     nuevoProyectoSheet.classList.add('active');
@@ -7779,7 +7806,7 @@
     const material = document.getElementById('npMaterial').value;
     const m2 = parseFloat(String(document.getElementById('npM2').value).replace(',', '.')) || null;
     const precio = parseFloat(String(document.getElementById('npPrecio').value).replace(',', '.')) || 0;
-    const estado = document.getElementById('npEstado').value || 'creado';
+    const estado = document.getElementById('npEstado').value || 'aceptado';
     const inicio = document.getElementById('npInicio').value || null;
     let fin = document.getElementById('npFin').value || null;
     if(!cliente && !direccion){ toast('Escribe el nombre del cliente o la dirección.'); return; }
@@ -8054,13 +8081,7 @@
               <div class="proy-estado-wrap">
                 <span class="proy-badge proy-badge-click ${p.estado}">${ESTADO_PROYECTO_LABEL[p.estado] || p.estado} ▾</span>
                 <div class="proy-estado-menu">
-                  <button type="button" class="proy-estado-menu-item ${p.estado === 'enviar_pdf' ? 'active' : ''}" data-estado="enviar_pdf">📤 Enviar PDF</button>
-                  <button type="button" class="proy-estado-menu-item ${p.estado === 'urgente' ? 'active' : ''}" data-estado="urgente">🔴 Urgente</button>
-                  <button type="button" class="proy-estado-menu-item ${p.estado === 'espera' ? 'active' : ''}" data-estado="espera">⏳ En espera</button>
-                  <button type="button" class="proy-estado-menu-item ${p.estado === 'en_proceso' ? 'active' : ''}" data-estado="en_proceso">🔧 En proceso</button>
-                  <button type="button" class="proy-estado-menu-item ${p.estado === 'finalizado' ? 'active' : ''}" data-estado="finalizado">✅ Finalizado</button>
-                  <button type="button" class="proy-estado-menu-item ${p.estado === 'cancelado' ? 'active' : ''}" data-estado="cancelado">❌ Cancelado</button>
-                  <button type="button" class="proy-estado-menu-item ${p.estado === 'rechazado' ? 'active' : ''}" data-estado="rechazado">🚫 Rechazado</button>
+                  ${ESTADOS_OBRA_MENU.map(([e, ico]) => `<button type="button" class="proy-estado-menu-item ${p.estado === e ? 'active' : ''}" data-estado="${e}">${ico} ${ESTADO_PROYECTO_LABEL[e]}</button>`).join('')}
                 </div>
               </div>
               ${((perfilActual && perfilActual.es_dueno) || tienePermiso('asignar_instalador')) ? `
@@ -8270,7 +8291,7 @@
           const proyecto = proyectosVista.find(p => String(p.id) === card.dataset.id);
           if(!proyecto) return;
           const acepta = btnResp.classList.contains('proy-respuesta-si');
-          const nuevo = acepta ? 'en_proceso' : 'rechazado';
+          const nuevo = acepta ? 'aceptado' : 'rechazado';
           const antes = { estado: proyecto.estado, finalizado_en: proyecto.finalizado_en || null };
           btnResp.disabled = true;
           let ok = false, promesaLeads = null;
@@ -8281,7 +8302,7 @@
             ok = true;
             promesaLeads = trasCambioEstadoObra(proyecto, nuevo);
             registrarHistorial(proyecto, 'cambio_estado',
-              acepta ? 'Presupuesto aceptado por el cliente: pasa a obra «En proceso»' : 'Presupuesto no aceptado por el cliente', { proyecto_id: proyecto.id });
+              acepta ? 'Presupuesto aceptado por el cliente: pasa a «Aceptada»' : 'Presupuesto no aceptado por el cliente', { proyecto_id: proyecto.id });
           } catch(err){
             btnResp.disabled = false;
             toast(mensajeErrorObra(err, 'No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.'));
@@ -8744,9 +8765,9 @@
     contenedor.querySelectorAll('[data-asignar-instalador]').forEach(b => b.addEventListener('click', ()=> abrirInstaladorSheet(proyecto)));
     contenedor.querySelectorAll('[data-cambiar-estado]').forEach(b => b.addEventListener('click', ()=> abrirEstadoSheet(proyecto)));
     contenedor.querySelectorAll('[data-enviar-pdf]').forEach(b => b.addEventListener('click', async ()=>{
-      const antes = proyecto.estado;
+      const antes = proyecto.presupuesto_enviado_at;
       await compartirPdfProyecto(proyecto);
-      if(proyecto.estado !== antes) recargarFichaObra(proyecto);
+      if(proyecto.presupuesto_enviado_at !== antes) recargarFichaObra(proyecto);
     }));
     const btnFichaTomarFoto = contenedor.querySelector('#btnFichaTomarFoto');
     if(btnFichaTomarFoto) btnFichaTomarFoto.addEventListener('click', ()=>{ proyectoSeleccionadoObra = proyecto.nombre; proyectoSeleccionadoObraId = proyecto.id; abrirCamaraObra(); });
@@ -9251,7 +9272,7 @@
   }
 
   function renderProyectosFiltroMenu(){
-    const ORDEN_FILTRO = ['enviar_pdf','urgente','creado','espera','en_proceso','finalizado','cancelado','rechazado'];
+    const ORDEN_FILTRO = ['presupuesto','aceptado','en_proceso','finalizado','rechazado','cancelado'];
     const counts = { Todos: proyectosCargadosTodos.length };
     ORDEN_FILTRO.forEach(e => counts[e] = proyectosCargadosTodos.filter(p => p.estado === e).length);
     const items = ['Todos', ...ORDEN_FILTRO];
@@ -9295,7 +9316,7 @@
   /* ---------- ASISTENTE DE DINERO (Ingresos / Gastos, desde Inicio o el boton +) ---------- */
   const CATEGORIAS_GASTO = ['Material','Pegante','Platinas','Masilla','Transporte','Mano de obra','Herramientas','Otros'];
   const FORMAS_PAGO = ['Transferencia','Efectivo','Bizum','Tarjeta','Otro'];
-  const ESTADOS_ELEGIBLES_DINERO = ['enviar_pdf','urgente','creado','espera','en_proceso','cancelado']; // todos menos finalizados y rechazados
+  const ESTADOS_ELEGIBLES_DINERO = ['presupuesto','aceptado','en_proceso','cancelado']; // todos menos terminadas y no aceptadas
   const dineroContentEl = document.getElementById('dineroContent');
   const dineroSheet = document.getElementById('dineroSheet');
   const dineroSheetOverlay = document.getElementById('dineroSheetOverlay');
@@ -9637,8 +9658,8 @@
   document.getElementById('btnVolverProyectosTodos').addEventListener('click', ()=>{ try{ history.back(); } catch(err){ irAVista('proyectos'); } });
 
   /* ---------- TODOS LOS PROYECTOS (todos los estados) ---------- */
-  const ORDEN_ESTADOS = ['enviar_pdf','urgente','creado','espera','rechazado','en_proceso','finalizado','cancelado'];
-  const TITULO_GRUPO_ESTADO = { enviar_pdf:'Enviar PDF', urgente:'Urgentes', creado:'Creados', espera:'En espera', rechazado:'Rechazados', en_proceso:'En proceso', finalizado:'Finalizados', cancelado:'Cancelados' };
+  const ORDEN_ESTADOS = ['presupuesto','aceptado','en_proceso','finalizado','rechazado','cancelado'];
+  const TITULO_GRUPO_ESTADO = { presupuesto:'Presupuestos', aceptado:'Aceptadas', en_proceso:'En obra', finalizado:'Terminadas', rechazado:'No aceptadas', cancelado:'Canceladas' };
 
   function mesAnioLabel(fecha){
     const mesTexto = fecha.toLocaleDateString('es-ES', { month:'long' });
@@ -9673,7 +9694,7 @@
 
         const gruposEstado = {};
         grupoMes.proyectos.forEach(p=>{
-          const e = p.estado || 'espera';
+          const e = p.estado || 'presupuesto';
           if(!gruposEstado[e]) gruposEstado[e] = [];
           gruposEstado[e].push(p);
         });
@@ -9774,13 +9795,13 @@
       const utilidadNeta = totalIngresos - totalGastos;
       const nFinalizados = proyectosTodos.filter(p=>p.estado==='finalizado').length;
       const nEnProceso = proyectosTodos.filter(p=>p.estado==='en_proceso').length;
-      const nEspera = proyectosTodos.filter(p=>p.estado==='espera').length;
+      const nEspera = proyectosTodos.filter(p=>p.estado==='presupuesto').length;
       const gastoPromedio = activos.length > 0 ? totalGastos / activos.length : 0;
 
       const texto =
 `📊 Informe general — Suelos La Giralda
 
-Tienes ${activos.length} proyecto${activos.length===1?'':'s'} en marcha o terminado (${nEnProceso} en proceso, ${nFinalizados} finalizado${nFinalizados===1?'':'s'}), y ${nEspera} presupuesto${nEspera===1?'':'s'} más esperando respuesta.
+Tienes ${activos.length} proyecto${activos.length===1?'':'s'} en marcha o terminado (${nEnProceso} en obra, ${nFinalizados} terminada${nFinalizados===1?'':'s'}), y ${nEspera} presupuesto${nEspera===1?'':'s'} más esperando respuesta.
 
 Ingresos totales: ${euros(totalIngresos)}
 Gastos totales: ${euros(totalGastos)}
