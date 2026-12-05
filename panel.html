@@ -1447,6 +1447,15 @@
   button.obra-hero-estado{ border:none; cursor:pointer; }
   .estado-sheet-lista{ display:flex; flex-direction:column; border:1px solid var(--line); border-radius:12px; overflow:hidden; margin:6px 0 12px; }
   .estado-sheet-lista .proy-estado-menu-item{ padding:14px 16px; font-size:0.95rem; }
+  /* v2.75: «¿Qué te ha dicho?» */
+  .resp-botones{ display:flex; flex-direction:column; gap:10px; margin:12px 0 6px; }
+  .resp-boton{ display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:15px 16px; border:1px solid var(--line); border-radius:12px; background:#fff; font-family:'Work Sans',sans-serif; font-size:1rem; font-weight:600; color:var(--walnut); cursor:pointer; }
+  .resp-boton .ico{ font-size:1.35rem; line-height:1; }
+  .resp-boton small{ display:block; font-weight:400; font-size:0.78rem; color:var(--walnut-soft); margin-top:2px; }
+  .resp-boton:active{ background:var(--stone); }
+  .resp-boton.si{ border-color:#BFDCC4; background:#F2F9F3; }
+  .resp-boton.no{ border-color:#EBC9C4; background:#FCF3F2; }
+  .resp-boton:disabled{ opacity:0.5; }
   .obra-hero-acciones{ display:grid; grid-template-columns:repeat(2, 1fr); border-bottom:1px solid var(--line); }
   .obra-hero-accion{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:11px 2px 10px; background:none; border:none; border-right:1px solid var(--line); font-family:'Work Sans',sans-serif; font-size:0.72rem; font-weight:600; color:var(--walnut); text-decoration:none; cursor:pointer; }
   .obra-hero-accion:last-child{ border-right:none; }
@@ -2504,6 +2513,15 @@
   </div>
 </div>
 
+<div class="foto-modal" id="respuestaSheet">
+  <div class="foto-modal-box cita-box">
+    <h3 id="respuestaTitulo">💬 ¿Qué te ha dicho?</h3>
+    <p class="pendiente-sheet-proyecto" id="respuestaDetalle"></p>
+    <div class="resp-botones" id="respuestaBotones"></div>
+    <button type="button" class="foto-modal-cancelar" id="btnRespuestaAunNo">Aún no me ha contestado</button>
+  </div>
+</div>
+
 <!-- ===================== ANOTAR PENDIENTE DE OBRA ===================== -->
 <div class="foto-modal" id="pendienteSheet">
   <div class="foto-modal-box">
@@ -2674,7 +2692,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.74 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.75 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -3273,6 +3291,7 @@
       aplicarRestriccionesDePermisos();
       cargarAjustesConfig();
       restaurarUltimaVista();
+      setTimeout(revisarEsperaRespuesta, 2500);
       contarCola().then(()=>{ if(enCola) procesarCola(); });
       pintarAvisosPush();
       try{
@@ -4745,6 +4764,7 @@
           // v2.67: el lead pasa a «Contactado» y el botón queda con la ✓ verde.
           const leadSim = leads.find(x => String(x.id) === String(btnWaSimulacion.dataset.leadId));
           if(!leadSim) return;
+          apuntarEsperaRespuestaLead(leadSim);
           const cambios = { enlace_enviado_at: new Date().toISOString() };
           if(['Nuevo', 'Revisar'].includes(leadSim.estado)) cambios.estado = 'Contactado';
           guardarEnvioLead(leadSim, cambios);
@@ -5349,6 +5369,7 @@
     }
     const mensaje = construirMensajeWhatsapp(proyecto, opciones);
     window.open(`https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`, '_blank');
+    apuntarEsperaRespuestaObra(proyecto);
     registrarHistorial(proyecto, 'mensaje_enviado', opciones && opciones.actualizado ? '📱 WhatsApp: presupuesto actualizado enviado al cliente' : '📱 WhatsApp: mensaje enviado al cliente');
     return true;
   }
@@ -5370,6 +5391,7 @@
           files: [pdfFile],
           title: 'Presupuesto — Suelos La Giralda'
         });
+        apuntarEsperaRespuestaObra(proyecto);
         marcarLeadsPresupuestoEnviado(proyecto);
         if(!proyecto.presupuesto_enviado_at){
           await marcarPdfComoEnviado(proyecto);
@@ -6207,6 +6229,7 @@
     }
     const mensaje = construirMensajePresupuestoLead(lead);
     window.open(`https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`, '_blank');
+    apuntarEsperaRespuestaLead(lead);
     // v2.63: se apunta cuándo se mandó, para verlo en la tarjeta («✓ Mensaje enviado · hoy, 17:36»).
     const cambios = { mensaje_enviado_at: new Date().toISOString() };
     if(lead.estado === 'Nuevo' || lead.estado === 'Revisar') cambios.estado = 'Contactado';
@@ -6223,6 +6246,7 @@
     const pide = lead.formulario === 'Visita técnica' ? 'tu solicitud de visita técnica' : lead.formulario === 'Presupuesto' ? 'pedirnos presupuesto' + (lead.material ? ' de ' + String(lead.material).toLowerCase() : '') : 'tu mensaje';
     const mensaje = `¡Hola${nombre ? ' ' + nombre : ''}! ${responsable ? `Soy ${responsable} de ${nombreNegocio}.` : `Te escribo de ${nombreNegocio}.`} Gracias por ${pide}. ¿Cuándo te viene bien que hablemos? ¡Un saludo!`;
     window.open(`https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`, '_blank');
+    apuntarEsperaRespuestaLead(lead);
     const cambios = { mensaje_enviado_at: new Date().toISOString() };
     if(lead.estado === 'Nuevo' || lead.estado === 'Revisar') cambios.estado = 'Contactado';
     guardarEnvioLead(lead, cambios);
@@ -6253,6 +6277,7 @@
 
       if(navigator.canShare && navigator.canShare({ files:[pdfFile] })){
         await navigator.share({ files: [pdfFile], title: 'Presupuesto — Suelos La Giralda' });
+        apuntarEsperaRespuestaLead(lead);
       } else {
         const url = URL.createObjectURL(pdfBlob);
         window.open(url, '_blank');
@@ -7633,6 +7658,226 @@
     }
   }
 
+  // ---------- v2.75: «¿Qué te ha dicho?» ----------
+  // Cada WhatsApp que el panel abre a un lead o con un presupuesto se apunta en el móvil. Al volver al panel
+  // (pasados 2 min, para dar tiempo a que conteste) sale desde abajo «¿Qué te ha dicho Ana?» con 3 botones,
+  // y el panel cambia solo el estado o deja un recordatorio. «Aún no me ha contestado» lo vuelve a preguntar
+  // pasadas 2 h. Se olvida a los 3 días o si el lead / la obra ya se cerraron por otro lado.
+  const CLAVE_ESPERA_RESPUESTA = 'esperaRespuesta';
+  const ESPERA_MIN_MS = 2 * 60 * 1000;
+  const ESPERA_REPITE_MS = 2 * 60 * 60 * 1000;
+  const ESPERA_MAX_MS = 3 * 24 * 60 * 60 * 1000;
+  let respuestaActual = null;
+  function leerEsperas(){
+    try{
+      const l = JSON.parse(localStorage.getItem(CLAVE_ESPERA_RESPUESTA) || '[]');
+      return Array.isArray(l) ? l.filter(e => e && Date.now() - (e.t || 0) < ESPERA_MAX_MS) : [];
+    } catch(err){ return []; }
+  }
+  function guardarEsperas(lista){
+    try{ localStorage.setItem(CLAVE_ESPERA_RESPUESTA, JSON.stringify(lista.slice(0, 10))); } catch(err){}
+  }
+  function claveEspera(e){ return e.tipo + ':' + (e.tipo === 'obra' ? e.proyectoId : e.leadId); }
+  function apuntarEspera(e){
+    if(!puedeContactarCliente()) return;
+    e.t = Date.now(); e.noAntes = 0;
+    const lista = leerEsperas().filter(x => claveEspera(x) !== claveEspera(e));
+    lista.unshift(e);
+    guardarEsperas(lista);
+  }
+  function nombreDeLead(l){ return (l.nombre && l.nombre !== '(no indicado)') ? l.nombre : ''; }
+  function apuntarEsperaRespuestaLead(lead){
+    if(!lead || !lead.id) return;
+    apuntarEspera({ tipo: 'lead', leadId: lead.id, nombre: nombreDeLead(lead) || lead.telefono || 'el cliente' });
+  }
+  function apuntarEsperaRespuestaObra(proyecto){
+    if(!proyecto || !proyecto.id || proyecto.estado !== 'presupuesto') return;
+    apuntarEspera({ tipo: 'obra', proyectoId: proyecto.id, nombre: proyecto.cliente || proyecto.nombre || 'el cliente' });
+  }
+  function quitarEspera(e){ guardarEsperas(leerEsperas().filter(x => claveEspera(x) !== claveEspera(e))); }
+  function hayAlgoEncima(){
+    const cam = document.getElementById('camaraObra');
+    return !!document.querySelector('.foto-modal.active') || !!(cam && cam.classList.contains('active'));
+  }
+  async function revisarEsperaRespuesta(){
+    if(!perfilActual || document.visibilityState !== 'visible' || respuestaActual || hayAlgoEncima()) return;
+    if(deshacerActual){ setTimeout(revisarEsperaRespuesta, 5500); return; } // que la barra de «Deshacer» no tape los botones
+    const ahora = Date.now();
+    const candidatas = leerEsperas().filter(e => ahora - e.t >= ESPERA_MIN_MS && ahora >= (e.noAntes || 0));
+    for(const e of candidatas){
+      let lead = null, obra = null;
+      try{
+        if(e.tipo === 'lead'){
+          lead = (await db.listar('leads', { id: e.leadId }))[0] || null;
+          if(!lead || ['Ganado', 'Perdido'].includes(lead.estado)){ quitarEspera(e); continue; }
+        } else {
+          obra = (await db.listar('proyectos', { id: e.proyectoId }))[0] || null;
+          if(!obra || obra.estado !== 'presupuesto'){ quitarEspera(e); continue; }
+        }
+      } catch(err){ return; /* sin conexión ni copia: se pregunta otro día */ }
+      if(respuestaActual || hayAlgoEncima()) return;
+      abrirRespuestaSheet(e, lead, obra);
+      return;
+    }
+  }
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible') setTimeout(revisarEsperaRespuesta, 700); });
+
+  const respuestaSheet = document.getElementById('respuestaSheet');
+  function botonRespuesta(accion, ico, texto, ayuda, clase){
+    return `<button type="button" class="resp-boton${clase ? ' ' + clase : ''}" data-resp="${accion}"><span class="ico">${ico}</span><span>${escapeHtml(texto)}${ayuda ? '<small>' + escapeHtml(ayuda) + '</small>' : ''}</span></button>`;
+  }
+  function abrirRespuestaSheet(e, lead, obra){
+    respuestaActual = { e, lead, obra };
+    const nombre = (lead ? nombreDeLead(lead) : (obra.cliente || '')) || e.nombre;
+    document.getElementById('respuestaTitulo').textContent = '💬 ¿Qué te ha dicho ' + nombre + '?';
+    const hace = haceCuantoBorrador(e.t).replace('ahora mismo', 'hace un momento');
+    let detalle = 'Le escribiste por WhatsApp ' + hace;
+    if(obra) detalle += ' · presupuesto de ' + euros(parseFloat(obra.ingreso) || 0);
+    else if(lead && lead.formulario) detalle += ' · ' + ({ 'Simulador': 'simulación', 'Presupuesto': 'pidió presupuesto', 'Visita técnica': 'pidió visita técnica' }[lead.formulario] || lead.formulario.toLowerCase());
+    document.getElementById('respuestaDetalle').textContent = detalle;
+    const cont = document.getElementById('respuestaBotones');
+    cont.innerHTML = obra
+      ? botonRespuesta('acepta', '✅', 'Lo acepta', 'Pasa a obra aceptada y le pones fecha', 'si')
+        + botonRespuesta('piensa', '🤔', 'Lo está pensando', 'Te lo recuerdo en unos días')
+        + botonRespuesta('no', '❌', 'No lo acepta', 'Queda como no aceptado', 'no')
+      : botonRespuesta('interesa', '👍', 'Le interesa', 'Siguiente: visita o presupuesto', 'si')
+        + botonRespuesta('piensa', '🤔', 'Lo está pensando', 'Te lo recuerdo en 3 días')
+        + botonRespuesta('no', '👎', 'No le interesa', 'El lead pasa a «Perdido»', 'no');
+    document.getElementById('btnRespuestaAunNo').textContent = 'Aún no me ha contestado';
+    respuestaSheet.classList.add('active');
+  }
+  function cerrarRespuestaSheet(){
+    respuestaSheet.classList.remove('active');
+    respuestaActual = null;
+  }
+  document.getElementById('btnRespuestaAunNo').addEventListener('click', ()=>{
+    const r = respuestaActual;
+    if(r && r.e && !r.hecho){
+      // Se vuelve a preguntar pasadas 2 h
+      guardarEsperas(leerEsperas().map(x => claveEspera(x) === claveEspera(r.e) ? Object.assign(x, { noAntes: Date.now() + ESPERA_REPITE_MS }) : x));
+    }
+    cerrarRespuestaSheet();
+  });
+  // Tras contestar: si hay otro esperando respuesta, se pregunta también.
+  function siguienteRespuesta(){
+    cerrarRespuestaSheet();
+    setTimeout(revisarEsperaRespuesta, 900);
+  }
+  async function notaRespuesta(clienteId, texto){
+    if(!clienteId) return;
+    try{ await db.crear('notas_cliente', { cliente_id: clienteId, tipo: 'comentario', etiqueta: 'whatsapp', texto }); } catch(err){}
+  }
+  // «Lo está pensando»: próximo paso del cliente dentro de 3 días (sale en «Lo que toca hoy» y en la Agenda).
+  async function recordatorioCliente(clienteId, texto){
+    if(!clienteId) return null;
+    try{
+      const antes = (await db.listar('clientes', { id: clienteId }))[0];
+      if(!antes) return null;
+      const fecha = sumarDiasISO(hoyISO(), 3);
+      const filas = await db.actualizar('clientes', { id: clienteId }, { proximo_paso: texto, proximo_paso_fecha: fecha });
+      if(!filas || !filas.length) return null;
+      return { fecha, antes: { proximo_paso: antes.proximo_paso || null, proximo_paso_fecha: antes.proximo_paso_fecha || null } };
+    } catch(err){ return null; }
+  }
+  async function responderQueDijo(accion){
+    const r = respuestaActual;
+    if(!r || (r.hecho && !['visita', 'presupuesto', 'luego'].includes(accion))) return;
+    const { e, lead, obra } = r;
+    const nombre = (lead ? nombreDeLead(lead) : (obra.cliente || '')) || e.nombre;
+    const clienteId = (lead && lead.cliente_id) || (obra && obra.cliente_id) || null;
+    respuestaSheet.querySelectorAll('[data-resp]').forEach(b => b.disabled = true);
+    if(accion === 'luego'){ quitarEspera(e); siguienteRespuesta(); return; }
+    if(accion === 'visita' || accion === 'presupuesto'){
+      quitarEspera(e);
+      cerrarRespuestaSheet();
+      setTimeout(()=>{ // deja que la hoja se cierre (y su paso del historial) antes de abrir lo siguiente
+        if(accion === 'visita') abrirCita(null, { tipo: 'visita', cliente_nombre: nombreDeLead(lead), telefono: lead.telefono || '', direccion: lead.zona || '', lead_id: lead.id });
+        else crearPresupuestoDesdeLead(lead);
+      }, 350);
+      return;
+    }
+    r.hecho = true;
+    quitarEspera(e);
+    if(accion === 'interesa'){
+      notaRespuesta(clienteId, 'Contestó por WhatsApp: le interesa');
+      if(lead.estado === 'Nuevo') guardarEnvioLead(lead, { estado: 'Contactado' });
+      // Segundo paso: qué hacemos ahora
+      document.getElementById('respuestaTitulo').textContent = '👍 ¡Bien! ¿Qué hacemos ahora?';
+      document.getElementById('respuestaDetalle').textContent = 'A ' + nombre + ' le interesa.';
+      document.getElementById('respuestaBotones').innerHTML =
+        (puedeAgendar() ? botonRespuesta('visita', '📅', 'Agendar visita', 'Para ver la obra y medir') : '')
+        + (tienePermiso('editar_presupuesto') ? botonRespuesta('presupuesto', '🧾', 'Hacer presupuesto', 'Con sus datos ya puestos') : '')
+        + botonRespuesta('luego', '⏳', 'Lo dejo para luego', '');
+      document.getElementById('btnRespuestaAunNo').textContent = 'Cerrar';
+      return;
+    }
+    if(accion === 'piensa'){
+      notaRespuesta(clienteId, obra ? 'Contestó por WhatsApp: está pensando el presupuesto' : 'Contestó por WhatsApp: lo está pensando');
+      // Con un presupuesto enviado a un lead, ya sale solo «Reenviar presupuesto» a los 3 días.
+      let leadEnviado = null;
+      if(obra){ try{ leadEnviado = (await leadsDeProyecto(obra)).find(l => l.estado === 'Presupuesto enviado') || null; } catch(err){} }
+      if(leadEnviado){
+        toast('Apuntado. Si en 3 días no te dice nada, te saldrá en «Lo que toca hoy» para reenviárselo.');
+        siguienteRespuesta();
+        return;
+      }
+      const rec = await recordatorioCliente(clienteId, obra ? 'Preguntar a ' + nombre + ' por el presupuesto' : 'Volver a hablar con ' + nombre + ': lo estaba pensando');
+      siguienteRespuesta();
+      if(rec){
+        ofrecerDeshacer('🤔 Te lo recuerdo el ' + fechaObraTexto(rec.fecha), async ()=>{
+          const f = await db.actualizar('clientes', { id: clienteId }, rec.antes);
+          if(!f || !f.length) throw new Error();
+          toast('Deshecho: sin recordatorio.');
+          refrescarTrasDeshacer();
+        });
+        refrescarTrasDeshacer();
+      } else toast('Apuntado: lo está pensando.');
+      return;
+    }
+    // Sí o no al presupuesto, o «no le interesa»
+    siguienteRespuesta();
+    if(obra){
+      const acepta = accion === 'acepta';
+      notaRespuesta(clienteId, acepta ? 'Contestó por WhatsApp: acepta el presupuesto' : 'Contestó por WhatsApp: no acepta el presupuesto');
+      let leadObra = null;
+      try{ leadObra = (await leadsDeProyecto(obra))[0] || null; } catch(err){}
+      if(leadObra){ await responderPresupuestoDesdeUrgente(leadObra, obra, acepta); refrescarTrasDeshacer(obra); return; }
+      const nuevo = acepta ? 'aceptado' : 'rechazado';
+      const antes = { estado: obra.estado, finalizado_en: obra.finalizado_en || null };
+      try{
+        const filas = await db.actualizar('proyectos', { id: obra.id }, { estado: nuevo });
+        if(!filas || !filas.length) throw errorDeBase('SIN_PERMISO');
+        obra.estado = nuevo;
+        const promesaLeads = trasCambioEstadoObra(obra, nuevo);
+        registrarHistorial(obra, 'cambio_estado', acepta ? 'Presupuesto aceptado por el cliente: pasa a «Aceptada»' : 'Presupuesto no aceptado por el cliente', { proyecto_id: obra.id });
+        if(typeof detalleProyectoCache !== 'undefined') delete detalleProyectoCache[obra.nombre];
+        ofrecerDeshacer(acepta ? '✅ Aceptado: ya es una obra' : 'Presupuesto no aceptado', ()=> deshacerCambioObra(obra, antes, promesaLeads));
+        refrescarTrasDeshacer(obra);
+      } catch(err){ toast(mensajeErrorObra(err, 'No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.')); }
+      return;
+    }
+    // Lead: no le interesa → «Perdido», con Deshacer
+    notaRespuesta(clienteId, 'Contestó por WhatsApp: no le interesa');
+    const anterior = lead.estado;
+    try{
+      const filas = await db.actualizar('leads', { id: lead.id }, { estado: 'Perdido' });
+      if(!Array.isArray(filas) || !filas.length) throw errorDeBase('SIN_PERMISO');
+      lead.estado = 'Perdido';
+      ofrecerDeshacer((nombre || 'Lead') + ': no le interesa', async ()=>{
+        const f = await db.actualizar('leads', { id: lead.id }, { estado: anterior });
+        if(!Array.isArray(f) || !f.length) throw new Error();
+        lead.estado = anterior;
+        toast('Deshecho: vuelve a «' + anterior + '».');
+        refrescarTrasDeshacer();
+      });
+      refrescarTrasDeshacer();
+    } catch(err){ toast('No se pudo guardar. Revisa tu conexión.'); }
+  }
+  document.getElementById('respuestaBotones').addEventListener('click', ev=>{
+    const b = ev.target.closest('[data-resp]');
+    if(b && !b.disabled) responderQueDijo(b.dataset.resp);
+  });
+
   // ---------- Pantalla «Urgente» ----------
   // v2.66: el cliente contestó: el lead pasa a Ganado/Perdido y, si tiene obra esperando, la obra a En proceso/Rechazado.
   async function responderPresupuestoDesdeUrgente(lead, obra, acepta){
@@ -7688,6 +7933,7 @@
       crearPresupuestoDesdeLead(Object.assign({}, l, u.cita && u.cita.direccion ? { direccion: u.cita.direccion } : {}));
     } else if(accion === 'preguntar'){
       window.open(`https://wa.me/${normalizarTelefonoWhatsapp(l.telefono || '')}?text=${encodeURIComponent(textoPreguntarSimulacion(l))}`, '_blank');
+      apuntarEsperaRespuestaLead(l);
       const cambios = { mensaje_enviado_at: new Date().toISOString() };
       if(['Nuevo', 'Revisar'].includes(l.estado)) cambios.estado = 'Contactado';
       await guardarEnvioLead(l, cambios);
