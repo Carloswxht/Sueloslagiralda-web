@@ -2728,7 +2728,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.76 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.77 · 6 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -11547,6 +11547,8 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     document.getElementById('aDuracionVisita').value = String(cp.durVisita);
   }
 
+  // v2.77: el botón no estaba enlazado y «Guardar ajustes» no hacía nada.
+  document.getElementById('btnGuardarAjustes').addEventListener('click', () => guardarAjustes());
   async function guardarAjustes(){
     const margenIngresado = parseFloat(document.getElementById('aMargen').value) || 0;
     if(margenIngresado >= 100){
