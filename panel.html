@@ -1174,6 +1174,13 @@
   .proy-respuesta-si{ background:#E8F3E8; color:#2C6B3F; border:1px solid #B9D8BB; }
   .proy-respuesta-no{ background:#FBECEA; color:#A33A2B; border:1px solid #EBC3BC; }
   .arranque-ayuda{ margin:-4px 0 12px; font-size:0.8rem; color:var(--walnut-soft,#6e4626); }
+  /* v2.76: fechas que se proponen solas */
+  .propuesta-fechas{ background:#FBF6EA; border:1px solid #E8D3A0; border-radius:10px; padding:10px 12px; margin:0 0 12px; font-size:0.84rem; color:var(--walnut); line-height:1.4; }
+  .propuesta-fechas strong{ font-weight:700; }
+  .propuesta-fechas .propuesta-nota{ display:block; font-size:0.76rem; color:var(--walnut-soft,#6e4626); margin-top:2px; }
+  .propuesta-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .propuesta-chip{ border:1px solid #D9C48F; background:#fff; color:var(--walnut); border-radius:999px; padding:7px 11px; font:inherit; font-size:0.8rem; font-weight:600; cursor:pointer; }
+  .propuesta-chip.activo{ background:var(--walnut, #2A2118); border-color:var(--walnut, #2A2118); color:#fff; }
   .arranque-fechas{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
   .arranque-fechas label{ display:flex; flex-direction:column; gap:4px; font-size:0.76rem; color:var(--walnut-soft,#6e4626); }
   .arranque-fechas input{ padding:10px 8px; border:1px solid var(--line,#e7e0d2); border-radius:8px; font:inherit; font-size:0.9rem; background:#fff; color:var(--walnut); min-width:0; }
@@ -2083,6 +2090,33 @@
         <input type="url" id="aEnlaceResenas" placeholder="https://g.page/r/.../review">
       </div>
 
+      <div class="presu-divider">Agenda — para proponer fechas</div>
+      <p class="presu-hint">Con esto el panel te propone el día de empezar una obra y los huecos para las visitas. Siempre puedes cambiar la fecha a mano.</p>
+      <div class="presu-group">
+        <label>Metros cuadrados que hacéis al día <span class="opt">(m²)</span></label>
+        <input type="number" id="aM2Dia" placeholder="30" min="1" step="1">
+      </div>
+      <div class="presu-group">
+        <label class="presu-check"><input type="checkbox" id="aTrabajaSabado"> Trabajamos también los sábados</label>
+      </div>
+      <div class="presu-group">
+        <label>Visitas por la mañana <span class="opt">(de – a)</span></label>
+        <div class="cita-fila"><input type="time" id="aVisitaManianaDesde"><input type="time" id="aVisitaManianaHasta"></div>
+      </div>
+      <div class="presu-group">
+        <label>Visitas por la tarde <span class="opt">(de – a; vacío = sin visitas por la tarde)</span></label>
+        <div class="cita-fila"><input type="time" id="aVisitaTardeDesde"><input type="time" id="aVisitaTardeHasta"></div>
+      </div>
+      <div class="presu-group">
+        <label>Cuánto dura una visita</label>
+        <select id="aDuracionVisita">
+          <option value="30">30 minutos</option>
+          <option value="60">1 hora</option>
+          <option value="90">1 hora y media</option>
+          <option value="120">2 horas</option>
+        </select>
+      </div>
+
       <div class="presu-divider">Suelo — precios por defecto</div>
       <p class="presu-hint">Estos valores aparecerán ya rellenos cada vez que abras el Presupuestador, para no escribirlos cada vez.</p>
       <div class="presu-group">
@@ -2353,6 +2387,7 @@
       <button type="button" class="cita-tipo" data-tipo="reunion">🤝 Reunión</button>
       <button type="button" class="cita-tipo" data-tipo="otro">📅 Otra</button>
     </div>
+    <div class="propuesta-fechas" id="citaHuecos" hidden></div>
     <div class="cita-fila">
       <label>Día<input type="date" id="citaFecha"></label>
       <label>Hora<input type="time" id="citaHora"></label>
@@ -2491,6 +2526,7 @@
     <p class="pendiente-sheet-proyecto" id="arranqueSheetProyecto"></p>
     <p class="arranque-ayuda">Ponle fecha para que salga en la Agenda y el equipo la vea. Puedes dejarlo para luego.</p>
     <div class="cita-etiqueta">¿Cuándo empieza la obra?</div>
+    <div class="propuesta-fechas" id="arranquePropuesta" hidden></div>
     <div class="arranque-fechas">
       <label>Empieza<input type="date" id="arranqueInicio"></label>
       <label>Termina<input type="date" id="arranqueFin"></label>
@@ -2692,7 +2728,7 @@
   // Negocio de este panel dentro del gremio «suelos» (comun.negocios.slug). Es configuración, no código propio del cliente.
   const NEGOCIO_SLUG = 'suelos-la-giralda';
   const IVA_PORCENTAJE = 21; // España. Si cambia, se actualiza aquí una sola vez.
-  const VERSION_PANEL = 'v2.75 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
+  const VERSION_PANEL = 'v2.76 · 5 dic 2026'; // subirla en cada entrega (PLATAFORMA.md: versión visible)
 
   // Frases claras para los códigos de error que devuelve la base.
   const MENSAJES_ERROR = {
@@ -3345,6 +3381,143 @@
   function horaCorta(h){ return h ? String(h).slice(0, 5) : ''; }
   function diasEntreISO(a, b){ return Math.round((fechaDeISO(b) - fechaDeISO(a)) / 86400000); }
 
+  // ---------- v2.76: fechas que se proponen solas ----------
+  // Lo que se usa para proponer: m² al día, si se trabaja el sábado, horario y duración de las visitas
+  // (Ajustes → Agenda; sin guardar, valores por defecto). Nunca reserva nada: solo rellena la propuesta.
+  function configPlanificacion(){
+    const c = ajustesConfig || {};
+    const franjas = String(c.horario_visitas || '09:00-14:00,16:00-19:00').split(',')
+      .map(t => t.trim().split('-').map(x => x.trim().slice(0, 5))).filter(f => f.length === 2 && /^\d\d:\d\d$/.test(f[0]) && /^\d\d:\d\d$/.test(f[1]) && f[0] < f[1]);
+    return {
+      m2Dia: parseFloat(c.m2_por_dia) > 0 ? parseFloat(c.m2_por_dia) : 30,
+      sabado: !!c.trabaja_sabado,
+      franjas: c.horario_visitas === null && 'horario_visitas' in c ? [] : franjas,
+      durVisita: parseInt(c.duracion_visita_min, 10) > 0 ? parseInt(c.duracion_visita_min, 10) : 60
+    };
+  }
+  function esDiaDeTrabajo(iso, cp){
+    const d = fechaDeISO(iso).getDay(); // 0 domingo … 6 sábado
+    return d !== 0 && (d !== 6 || cp.sabado);
+  }
+  function siguienteDiaDeTrabajo(iso, cp){
+    let d = iso;
+    for(let i = 0; i < 14 && !esDiaDeTrabajo(d, cp); i++) d = sumarDiasISO(d, 1);
+    return d;
+  }
+  // Días de trabajo de una obra que empieza en «inicio» y dura «dias» (salta domingos y, si no se trabaja, sábados)
+  function diasDeObra(inicio, dias, cp){
+    const lista = [];
+    let d = siguienteDiaDeTrabajo(inicio, cp);
+    for(let i = 0; i < 60 && lista.length < dias; i++){
+      if(esDiaDeTrabajo(d, cp)) lista.push(d);
+      d = sumarDiasISO(d, 1);
+    }
+    return lista;
+  }
+  function diasParaMetros(m2, cp){ return Math.max(1, Math.ceil((parseFloat(m2) || 0) / cp.m2Dia)); }
+  // Cada persona puede estar en una obra distinta el mismo día (Carlos, 5 dic): la ocupación se mira por persona.
+  // Una obra sin nadie asignado no ocupa a nadie (no se sabe quién va).
+  function obrasActivasAgenda(excluirId){
+    return (agendaDatos.obras || []).filter(o => {
+      if(excluirId != null && String(o.id) === String(excluirId)) return false;
+      return o.fecha_inicio && !['finalizado', 'cancelado', 'rechazado', 'presupuesto'].includes(o.estado);
+    });
+  }
+  function idsDe(lista){ return (Array.isArray(lista) ? lista : []).map(String); }
+  function obraEnDia(o, iso){ return iso >= o.fecha_inicio && iso <= (o.fecha_fin || o.fecha_inicio); }
+  // ¿Esta persona tiene obra ese día?
+  function personaEnObra(id, iso, obras){ return obras.some(o => obraEnDia(o, iso) && idsDe(o.instaladores_ids).includes(String(id))); }
+  // Grupos a probar: los elegidos juntos; si no hay nadie elegido, cada persona del equipo por separado.
+  // Sin equipo cargado, un solo grupo vacío: entonces cualquier obra ocupa el día.
+  function gruposParaProponer(quienes){
+    const elegidos = idsDe(quienes);
+    if(elegidos.length) return [elegidos];
+    const equipo = (equipoParaAsignarCache || []).map(u => String(u.id));
+    return equipo.length ? equipo.map(id => [id]) : [[]];
+  }
+  function grupoLibreEnDia(grupo, iso, obras){
+    if(!grupo.length) return !obras.some(o => obraEnDia(o, iso));
+    return grupo.every(id => !personaEnObra(id, iso, obras));
+  }
+  function nombreDeId(id){ return ((equipoParaAsignarCache || []).find(u => String(u.id) === String(id)) || {}).nombre || ''; }
+  // Primeros huecos libres para una obra de «dias» días: hasta 3, sin solaparse entre sí.
+  // Sin nadie elegido, cada opción dice quién está libre esos días.
+  function proponerFechasObra(dias, quienes, excluirId){
+    const cp = configPlanificacion();
+    const obras = obrasActivasAgenda(excluirId);
+    const grupos = gruposParaProponer(quienes);
+    const conNombre = !idsDe(quienes).length && grupos[0].length > 0;
+    const opciones = [];
+    let desde = sumarDiasISO(hoyISO(), 1);
+    for(let intentos = 0; intentos < 120 && opciones.length < 3; intentos++){
+      desde = siguienteDiaDeTrabajo(desde, cp);
+      const tramo = diasDeObra(desde, dias, cp);
+      const libres = tramo.length === dias ? grupos.filter(g => tramo.every(d => grupoLibreEnDia(g, d, obras))) : [];
+      if(libres.length){
+        // si están todos libres no hace falta decir quién
+        const libresIds = conNombre && libres.length < grupos.length ? libres.map(g => g[0]) : [];
+        opciones.push({ inicio: tramo[0], fin: tramo[tramo.length - 1], dias, libres: libresIds });
+        desde = sumarDiasISO(tramo[tramo.length - 1], 1);
+      } else desde = sumarDiasISO(desde, 1);
+    }
+    return opciones;
+  }
+  function textoTramo(o){
+    return o.inicio === o.fin ? textoDiaAgenda(o.inicio) : textoDiaAgenda(o.inicio) + ' → ' + textoDiaAgenda(o.fin);
+  }
+  function textoLibres(o){
+    const nombres = (o.libres || []).map(nombreDeId).filter(Boolean);
+    if(!nombres.length) return '';
+    return nombres.length > 2 ? nombres.slice(0, 2).join(', ') + ' y ' + (nombres.length - 2) + ' más' : nombres.join(' y ');
+  }
+  // Huecos para una visita: próximos días de trabajo, dentro del horario de visitas.
+  // Libre si quien va (o, sin nadie elegido, alguien del equipo) no tiene otra cita a esa hora;
+  // si ese día está en una obra, solo por la tarde (la última franja).
+  function aMinutos(h){ const [a, b] = String(h).slice(0, 5).split(':'); return parseInt(a, 10) * 60 + parseInt(b, 10); }
+  function deMinutos(m){ return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+  function proponerHuecosVisita(quienes, cuantos, excluirCitaId){
+    const cp = configPlanificacion();
+    if(!cp.franjas.length) return [];
+    const obras = obrasActivasAgenda(null);
+    const grupos = gruposParaProponer(quienes);
+    const citas = (agendaDatos.citas || []).filter(c => c.estado !== 'cancelada' && c.hora && c.fecha
+      && (excluirCitaId == null || String(c.id) !== String(excluirCitaId)));
+    const ultima = cp.franjas.length > 1 ? cp.franjas[cp.franjas.length - 1] : null;
+    // ¿Puede esta persona (o el grupo vacío) a esa hora?
+    const puede = (id, dia, m, franja, delDia) => {
+      const enObra = id == null ? obras.some(o => obraEnDia(o, dia)) : personaEnObra(id, dia, obras);
+      if(enObra && franja !== ultima) return false;
+      return !delDia.some(c => (id == null || !c.ids.length || c.ids.includes(String(id))) && m < c.f && m + cp.durVisita > c.i);
+    };
+    const ahora = new Date();
+    const minAhora = ahora.getHours() * 60 + ahora.getMinutes() + 60; // hoy, como pronto dentro de una hora
+    const huecos = [];
+    let dia = hoyISO();
+    for(let n = 0; n < 21 && huecos.length < cuantos; n++, dia = sumarDiasISO(dia, 1)){
+      if(!esDiaDeTrabajo(dia, cp)) continue;
+      const delDia = citas.filter(c => c.fecha === dia).map(c => { const i = aMinutos(c.hora); return { i, f: i + (c.duracion_min || cp.durVisita), ids: idsDe(c.asignados_ids) }; });
+      let puestos = 0;
+      for(const franja of cp.franjas){
+        const [a, b] = franja;
+        for(let m = aMinutos(a); m + cp.durVisita <= aMinutos(b) && huecos.length < cuantos; m += cp.durVisita){
+          if(dia === hoyISO() && m < minAhora) continue;
+          const libre = grupos.some(g => g.length ? g.every(id => puede(id, dia, m, franja, delDia)) : puede(null, dia, m, franja, delDia));
+          if(!libre) continue;
+          huecos.push({ fecha: dia, hora: deMinutos(m) });
+          // como mucho 2 huecos por día, para enseñar varios días
+          if(++puestos >= 2) break;
+        }
+        if(puestos >= 2) break;
+      }
+    }
+    return huecos;
+  }
+  function textoHueco(h){
+    const manana = sumarDiasISO(hoyISO(), 1);
+    const dia = h.fecha === hoyISO() ? 'Hoy' : h.fecha === manana ? 'Mañana' : textoDiaAgenda(h.fecha);
+    return dia + ' · ' + h.hora;
+  }
+
   async function cargarDatosAgenda(){
     if(equipoParaAsignarCache.length === 0){
       try{
@@ -3562,10 +3735,35 @@
     cont.querySelectorAll('.cita-asignado').forEach(b => b.addEventListener('click', ()=>{
       if(citaAsignadosSel.has(b.dataset.id)) citaAsignadosSel.delete(b.dataset.id); else citaAsignadosSel.add(b.dataset.id);
       pintarAsignadosCita();
+      pintarHuecosCita();
+    }));
+  }
+  // v2.76: huecos libres para una cita nueva de visita o medición
+  ['citaFecha', 'citaHora'].forEach(id => document.getElementById(id).addEventListener('change', ()=> pintarHuecosCita()));
+  function pintarHuecosCita(){
+    const caja = document.getElementById('citaHuecos');
+    if(citaEditando || !['visita', 'medicion'].includes(citaTipoSel) || !puedeAgendar()){ caja.hidden = true; return; }
+    const huecos = proponerHuecosVisita([...citaAsignadosSel], 6);
+    if(!huecos.length){ caja.hidden = true; return; }
+    const f = document.getElementById('citaFecha').value, h = document.getElementById('citaHora').value;
+    const cp = configPlanificacion();
+    caja.innerHTML = '💡 <strong>Huecos libres</strong> <span class="propuesta-nota">Sin pisar otras citas de quien va; si esa persona está en una obra ese día, solo por la tarde. Toca uno o pon la hora a mano.</span>'
+      + '<div class="propuesta-chips">' + huecos.map((x, i) => `<button type="button" class="propuesta-chip${x.fecha === f && x.hora === h ? ' activo' : ''}" data-i="${i}">${escapeHtml(textoHueco(x))}</button>`).join('') + '</div>';
+    caja.hidden = false;
+    caja.querySelectorAll('.propuesta-chip').forEach(b => b.addEventListener('click', ()=>{
+      const x = huecos[parseInt(b.dataset.i, 10)];
+      document.getElementById('citaFecha').value = x.fecha;
+      document.getElementById('citaHora').value = x.hora;
+      if(!document.getElementById('citaDuracion').value){
+        const dur = String(cp.durVisita);
+        if([...document.getElementById('citaDuracion').options].some(o => o.value === dur)) document.getElementById('citaDuracion').value = dur;
+      }
+      pintarHuecosCita();
     }));
   }
   function pintarTipoCita(){
     document.querySelectorAll('.cita-tipo').forEach(b => b.classList.toggle('activo', b.dataset.tipo === citaTipoSel));
+    pintarHuecosCita();
   }
   function datosFormCita(){
     return {
@@ -3606,6 +3804,7 @@
         equipoParaAsignarCache = resEquipo.ok ? await resEquipo.json() : [];
       } catch(err){}
     }
+    if(!cita){ try{ await cargarDatosAgenda(); } catch(err){ /* sin agenda: sin huecos */ } }
     citaEditando = cita || null;
     const v = Object.assign({ tipo: 'visita', fecha: hoyISO() }, valores || {}, cita || {});
     citaExtra = cita ? {} : { lead_id: v.lead_id || null, proyecto_id: v.proyecto_id || null };
@@ -3624,6 +3823,18 @@
     const editable = puedeAgendar();
     citaSheet.querySelectorAll('input, select, textarea').forEach(el => { el.disabled = !editable; });
     document.getElementById('btnGuardarCita').hidden = !editable;
+    // v2.76: visita nueva sin día elegido → se propone ya el primer hueco libre
+    if(!cita && ['visita', 'medicion'].includes(citaTipoSel) && !(valores && valores.fecha) && editable){
+      const primero = proponerHuecosVisita([...citaAsignadosSel], 1)[0];
+      if(primero){
+        document.getElementById('citaFecha').value = primero.fecha;
+        document.getElementById('citaHora').value = primero.hora;
+        if(!document.getElementById('citaDuracion').value){
+          const dur = String(configPlanificacion().durVisita);
+          if([...document.getElementById('citaDuracion').options].some(o => o.value === dur)) document.getElementById('citaDuracion').value = dur;
+        }
+      }
+    }
     pintarTipoCita();
     pintarAsignadosCita();
     pintarAccionesCita(cita);
@@ -5518,8 +5729,68 @@
     cont.querySelectorAll('.cita-asignado').forEach(b => b.addEventListener('click', ()=>{
       if(arranqueQuienSel.has(b.dataset.id)) arranqueQuienSel.delete(b.dataset.id); else arranqueQuienSel.add(b.dataset.id);
       pintarArranqueQuien();
+      pintarPropuestaArranque();
     }));
   }
+  // v2.76: propuesta de fechas en la hoja de arranque
+  let arranqueFechasTocadas = false;
+  function diasDeLaObra(proyecto){
+    let m2 = parseFloat(proyecto.metros_cuadrados);
+    if(!(m2 > 0)){
+      try{
+        const d = typeof proyecto.presupuesto_datos === 'string' ? JSON.parse(proyecto.presupuesto_datos) : proyecto.presupuesto_datos;
+        m2 = parseFloat(d && d.m2);
+      } catch(err){}
+    }
+    return { m2: m2 > 0 ? m2 : null, dias: m2 > 0 ? diasParaMetros(m2, configPlanificacion()) : 1 };
+  }
+  function pintarPropuestaArranque(){
+    const caja = document.getElementById('arranquePropuesta');
+    const proyecto = arranqueProyecto;
+    if(!proyecto){ caja.hidden = true; return; }
+    const cp = configPlanificacion();
+    const { m2, dias } = diasDeLaObra(proyecto);
+    const opciones = proponerFechasObra(dias, [...arranqueQuienSel], proyecto.id);
+    if(!opciones.length){ caja.hidden = true; return; }
+    const quien = arranqueQuienSel.size ? [...arranqueQuienSel].map(nombreDeId).filter(Boolean).join(', ') : '';
+    const inicioActual = document.getElementById('arranqueInicio').value;
+    const libres0 = textoLibres(opciones[0]);
+    caja.innerHTML = '💡 <strong>Primer hueco libre' + (quien ? ' de ' + escapeHtml(quien) : '') + ':</strong> ' + escapeHtml(textoTramo(opciones[0])) + (libres0 ? ' · libre: ' + escapeHtml(libres0) : '')
+      + '<span class="propuesta-nota">' + (m2 ? dias + (dias === 1 ? ' día' : ' días') + ' para ' + String(m2).replace('.', ',') + ' m² (a ' + String(cp.m2Dia).replace('.', ',') + ' m² al día)' : 'Sin m² en el presupuesto: se cuenta 1 día') + '. Se mira cada persona por separado: otro puede estar en otra obra esos días. Toca otra opción o cambia la fecha a mano.</span>'
+      + '<div class="propuesta-chips">' + opciones.map((o, i) => { const l = textoLibres(o); return `<button type="button" class="propuesta-chip${o.inicio === inicioActual ? ' activo' : ''}" data-i="${i}">${escapeHtml(textoTramo(o))}${l ? ' · ' + escapeHtml(l) : ''}</button>`; }).join('') + '</div>';
+    caja.hidden = false;
+    caja.querySelectorAll('.propuesta-chip').forEach(b => b.addEventListener('click', ()=>{
+      const o = opciones[parseInt(b.dataset.i, 10)];
+      document.getElementById('arranqueInicio').value = o.inicio;
+      document.getElementById('arranqueFin').value = o.fin;
+      arranqueFechasTocadas = true;
+      // Sin nadie elegido, al tocar una opción se pone a quien está libre esos días
+      if(!arranqueQuienSel.size && (o.libres || []).length && puedeAsignarInstalador()){
+        arranqueQuienSel.add(String(o.libres[0]));
+        pintarArranqueQuien();
+      }
+      pintarPropuestaArranque();
+    }));
+    // Si aún no se ha tocado nada, se rellena con la primera
+    if(!arranqueFechasTocadas && !proyecto.fecha_inicio){
+      document.getElementById('arranqueInicio').value = opciones[0].inicio;
+      document.getElementById('arranqueFin').value = opciones[0].fin;
+      caja.querySelector('.propuesta-chip').classList.add('activo');
+    }
+  }
+  document.getElementById('arranqueInicio').addEventListener('change', ()=>{
+    // Al cambiar el inicio a mano, el fin se calcula por los m²
+    arranqueFechasTocadas = true;
+    const inicio = document.getElementById('arranqueInicio').value;
+    if(inicio && arranqueProyecto){
+      // el día elegido cuenta como el primero aunque sea sábado; los demás, días de trabajo
+      const dias = diasDeLaObra(arranqueProyecto).dias;
+      const tramo = [inicio].concat(dias > 1 ? diasDeObra(sumarDiasISO(inicio, 1), dias - 1, configPlanificacion()) : []);
+      if(tramo.length) document.getElementById('arranqueFin').value = tramo[tramo.length - 1];
+    }
+    pintarPropuestaArranque();
+  });
+  document.getElementById('arranqueFin').addEventListener('change', ()=>{ arranqueFechasTocadas = true; });
   async function abrirArranqueSheet(proyecto){
     if(puedeAsignarInstalador() && equipoParaAsignarCache.length === 0){
       try{
@@ -5527,6 +5798,8 @@
         equipoParaAsignarCache = resEquipo.ok ? await resEquipo.json() : [];
       } catch(err){}
     }
+    try{ await cargarDatosAgenda(); } catch(err){ /* sin agenda: sin propuesta */ }
+    arranqueFechasTocadas = false;
     arranqueProyecto = proyecto;
     arranqueQuienSel = new Set((Array.isArray(proyecto.instaladores_ids) ? proyecto.instaladores_ids : []).map(String));
     document.getElementById('arranqueSheetProyecto').textContent = proyecto.cliente || proyecto.nombre || '';
@@ -5534,6 +5807,7 @@
     document.getElementById('arranqueFin').value = proyecto.fecha_fin || '';
     document.getElementById('btnGuardarArranque').disabled = false;
     pintarArranqueQuien();
+    pintarPropuestaArranque();
     arranqueSheet.classList.add('active');
   }
   function cerrarArranqueSheet(){ arranqueSheet.classList.remove('active'); arranqueProyecto = null; }
@@ -11263,6 +11537,14 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
     document.getElementById('aDificultadRodapieMedia').value = ajustesConfig.dificultad_rodapie_media_pct ?? DIFICULTAD_RODAPIE_PCT_DEFECTO.media;
     document.getElementById('aDificultadRodapieAlta').value = ajustesConfig.dificultad_rodapie_alta_pct ?? DIFICULTAD_RODAPIE_PCT_DEFECTO.alta;
     actualizarEtiquetasDificultad();
+    // v2.76: agenda
+    const cp = configPlanificacion();
+    document.getElementById('aM2Dia').value = cp.m2Dia;
+    document.getElementById('aTrabajaSabado').checked = cp.sabado;
+    const [fm, ft] = [cp.franjas[0] || ['', ''], cp.franjas[1] || ['', '']];
+    document.getElementById('aVisitaManianaDesde').value = fm[0]; document.getElementById('aVisitaManianaHasta').value = fm[1];
+    document.getElementById('aVisitaTardeDesde').value = ft[0]; document.getElementById('aVisitaTardeHasta').value = ft[1];
+    document.getElementById('aDuracionVisita').value = String(cp.durVisita);
   }
 
   async function guardarAjustes(){
@@ -11311,6 +11593,17 @@ ${utilidadNeta >= 0 ? 'Tu negocio está dejando ganancia por encima de los gasto
       dificultad_rodapie_media_pct: parseFloat(document.getElementById('aDificultadRodapieMedia').value) || 0,
       dificultad_rodapie_alta_pct: parseFloat(document.getElementById('aDificultadRodapieAlta').value) || 0
     };
+    // v2.76: la agenda solo se guarda si la base ya tiene sus columnas (datos/cambios/2026-12-05-planificacion.sql)
+    if(ajustesConfig && 'm2_por_dia' in ajustesConfig){
+      const v = id => document.getElementById(id).value;
+      const franjas = [[v('aVisitaManianaDesde'), v('aVisitaManianaHasta')], [v('aVisitaTardeDesde'), v('aVisitaTardeHasta')]]
+        .filter(([a, b]) => a && b);
+      if(franjas.some(([a, b]) => a >= b)){ toast('En el horario de visitas, la hora «de» tiene que ir antes que la hora «a».'); return; }
+      payload.m2_por_dia = Math.max(1, parseFloat(v('aM2Dia')) || 30);
+      payload.trabaja_sabado = document.getElementById('aTrabajaSabado').checked;
+      payload.horario_visitas = franjas.map(f => f.join('-')).join(',') || null;
+      payload.duracion_visita_min = parseInt(v('aDuracionVisita'), 10) || 60;
+    }
     try{
       const res = await dbFetch('/rest/v1/ajustes?id=eq.1', {
         method: 'PATCH',
