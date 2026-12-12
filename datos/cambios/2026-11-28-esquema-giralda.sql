@@ -229,7 +229,7 @@ create table if not exists giralda.ajustes_giralda (
 );
 
 insert into giralda.ajustes_giralda (negocio_id, negocio_nombre, negocio_telefono, negocio_web)
-select id, 'Suelos La Giralda', '605288673', 'sueloslagiralda.es' from comun.negocios where slug = 'suelos-la-giralda'
+select id, 'Suelos La Giralda', '665322336', 'sueloslagiralda.es' from comun.negocios where slug = 'suelos-la-giralda'
 on conflict (negocio_id) do nothing;
 
 -- ---------- Registro de subidas públicas (freno contra abusos del simulador) ----------
