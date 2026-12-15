@@ -87,6 +87,10 @@ Las bases comunes están en PLATAFORMA.md (copia de la maestra de Carloswxht/Aut
 - Anotar que `https://sueloslagiralda.es/**` ya está en las Redirect URLs de Supabase (lo añadió Carlos el 29 nov).
 - Producto **SueloPro** (6 dic): el gremio Suelos pasa a producto con repositorio `Carloswxht/SueloPro` y dirección `suelos.autonomialab.es` (carpeta `suelos`, sufijo `_suelos`; `Sueloslagiralda-web` queda como la web de su primer cliente). `https://suelos.autonomialab.es/**` ya está en las Redirect URLs (6 dic).
 
+## Teléfono oficial (12 dic 2026)
+- Carlos: el teléfono oficial de Suelos La Giralda es **665 32 23 36** (WhatsApp `34665322336`). Cambiado en toda la web (portada, pie, botón flotante, formularios, simulador, simulación, `resultado.html`, `simulacion-suelo.html`, aviso legal y datos de schema.org). En la base (`comun.negocios.telefono_legal` y `ajustes_suelos.negocio_telefono` del negocio 17) lo puso la sesión de SueloPro el mismo día. El número anterior era personal de Carlos y no debe volver a salir.
+- Carlos (12 dic): esta web (`sueloslagiralda.es`) **sigue viva**: es la web pública de La Giralda, hecha con autonomIA Lab. No se archiva.
+
 ## Dónde lo dejamos (7 dic 2026)
 - **Todo el trabajo nuevo es ya de SueloPro** (repositorio `Carloswxht/SueloPro`, `suelos.autonomialab.es`): su `CLAUDE.md` tiene el estado al día. Último publicado: SueloPro v1.7 (7 dic). Siguiente: terminar la Fase 3 (Carlos crea una obra de prueba en El Roble y mira que La Giralda no la ve), luego Fase 4 (La Giralda pasa a SueloPro) y Fase 5.
 - Esta web (`sueloslagiralda.es`) sigue publicada con el panel v2.77. Pendiente aquí: CP 41013 en `legal.html`.
